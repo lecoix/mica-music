@@ -1168,7 +1168,16 @@ class LibrarySyncSchedulerTest {
             forceRefreshLyrics: Boolean,
             forceRefreshArtwork: Boolean,
             onLyricsBatch: (suspend (com.mica.music.data.LyricsScanBatch) -> Unit)?,
-        ): ScanResult = ScanResult(emptyList(), 0)
+        ): ScanResult = ScanResult(
+            songs = emptyList(),
+            totalSizeMb = 0,
+            discoveryReport = com.mica.music.data.scanner.DiscoveryReport.of(
+                com.mica.music.data.scanner.DiscoveryPartitionStatus(
+                    partitionKey = com.mica.music.data.scanner.DiscoveryPartitions.MEDIASTORE_AUDIO,
+                    completeness = com.mica.music.data.scanner.DiscoveryCompleteness.COMPLETE,
+                ),
+            ),
+        )
 
         override suspend fun scanFolder(
             treeUri: Uri,
@@ -1177,7 +1186,16 @@ class LibrarySyncSchedulerTest {
             forceRefreshLyrics: Boolean,
             forceRefreshArtwork: Boolean,
             onLyricsBatch: (suspend (com.mica.music.data.LyricsScanBatch) -> Unit)?,
-        ): ScanResult = ScanResult(emptyList(), 0)
+        ): ScanResult = ScanResult(
+            songs = emptyList(),
+            totalSizeMb = 0,
+            discoveryReport = com.mica.music.data.scanner.DiscoveryReport.of(
+                com.mica.music.data.scanner.DiscoveryPartitionStatus(
+                    partitionKey = com.mica.music.data.scanner.DiscoveryPartitions.SAF_TREE,
+                    completeness = com.mica.music.data.scanner.DiscoveryCompleteness.COMPLETE,
+                ),
+            ),
+        )
     }
 
     private object NoopStore : LibraryStore {

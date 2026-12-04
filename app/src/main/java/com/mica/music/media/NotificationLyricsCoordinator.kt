@@ -611,6 +611,7 @@ internal class NotificationLyricsCoordinator(
 
     private fun resetPendingLoad() {
         generation += 1
+        songCache.clear()
         pendingSpec = null
         failedSpec = null
         loadFailureCount = 0
@@ -663,6 +664,7 @@ internal class NotificationLyricsCoordinator(
 
     private fun resetForSong(songId: String?) {
         generation += 1
+        songCache.clear()
         invalidateOffsetLoad()
         trackedSongId = songId
         activeSpec = null

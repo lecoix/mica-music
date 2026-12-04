@@ -65,6 +65,12 @@ add_executable(
 )
 target_compile_features(usb_source_frame_clock_interleaving_test PRIVATE cxx_std_17)
 
+add_executable(
+    usb_stream_lifetime_interleaving_test
+    usb_stream_lifetime_interleaving_test.cpp
+)
+target_compile_features(usb_stream_lifetime_interleaving_test PRIVATE cxx_std_17)
+
 add_dependencies(
     sylvakru_usb_exclusive
     usb_async_side_effect_gate_interleaving_test
@@ -72,6 +78,7 @@ add_dependencies(
     usb_output_service_seam_interleaving_test
     usb_tail_padding_interleaving_test
     usb_source_frame_clock_interleaving_test
+    usb_stream_lifetime_interleaving_test
 )
 
 target_compile_features(sylvakru_usb_exclusive PRIVATE cxx_std_17)

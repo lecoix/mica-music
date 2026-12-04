@@ -46,12 +46,13 @@ class AlbumArtContentProvider : ContentProvider() {
         if (mode != "r") throw FileNotFoundException("Album artwork provider is read-only")
         val appContext = context?.applicationContext
             ?: throw FileNotFoundException("Album artwork provider is unavailable")
-        AlbumArtCache.openExistingManagedArtwork(appContext, uri.toString())?.let { return it }
-        if (!restoreArtworkFile(uri)) {
-            throw FileNotFoundException("Unable to resolve album artwork: $uri")
+        val uriString = uri.toString()
+        AlbumArtCache.openExistingManagedArtwork(appContext, uriString)?.let { return it }
+        if (restoreArtworkFile(uri)) {
+            AlbumArtCache.openExistingManagedArtwork(appContext, uriString)?.let { return it }
         }
-        return AlbumArtCache.openExistingManagedArtwork(appContext, uri.toString())
-            ?: throw FileNotFoundException("Unable to open restored album artwork: $uri")
+        return AlbumArtCache.openExistingThumbnailArtwork(appContext, uriString)
+            ?: throw FileNotFoundException("Unable to resolve album artwork: $uri")
     }
 
     private fun restoreArtworkFile(uri: Uri): Boolean {

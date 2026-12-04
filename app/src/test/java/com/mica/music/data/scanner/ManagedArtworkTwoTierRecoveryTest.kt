@@ -6,12 +6,19 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import coil.ImageLoader
+import coil.fetch.SourceResult
+import coil.request.Options
 import coil.size.Dimension
 import coil.size.Size
+import com.mica.music.ExternalAudioSongResolver
+import com.mica.music.data.SongSource
+import com.mica.music.data.TransientPlaybackCatalog
 import com.mica.music.imaging.CoverDecodeTarget
 import com.mica.music.imaging.ManagedArtworkFetcher
 import com.mica.music.media.SystemMediaArtworkResolver
 import com.mica.music.testutil.SongFixtures
+import org.robolectric.Robolectric
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -255,6 +262,90 @@ class ManagedArtworkTwoTierRecoveryTest {
             AudioMetadataProbe.artCacheKey(sameAlbumSameArtistA),
             AudioMetadataProbe.artCacheKey(sameAlbumSameArtistB),
         )
+    }
+
+    @Test
+    fun externalAudioMaterializesFullResOriginalAndFallsBackToResidentThumbWhenOriginalEvicted() = runBlocking {
+        val rawPng = createTestImageBytes(width = 720, height = 720, color = Color.rgb(45, 110, 195))
+        // Simulate AudioMetadataProbe.probeTrack during external open: scan-only thumb + probe songId.
+        val scanOnlyUri = AlbumArtCache.storeManagedArtworkForScan(context, "ms_probe_99", rawPng)
+        val transientId = "${TransientPlaybackCatalog.TRANSIENT_ID_PREFIX}deadbeef"
+        val transientSong = SongFixtures.song(transientId).copy(
+            source = SongSource.TRANSIENT_EXTERNAL,
+            albumArtUri = scanOnlyUri,
+        )
+
+        val materializedUri = ExternalAudioSongResolver.materializeExternalManagedArtwork(
+            context = context,
+            song = transientSong,
+            readEmbeddedBytes = { _, _ -> rawPng },
+        )!!
+        val managed = AlbumArtCache.parseManagedArtworkUri(context, materializedUri)!!
+        val originalFile = AlbumArtCache.fileForManagedArtwork(context, materializedUri)!!
+        val thumbFile = AlbumArtCache.thumbFileForManagedArtwork(context, materializedUri)!!
+        val provider = Robolectric.buildContentProvider(AlbumArtContentProvider::class.java)
+            .create("${context.packageName}.artwork")
+            .get()
+
+        try {
+            assertEquals(transientId, managed.songId)
+            assertTrue("External open must materialize full-res original", originalFile.isFile)
+            assertArrayEquals(rawPng, originalFile.readBytes())
+
+            // ContentProvider serves full-res original bytes.
+            provider.openFile(Uri.parse(materializedUri), "r").use { pfd ->
+                val served = android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes()
+                assertArrayEquals(rawPng, served)
+            }
+
+            // Simulate 48 MiB original LRU eviction with an expired one-shot URI grant (recovery returns null).
+            assertTrue(originalFile.delete())
+            assertTrue(thumbFile.isFile && thumbFile.length() > 0L)
+            ManagedArtworkRecovery.embeddedArtworkLoader = { _, _ -> null }
+
+            // Hero-sized Coil fetcher must degrade to resident thumbnail instead of throwing FileNotFoundException.
+            val fetcher = ManagedArtworkFetcher(
+                appContext = context,
+                uriString = materializedUri,
+                options = Options(context = context, size = Size(Dimension(1080), Dimension(1080))),
+            )
+            val fetchResult = fetcher.fetch()
+            assertTrue(fetchResult is SourceResult)
+            (fetchResult as SourceResult).source.close()
+
+            // ContentProvider (notification/widget) must also degrade to resident thumbnail instead of throwing FNF.
+            provider.openFile(Uri.parse(materializedUri), "r").use { pfd ->
+                val fallbackBytes = android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes()
+                assertArrayEquals(thumbFile.readBytes(), fallbackBytes)
+            }
+        } finally {
+            originalFile.delete()
+            thumbFile.delete()
+        }
+    }
+
+    @Test
+    fun transientSongLookupAllowsColdOriginalRecoveryWhenSongNotInRoom() = runBlocking {
+        val rawPng = createTestImageBytes(width = 640, height = 640, color = Color.rgb(160, 80, 210))
+        val transientId = "${TransientPlaybackCatalog.TRANSIENT_ID_PREFIX}lookup_test"
+        val contentKey = AlbumArtCache.contentKeyFor(rawPng)
+        val uri = AlbumArtCache.buildManagedArtworkUri(context, transientId, contentKey)
+        val catalog = TransientPlaybackCatalog()
+        val lookedUpIds = mutableListOf<String>()
+        catalog.replace(SongFixtures.song(transientId).copy(albumArtUri = uri))
+
+        ManagedArtworkRecovery.transientSongLookup = { id ->
+            lookedUpIds += id
+            catalog.songById(id)
+        }
+        try {
+            // Room does not contain `transientId`; default loader falls through to `transientSongLookup`.
+            ManagedArtworkRecovery.ensureOriginal(context, uri)
+            assertEquals(listOf(transientId), lookedUpIds)
+        } finally {
+            AlbumArtCache.fileForManagedArtwork(context, uri)?.delete()
+            AlbumArtCache.thumbFileForManagedArtwork(context, uri)?.delete()
+        }
     }
 
     private fun createTestImageBytes(width: Int, height: Int, color: Int): ByteArray {

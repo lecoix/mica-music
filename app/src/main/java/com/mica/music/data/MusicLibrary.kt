@@ -210,6 +210,11 @@ class MusicLibrary internal constructor(
         priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
     ) = backing.lyricsHydrator.prefetch(song, priority)
 
+    data class ManualLibraryRemovalResult(
+        val removed: Boolean,
+        val playlistCleanupEventId: String? = null,
+    )
+
     /**
      * 从曲库移除并持久化 user exclusion。Room authority 成功后才发布内存，避免 AUTO/FULL
      * 在重启后重新发现同一对象。
@@ -217,17 +222,35 @@ class MusicLibrary internal constructor(
     suspend fun removeSongFromLibrary(
         song: Song,
         persistExclusion: Boolean = true,
-    ): Boolean {
-        if (backing.released) return false
-        val sourceIdentity = backing.sourceState.active?.sourceIdentity ?: return false
-        val lastScanAtMs = backing.lastScanAtMs ?: return false
+    ): Boolean = removeSongFromLibraryWithFollowup(
+        song = song,
+        persistExclusion = persistExclusion,
+        recordPlaylistFollowup = false,
+    ).removed
+
+    /**
+     * 与曲库移除同事务落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` 补偿 outbox，消除“曲库已删但
+     * 歌单清理前进程终止/换源”导致的跨 owner 补偿丢失窗口；调用方在即时歌单清理成功后应立即
+     * ack 返回的 [ManualLibraryRemovalResult.playlistCleanupEventId]。
+     */
+    suspend fun removeSongFromLibraryWithFollowup(
+        song: Song,
+        persistExclusion: Boolean = true,
+        recordPlaylistFollowup: Boolean = true,
+    ): ManualLibraryRemovalResult {
+        if (backing.released) return ManualLibraryRemovalResult(false)
+        val activeSource = backing.sourceState.active ?: return ManualLibraryRemovalResult(false)
+        val sourceIdentity = activeSource.sourceIdentity
+        val lastScanAtMs = backing.lastScanAtMs ?: return ManualLibraryRemovalResult(false)
         val stableObjectKey = userExclusionStableObjectKey(song)
 
         repeat(USER_EXCLUSION_REBASE_ATTEMPTS) {
             val catalogRevision = backing.catalogRevision
             val presentationRevision = backing.presentationRevision
             val currentScanned = backing.catalog.scannedSongsSnapshot()
-            if (currentScanned.none { it.id == song.id }) return true
+            if (currentScanned.none { it.id == song.id }) {
+                return ManualLibraryRemovalResult(removed = true, playlistCleanupEventId = null)
+            }
 
             val prepared = backing.catalog.prepareLibrarySongs(
                 raw = currentScanned.filterNot { it.id == song.id },
@@ -252,6 +275,20 @@ class MusicLibrary internal constructor(
             } else {
                 null
             }
+            val nextLibraryRevision = backing.libraryChangeRevision + 1L
+            val followupItem = if (recordPlaylistFollowup) {
+                com.mica.music.data.library.LibraryFollowupProtocol.manualDeletePlaylistRemovalItem(
+                    sourceIdentity = sourceIdentity,
+                    stableObjectKey = stableObjectKey,
+                    songId = song.id,
+                    fileDeleted = !persistExclusion,
+                    libraryRevision = nextLibraryRevision,
+                    activationEpoch = activeSource.activationEpoch,
+                    createdAtMs = createdAtMs,
+                )
+            } else {
+                null
+            }
             val remainingTotalSizeMb =
                 (prepared.scanned.sumOf { it.sizeBytes.coerceAtLeast(0L) } / (1024L * 1024L)).toInt()
 
@@ -260,7 +297,19 @@ class MusicLibrary internal constructor(
                 expectedPresentationRevision = presentationRevision,
                 expectedSourceIdentity = sourceIdentity,
                 storeBlock = {
-                    if (exclusion != null) {
+                    if (followupItem != null) {
+                        backing.libraryStore.commitManualDeleteAuthority(
+                            songs = prepared.scanned,
+                            lastScanAtMs = lastScanAtMs,
+                            lastScanSource = sourceIdentity.source,
+                            totalSizeMb = remainingTotalSizeMb,
+                            exclusion = exclusion,
+                            followupOutboxItems = listOf(followupItem),
+                            sortField = backing.sortField,
+                            sortDirection = backing.sortDirection,
+                            fastScrollSectionTargets = prepared.fastScrollIndex?.sectionTargets,
+                        )
+                    } else if (exclusion != null) {
                         backing.libraryStore.commitUserExclusionAuthority(
                             songs = prepared.scanned,
                             lastScanAtMs = lastScanAtMs,
@@ -310,9 +359,14 @@ class MusicLibrary internal constructor(
                     )
                 },
             )
-            if (committed != null) return true
+            if (committed != null) {
+                return ManualLibraryRemovalResult(
+                    removed = true,
+                    playlistCleanupEventId = followupItem?.eventId,
+                )
+            }
         }
-        return false
+        return ManualLibraryRemovalResult(false)
     }
 
     private companion object {

@@ -1268,4 +1268,86 @@ class LibraryRepositoryTest {
         assertEquals(0, pendingLyricsCount("scan-full-preserve"))
         assertEquals(0, pendingLyricsCount("scan-ext-preserve"))
     }
+
+    @Test
+    fun commitManualDeleteAuthorityPersistsExclusionAndFollowupOutboxAtomicallyAndRollsBackTogether() = runTest {
+        val source = SourceIdentityKey.device()
+        val songs = SongFixtures.queue(2)
+        repository.save(songs, 100L, ScanSource.DEVICE, 2)
+        val deleted = songs.first()
+        val remaining = listOf(songs.last())
+        val exclusion = LibraryUserExclusion(
+            sourceIdentity = source,
+            stableObjectKey = deleted.id,
+            exclusionRevision = 10L,
+            createdAtMs = 200L,
+        )
+        val followup = LibraryFollowupProtocol.manualDeletePlaylistRemovalItem(
+            sourceIdentity = source,
+            stableObjectKey = deleted.id,
+            songId = deleted.id,
+            fileDeleted = false,
+            libraryRevision = 1L,
+            activationEpoch = 1L,
+            createdAtMs = 200L,
+        )
+
+        repository.commitManualDeleteAuthority(
+            songs = remaining,
+            lastScanAtMs = 100L,
+            lastScanSource = ScanSource.DEVICE,
+            totalSizeMb = 1,
+            exclusion = exclusion,
+            followupOutboxItems = listOf(followup),
+        )
+
+        assertEquals(listOf(songs.last().id), repository.loadCached()!!.songs.map(Song::id))
+        assertEquals(listOf(exclusion), repository.loadUserExclusions(source))
+        assertEquals(listOf(followup), repository.loadFollowupOutbox())
+
+        // Rollback atomicity: aborting song deletion rolls back both exclusion and outbox together.
+        database.openHelper.writableDatabase.execSQL(
+            """
+            CREATE TRIGGER fail_song_delete_for_manual_outbox
+            BEFORE DELETE ON songs
+            BEGIN
+                SELECT RAISE(ABORT, 'forced manual delete rollback');
+            END
+            """.trimIndent(),
+        )
+        val second = songs.last()
+        val secondExclusion = LibraryUserExclusion(
+            sourceIdentity = source,
+            stableObjectKey = second.id,
+            exclusionRevision = 11L,
+            createdAtMs = 300L,
+        )
+        val secondFollowup = LibraryFollowupProtocol.manualDeletePlaylistRemovalItem(
+            sourceIdentity = source,
+            stableObjectKey = second.id,
+            songId = second.id,
+            fileDeleted = false,
+            libraryRevision = 2L,
+            activationEpoch = 1L,
+            createdAtMs = 300L,
+        )
+
+        try {
+            repository.commitManualDeleteAuthority(
+                songs = emptyList(),
+                lastScanAtMs = 100L,
+                lastScanSource = ScanSource.DEVICE,
+                totalSizeMb = 0,
+                exclusion = secondExclusion,
+                followupOutboxItems = listOf(secondFollowup),
+            )
+            fail("expected manual delete authority transaction to abort")
+        } catch (_: Exception) {
+            // Snapshot, exclusion, and manual-delete followup outbox share one Room transaction.
+        }
+
+        assertEquals(listOf(second.id), repository.loadCached()!!.songs.map(Song::id))
+        assertEquals(listOf(exclusion), repository.loadUserExclusions(source))
+        assertEquals(listOf(followup), repository.loadFollowupOutbox())
+    }
 }

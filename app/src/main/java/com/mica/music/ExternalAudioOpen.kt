@@ -11,6 +11,7 @@ import android.provider.OpenableColumns
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
 import com.mica.music.data.TransientPlaybackCatalog
+import com.mica.music.data.scanner.AlbumArtCache
 import com.mica.music.data.scanner.AudioMetadataProbe
 import com.mica.music.data.scanner.CoverColorExtractor
 import com.mica.music.data.scanner.TrackDraft
@@ -154,7 +155,7 @@ internal object ExternalAudioSongResolver {
             ).song
         }.getOrNull()
         val baseSong = probed ?: existing ?: return null
-        val transientSong = mergeExternalAudioProbeResult(existing = existing, probed = baseSong)
+        val transientBase = mergeExternalAudioProbeResult(existing = existing, probed = baseSong)
             .copy(
                 id = transientExternalSongId(request.uri),
                 source = SongSource.TRANSIENT_EXTERNAL,
@@ -162,7 +163,36 @@ internal object ExternalAudioSongResolver {
                 totalListenSeconds = 0L,
                 lastPlayedAtMs = 0L,
             )
+        val transientSong = materializeExternalManagedArtwork(context, transientBase)
+            ?.let { transientBase.copy(albumArtUri = it) }
+            ?: transientBase
         return transientCatalog?.replace(transientSong) ?: transientSong
+    }
+
+    /**
+     * External opens are not persisted in Room `songs`. Ensure any managed embedded artwork URI
+     * carries the canonical `external_` song ID and materializes the full-resolution original into
+     * the bounded 48 MiB LRU so NowPlaying hero covers, notifications, and widgets render immediately.
+     */
+    internal fun materializeExternalManagedArtwork(
+        context: Context,
+        song: Song,
+        readEmbeddedBytes: (Context, Song) -> ByteArray? = AudioMetadataProbe::readEmbeddedArtworkBytes,
+    ): String? {
+        val currentUri = song.albumArtUri ?: return null
+        val managed = AlbumArtCache.parseManagedArtworkUri(context, currentUri) ?: return null
+        if (AlbumArtCache.hasResidentOriginalArtwork(context, currentUri)) {
+            return AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
+        }
+        val bytes = runCatching { readEmbeddedBytes(context, song) }.getOrNull()
+        if (bytes != null && bytes.isNotEmpty()) {
+            return runCatching {
+                AlbumArtCache.storeManagedArtwork(context, song.id, bytes)
+            }.getOrElse {
+                AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
+            }
+        }
+        return AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
     }
 
     private fun queryOpenableMetadata(context: Context, uri: Uri): OpenableMetadata {

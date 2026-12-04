@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
+
+#include "usb_stream_lifetime_gate.h"
 
 struct LibusbStreamTelemetry {
     long long buffered_packets = 0;
@@ -16,6 +19,11 @@ struct LibusbStreamTelemetry {
 
 class LibusbStreamEngine {
 public:
+    LibusbStreamEngine() = default;
+    ~LibusbStreamEngine();
+    LibusbStreamEngine(const LibusbStreamEngine&) = delete;
+    LibusbStreamEngine& operator=(const LibusbStreamEngine&) = delete;
+
     bool open(
         int fd,
         int output_endpoint,
@@ -51,5 +59,5 @@ public:
 
 private:
     struct Impl;
-    Impl* impl_ = nullptr;
+    UsbSharedHandle<Impl> impl_handle_;
 };

@@ -228,6 +228,71 @@ class SongActionsTest {
     }
 
     @Test
+    fun deleteSongEverywhereAcknowledgesAtomicOutboxOnImmediatePlaylistCleanupAndRetainsOnFailure() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val target = SongFixtures.song("target-atomic")
+        val acknowledgedIds = mutableListOf<String>()
+        var fallbackEnqueueCalls = 0
+
+        val immediateOk = deleteSongEverywhere(
+            context = context,
+            song = target,
+            removeFromLibrary = { _, _ -> error("atomic path should be used") },
+            removeFromLibraryWithFollowup = { _, _ ->
+                com.mica.music.data.MusicLibrary.ManualLibraryRemovalResult(
+                    removed = true,
+                    playlistCleanupEventId = "evt-atomic-ok",
+                )
+            },
+            removeFromAllPlaylists = { true },
+            acknowledgePlaylistCleanupFollowup = { id ->
+                acknowledgedIds += id
+                true
+            },
+            removeFromQueue = { true },
+            deleteFile = { _, _ -> true },
+            enqueuePlaylistCleanupFollowup = { _, _ ->
+                fallbackEnqueueCalls++
+                true
+            },
+        )
+        assertTrue(immediateOk.libraryRemoved)
+        assertTrue(immediateOk.playlistCleanupSucceeded)
+        assertFalse(immediateOk.playlistCleanupQueued)
+        assertEquals(listOf("evt-atomic-ok"), acknowledgedIds)
+        assertEquals(0, fallbackEnqueueCalls)
+
+        val immediateFailed = deleteSongEverywhere(
+            context = context,
+            song = target,
+            removeFromLibrary = { _, _ -> error("atomic path should be used") },
+            removeFromLibraryWithFollowup = { _, _ ->
+                com.mica.music.data.MusicLibrary.ManualLibraryRemovalResult(
+                    removed = true,
+                    playlistCleanupEventId = "evt-atomic-keep",
+                )
+            },
+            removeFromAllPlaylists = { false },
+            acknowledgePlaylistCleanupFollowup = { id ->
+                acknowledgedIds += id
+                true
+            },
+            removeFromQueue = { true },
+            deleteFile = { _, _ -> true },
+            enqueuePlaylistCleanupFollowup = { _, _ ->
+                fallbackEnqueueCalls++
+                true
+            },
+        )
+        assertTrue(immediateFailed.libraryRemoved)
+        assertFalse(immediateFailed.playlistCleanupSucceeded)
+        assertTrue(immediateFailed.playlistCleanupQueued)
+        assertEquals(listOf("evt-atomic-ok"), acknowledgedIds)
+        assertEquals(0, fallbackEnqueueCalls)
+        assertEquals("已从设备删除，歌单引用将在稍后自动清理", immediateFailed.message)
+    }
+
+    @Test
     fun deleteSongEverywhereKeepsReferencesWhenBothDeletePathsFail() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val target = SongFixtures.song("target")

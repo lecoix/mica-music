@@ -171,18 +171,28 @@ suspend fun deleteSongEverywhere(
     removeFromQueue: (songId: String) -> Boolean,
     deleteFile: (Context, Song) -> Boolean = ::deleteSongFile,
     enqueuePlaylistCleanupFollowup: (suspend (Song, fileDeleted: Boolean) -> Boolean)? = null,
+    removeFromLibraryWithFollowup: (
+        suspend (Song, persistExclusion: Boolean) -> com.mica.music.data.MusicLibrary.ManualLibraryRemovalResult
+    )? = null,
+    acknowledgePlaylistCleanupFollowup: (suspend (String) -> Boolean)? = null,
 ): DeleteSongResult {
     val fileDeleted = deleteFile(context, song)
-    val libraryRemoved = removeFromLibrary(song, !fileDeleted)
+    val atomicRemoval = removeFromLibraryWithFollowup?.invoke(song, !fileDeleted)
+    val libraryRemoved = atomicRemoval?.removed ?: removeFromLibrary(song, !fileDeleted)
+    val committedFollowupEventId = atomicRemoval?.playlistCleanupEventId
     val shouldRemoveReferences = fileDeleted || libraryRemoved
     val playlistCleanupSucceeded = if (shouldRemoveReferences) {
         removeFromAllPlaylists(song.id)
     } else {
         true
     }
+    if (playlistCleanupSucceeded && committedFollowupEventId != null) {
+        runCatching { acknowledgePlaylistCleanupFollowup?.invoke(committedFollowupEventId) }
+    }
     val playlistCleanupQueued = if (shouldRemoveReferences && !playlistCleanupSucceeded) {
-        runCatching { enqueuePlaylistCleanupFollowup?.invoke(song, fileDeleted) == true }
-            .getOrDefault(false)
+        committedFollowupEventId != null ||
+            runCatching { enqueuePlaylistCleanupFollowup?.invoke(song, fileDeleted) == true }
+                .getOrDefault(false)
     } else {
         false
     }

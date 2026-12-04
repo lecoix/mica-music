@@ -6003,7 +6003,9 @@ class LibraryOperationExecutorTest {
                 forceRefreshLyrics = forceRefreshLyrics,
                 forceRefreshArtwork = forceRefreshArtwork,
                 onLyricsBatch = onLyricsBatch,
-            ).also(deviceRequests::add).result.await()
+            ).also(deviceRequests::add).result.await().withDefaultCompleteDiscovery(
+                DiscoveryPartitions.MEDIASTORE_AUDIO,
+            )
         }
 
         override suspend fun scanDeviceForSongs(
@@ -6038,7 +6040,9 @@ class LibraryOperationExecutorTest {
                 forceRefreshLyrics = forceRefreshLyrics,
                 forceRefreshArtwork = forceRefreshArtwork,
                 onLyricsBatch = onLyricsBatch,
-            ).also(folderRequests::add).result.await()
+            ).also(folderRequests::add).result.await().withDefaultCompleteDiscovery(
+                DiscoveryPartitions.SAF_TREE,
+            )
         }
 
         override suspend fun scanFolderForSongs(
@@ -6075,6 +6079,20 @@ class LibraryOperationExecutorTest {
                 onLyricsBatch = null,
             ).also(folderArtworkRequests::add).result.await()
         }
+
+        private fun ScanResult.withDefaultCompleteDiscovery(partitionKey: String): ScanResult =
+            if (discoveryReport.partitions.isNotEmpty()) {
+                this
+            } else {
+                copy(
+                    discoveryReport = DiscoveryReport.of(
+                        DiscoveryPartitionStatus(
+                            partitionKey = partitionKey,
+                            completeness = DiscoveryCompleteness.COMPLETE,
+                        ),
+                    ),
+                )
+            }
     }
 
     private class FakeLibraryStore(

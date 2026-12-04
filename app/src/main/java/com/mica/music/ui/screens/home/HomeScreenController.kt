@@ -148,6 +148,8 @@ class HomeScreenController(
             removeFromAllPlaylists = playlistStore::removeSongFromAllPlaylists,
             removeFromQueue = removeFromQueue,
             enqueuePlaylistCleanupFollowup = library::enqueueManualDeletePlaylistCleanup,
+            removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
+            acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
         ).message
 
     suspend fun deletePlaylist(

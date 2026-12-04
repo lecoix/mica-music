@@ -62,7 +62,9 @@ internal class ManagedArtworkFetcher(
         if (ManagedArtworkRecovery.ensureOriginal(appContext, uriString)) {
             AlbumArtCache.openExistingManagedArtwork(appContext, uriString)?.let { return it }
         }
-        return null
+        // Fallback to resident compact thumbnail when the original cannot be rematerialized
+        // (e.g., an external one-shot URI grant expired after the 48 MiB original LRU evicted it).
+        return AlbumArtCache.openExistingThumbnailArtwork(appContext, uriString)
     }
 
     internal class Factory(context: Context) : Fetcher.Factory<Uri> {

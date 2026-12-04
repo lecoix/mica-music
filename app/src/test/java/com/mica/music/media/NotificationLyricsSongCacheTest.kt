@@ -5,12 +5,17 @@ import android.os.Looper
 import com.mica.music.data.LyricsDocument
 import com.mica.music.data.LyricsSlot
 import com.mica.music.data.SharedLyricsMemoryCache
+import com.mica.music.data.remote.RemoteMediaIdCodec
+import com.mica.music.data.remote.RemoteTrackRef
 import com.mica.music.testutil.SongFixtures
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -156,5 +161,157 @@ class NotificationLyricsSongCacheTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue(result is NotificationLyricsLoadState.Failed)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun concurrentRemoteNotificationLyricsDoNotDeadlockSharedLyricsCache() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val remoteIdA = RemoteMediaIdCodec.encode(RemoteTrackRef("smb-1", "album/a.flac"))
+        val remoteIdB = RemoteMediaIdCodec.encode(RemoteTrackRef("smb-1", "album/b.flac"))
+        val songA = SongFixtures.song(remoteIdA)
+        val songB = SongFixtures.song(remoteIdB)
+        val localSong = SongFixtures.song("local-song")
+        val enteredInnerA = CompletableDeferred<Unit>()
+        val enteredInnerB = CompletableDeferred<Unit>()
+        val releaseRemoteLoads = CompletableDeferred<Unit>()
+        var resultA: NotificationLyricsLoadState? = null
+        var resultB: NotificationLyricsLoadState? = null
+        var resultLocal: NotificationLyricsLoadState? = null
+
+        val cache = NotificationLyricsSongCache(
+            scope = scope,
+            handler = Handler(Looper.getMainLooper()),
+            loadSong = { spec ->
+                when (spec.songId) {
+                    remoteIdA -> {
+                        val doc = SharedLyricsMemoryCache.load(
+                            songId = remoteIdA,
+                            revision = "remote-lyrics-v2:a",
+                            lyricsDataVersion = 4,
+                        ) {
+                            enteredInnerA.complete(Unit)
+                            releaseRemoteLoads.await()
+                            songA.lyricsDocument
+                        }
+                        songA.copy(lyricsDocument = doc, lyricsLoaded = true)
+                    }
+                    remoteIdB -> {
+                        val doc = SharedLyricsMemoryCache.load(
+                            songId = remoteIdB,
+                            revision = "remote-lyrics-v2:b",
+                            lyricsDataVersion = 4,
+                        ) {
+                            enteredInnerB.complete(Unit)
+                            releaseRemoteLoads.await()
+                            songB.lyricsDocument
+                        }
+                        songB.copy(lyricsDocument = doc, lyricsLoaded = true)
+                    }
+                    else -> localSong
+                }
+            },
+        )
+
+        cache.request(
+            decoded = songA.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(remoteIdA, "notif-rev-a", 1, emptyList()),
+        ) { resultA = it }
+        cache.request(
+            decoded = songB.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(remoteIdB, "notif-rev-b", 1, emptyList()),
+        ) { resultB = it }
+        cache.request(
+            decoded = localSong.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(localSong.id, "local-rev", 1, emptyList()),
+        ) { resultLocal = it }
+
+        scope.runCurrent()
+        // Both remote loads must reach their inner SharedLyricsMemoryCache.load without
+        // deadlocking on the 2-permit semaphore.
+        assertTrue(enteredInnerA.isCompleted)
+        assertTrue(enteredInnerB.isCompleted)
+
+        releaseRemoteLoads.complete(Unit)
+        scope.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(
+            songA.lyricsDocument,
+            (resultA as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
+        )
+        assertEquals(
+            songB.lyricsDocument,
+            (resultB as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
+        )
+        assertEquals(
+            localSong.lyricsDocument,
+            (resultLocal as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
+        )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun clearCancelsInFlightLoadsAndReleasesSharedCachePermits() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val songA = SongFixtures.song("slow-a")
+        val songB = SongFixtures.song("slow-b")
+        val songC = SongFixtures.song("fast-c")
+        val startedA = CompletableDeferred<Unit>()
+        val startedB = CompletableDeferred<Unit>()
+        val neverCompletes = CompletableDeferred<Unit>()
+        var staleCallbackCalled = false
+        var resultC: NotificationLyricsLoadState? = null
+
+        val cache = NotificationLyricsSongCache(
+            scope = scope,
+            handler = Handler(Looper.getMainLooper()),
+            loadSong = { spec ->
+                when (spec.songId) {
+                    songA.id -> {
+                        startedA.complete(Unit)
+                        neverCompletes.await()
+                        songA
+                    }
+                    songB.id -> {
+                        startedB.complete(Unit)
+                        neverCompletes.await()
+                        songB
+                    }
+                    else -> songC
+                }
+            },
+        )
+
+        cache.request(
+            decoded = songA.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(songA.id, "rev-a", 1, emptyList()),
+        ) { staleCallbackCalled = true }
+        cache.request(
+            decoded = songB.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(songB.id, "rev-b", 1, emptyList()),
+        ) { staleCallbackCalled = true }
+
+        scope.runCurrent()
+        assertTrue(startedA.isCompleted)
+        assertTrue(startedB.isCompleted)
+
+        cache.clear()
+        scope.runCurrent()
+
+        cache.request(
+            decoded = songC.copy(lyricsDocument = LyricsDocument()),
+            spec = LyricsLoadSpec(songC.id, "rev-c", 1, emptyList()),
+        ) { resultC = it }
+        scope.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(staleCallbackCalled)
+        assertEquals(
+            songC.lyricsDocument,
+            (resultC as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
+        )
     }
 }

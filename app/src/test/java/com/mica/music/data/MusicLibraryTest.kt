@@ -7,6 +7,10 @@ import com.mica.music.data.local.LibrarySyncResult
 import com.mica.music.data.preferences.LibraryBrowseSettings
 import com.mica.music.data.preferences.PreferencesTestFixtures
 import com.mica.music.data.scanner.CoverColorExtractor
+import com.mica.music.data.scanner.DiscoveryCompleteness
+import com.mica.music.data.scanner.DiscoveryPartitionStatus
+import com.mica.music.data.scanner.DiscoveryPartitions
+import com.mica.music.data.scanner.DiscoveryReport
 import com.mica.music.data.scanner.ScanResult
 import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -214,7 +219,7 @@ class MusicLibraryTest {
 
         store.browseGroupUpdateGate?.complete(Unit)
         runCurrent()
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(freshSong), totalSizeMb = 2))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(freshSong), totalSizeMb = 2))
         scan.await()
         prewarm.await()
 
@@ -266,7 +271,7 @@ class MusicLibraryTest {
         assertEquals(listOf("cached"), scanner.deviceRequests.single().cachedSongs.map { it.id })
         assertTrue(library.isScanning)
 
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(fresh), totalSizeMb = 12))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(fresh), totalSizeMb = 12))
         scan.await()
 
         assertEquals(listOf("fresh"), library.songs.map { it.id })
@@ -350,7 +355,7 @@ class MusicLibraryTest {
 
         val scan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(summary), totalSizeMb = 1))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(summary), totalSizeMb = 1))
         scan.await()
 
         assertEquals(CURRENT_LYRICS_PARSER_VERSION, library.lyricsDataVersion)
@@ -389,7 +394,7 @@ class MusicLibraryTest {
                 readFailedCount = 0,
             ),
         )
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(summary), totalSizeMb = 1))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(summary), totalSizeMb = 1))
         scan.await()
 
         assertEquals(newLyrics, library.songWithLyrics(summary).lyricsDocument)
@@ -416,7 +421,7 @@ class MusicLibraryTest {
         assertTrue(request.forceRefreshArtwork)
         assertFalse(request.forceRefreshLyrics)
         request.result.complete(
-            ScanResult(listOf(cached.copy(albumArtUri = "content://media/external/audio/albums/1")), 1),
+            completeScanResult(listOf(cached.copy(albumArtUri = "content://media/external/audio/albums/1")), 1),
         )
         runCurrent()
 
@@ -433,7 +438,7 @@ class MusicLibraryTest {
 
         val firstScan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests[0].result.complete(ScanResult(listOf(oldSong), totalSizeMb = 1))
+        scanner.deviceRequests[0].result.complete(completeScanResult(listOf(oldSong), totalSizeMb = 1))
         firstScan.await()
         val firstRevision = library.queueMetadataRevision
         assertEquals("Old Artist", library.artistGroupPresentation(
@@ -444,7 +449,7 @@ class MusicLibraryTest {
         val secondScan = async { library.scanDeviceWide() }
         runCurrent()
         scanner.deviceRequests[1].result.complete(
-            ScanResult(listOf(oldSong.copy(artist = "New Artist")), totalSizeMb = 1),
+            completeScanResult(listOf(oldSong.copy(artist = "New Artist")), totalSizeMb = 1),
         )
         secondScan.await()
 
@@ -488,7 +493,7 @@ class MusicLibraryTest {
 
         val first = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests[0].result.complete(ScanResult(listOf(kept), totalSizeMb = 7))
+        scanner.deviceRequests[0].result.complete(completeScanResult(listOf(kept), totalSizeMb = 7))
         first.await()
         assertEquals(listOf("kept"), library.songs.map { it.id })
         assertEquals(7, library.totalSizeMb)
@@ -517,7 +522,7 @@ class MusicLibraryTest {
         val oldScan = async { library.scanDeviceWide() }
         runCurrent()
         scanner.deviceRequests[0].result.complete(
-            ScanResult(listOf(SongFixtures.song("old")), 10),
+            completeScanResult(listOf(SongFixtures.song("old")), 10),
         )
         runCurrent()
         assertEquals(listOf("old"), store.requests.single().songs.map { it.id })
@@ -531,7 +536,7 @@ class MusicLibraryTest {
         oldScan.await()
         runCurrent()
         scanner.deviceRequests[1].result.complete(
-            ScanResult(listOf(SongFixtures.song("new")), 20),
+            completeScanResult(listOf(SongFixtures.song("new")), 20),
         )
         runCurrent()
         assertEquals(listOf("new"), store.requests[1].songs.map { it.id })
@@ -556,7 +561,7 @@ class MusicLibraryTest {
 
         val scan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(a, b), totalSizeMb = 1))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(a, b), totalSizeMb = 1))
         runCurrent()
         store.requests.single().release.complete(Unit)
         scan.await()
@@ -588,7 +593,7 @@ class MusicLibraryTest {
 
         val initialScan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests[0].result.complete(ScanResult(listOf(excluded), totalSizeMb = 1))
+        scanner.deviceRequests[0].result.complete(completeScanResult(listOf(excluded), totalSizeMb = 1))
         initialScan.await()
         assertEquals(listOf(excluded.id), library.songIds)
 
@@ -602,7 +607,7 @@ class MusicLibraryTest {
         val rescan = async { library.scanDeviceWide() }
         runCurrent()
         // The provider still reports the same physical object; the tombstone must win.
-        scanner.deviceRequests[1].result.complete(ScanResult(listOf(excluded), totalSizeMb = 1))
+        scanner.deviceRequests[1].result.complete(completeScanResult(listOf(excluded), totalSizeMb = 1))
         rescan.await()
 
         assertTrue(library.songIds.isEmpty())
@@ -626,7 +631,7 @@ class MusicLibraryTest {
 
         val scan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(onlySong), totalSizeMb = 1))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(onlySong), totalSizeMb = 1))
         runCurrent()
         store.requests.single().release.complete(Unit)
         scan.await()
@@ -658,6 +663,42 @@ class MusicLibraryTest {
     }
 
     @Test
+    fun manualDeleteWithFollowupPersistsOriginalSourceIdentityBeforeInterruptOrSourceSwitch() = runTest {
+        val scanner = ControlledScanner(allowFolderScans = true)
+        val store = FakeLibraryStore()
+        val library = library(scanner, store)
+        val target = SongFixtures.song(id = "manual-delete-target", title = "Target")
+        val keep = SongFixtures.song(id = "manual-delete-keep", title = "Keep")
+
+        val initialScan = async { library.scanDeviceWide() }
+        runCurrent()
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(target, keep), totalSizeMb = 2))
+        initialScan.await()
+
+        val removal = library.removeSongFromLibraryWithFollowup(target, persistExclusion = true)
+        assertTrue(removal.removed)
+        org.junit.Assert.assertNotNull(removal.playlistCleanupEventId)
+
+        // Simulate source switch / UI cancellation before immediate playlist cleanup runs.
+        val folderUri = android.net.Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AMusic")
+        library.setLibraryFolder(folderUri)
+        val switchScan = async { library.scanLibraryFolder() }
+        runCurrent()
+        scanner.folderRequests.single().result.complete(completeScanResult(listOf(keep), totalSizeMb = 1))
+        switchScan.await()
+
+        val persistedFollowup = store.followupOutbox.single()
+        assertEquals(removal.playlistCleanupEventId, persistedFollowup.eventId)
+        assertEquals(
+            com.mica.music.data.library.LibraryFollowupProtocol.PLAYLIST_REMOVE_MANUAL_DELETE,
+            persistedFollowup.action,
+        )
+        assertEquals(com.mica.music.data.library.SourceIdentityKey.device(), persistedFollowup.sourceIdentity)
+        assertEquals(target.id, persistedFollowup.stableObjectKey)
+        library.release()
+    }
+
+    @Test
     fun customSortSeedsVisibleOrderAndReusesSavedOrderAfterOtherSorts() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         PreferencesTestFixtures.clearMicaSettings(context)
@@ -669,7 +710,7 @@ class MusicLibraryTest {
 
         val scan = async { library.scanDeviceWide() }
         runCurrent()
-        scanner.deviceRequests.single().result.complete(ScanResult(listOf(z, a, m), totalSizeMb = 1))
+        scanner.deviceRequests.single().result.complete(completeScanResult(listOf(z, a, m), totalSizeMb = 1))
         scan.await()
 
         assertEquals(listOf("a", "m", "z"), library.songs.map { it.id })
@@ -708,7 +749,7 @@ class MusicLibraryTest {
         val scan = async { library.scanDeviceWide() }
         runCurrent()
         scanner.deviceRequests.single().result.complete(
-            ScanResult(
+            completeScanResult(
                 listOf(
                     SongFixtures.song(id = "a", title = "Alpha"),
                     SongFixtures.song(id = "b", title = "Beta"),
@@ -763,6 +804,109 @@ class MusicLibraryTest {
         library.release()
     }
 
+    @Test
+    fun incompleteDeviceFullScanPreservesExistingCatalogAndRetryState() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val s1 = SongFixtures.song("s1").copy(lyricsDocument = LyricsDocument(), lyricsLoaded = false)
+        val s2 = SongFixtures.song("s2").copy(lyricsDocument = LyricsDocument(), lyricsLoaded = false)
+        val scanner = ControlledScanner()
+        val store = FakeLibraryStore(
+            cached = CachedLibrary(listOf(s1, s2), 100, ScanSource.DEVICE, 2),
+        )
+        val env = FakeScanEnvironment()
+        val library = library(scanner, store, env)
+        library.loadCachedLibrary()
+        assertEquals(listOf("s1", "s2"), library.songs.map(Song::id))
+
+        val scan = async { library.scanDeviceWide() }
+        runCurrent()
+        scanner.deviceRequests.single().result.complete(
+            ScanResult(
+                songs = listOf(s1),
+                totalSizeMb = 1,
+                discoveryReport = DiscoveryReport.of(
+                    DiscoveryPartitionStatus(
+                        partitionKey = DiscoveryPartitions.MEDIASTORE_AUDIO,
+                        completeness = DiscoveryCompleteness.COMPLETE,
+                    ),
+                    DiscoveryPartitionStatus(
+                        partitionKey = DiscoveryPartitions.MEDIASTORE_FILES_FALLBACK,
+                        completeness = DiscoveryCompleteness.PARTIAL,
+                        detail = "files fallback unavailable",
+                    ),
+                ),
+            ),
+        )
+        scan.await()
+
+        assertEquals(listOf("s1", "s2"), library.songs.map(Song::id))
+        assertTrue(store.syncedSongs.isEmpty())
+        assertFalse(env.retryRequired)
+        assertNotNull(library.lastScanError)
+        assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+        library.release()
+    }
+
+    @Test
+    fun incompleteArtworkRepairScanFailsClosedWithoutDeletingCatalogOrSettingUserError() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val missingArt = File(context.cacheDir, "album_art/missing-partial-repair.jpg")
+        val s1 = SongFixtures.song("s1").copy(albumArtUri = missingArt.toURI().toString())
+        val s2 = SongFixtures.song("s2").copy(albumArtUri = missingArt.toURI().toString())
+        val scanner = ControlledScanner()
+        val store = FakeLibraryStore(
+            cached = CachedLibrary(listOf(s1, s2), 100, ScanSource.DEVICE, 2),
+        )
+        val library = library(scanner, store)
+        library.loadCachedLibrary()
+        library.launchArtworkCacheRepairIfNeeded("test")
+        runCurrent()
+
+        assertEquals(1, scanner.deviceRequests.size)
+        assertTrue(scanner.deviceRequests.single().forceRefreshArtwork)
+        scanner.deviceRequests.single().result.complete(
+            ScanResult(
+                songs = listOf(s1),
+                totalSizeMb = 1,
+                discoveryReport = DiscoveryReport.of(
+                    DiscoveryPartitionStatus(
+                        partitionKey = DiscoveryPartitions.MEDIASTORE_AUDIO,
+                        completeness = DiscoveryCompleteness.PARTIAL,
+                        detail = "provider interrupted",
+                    ),
+                ),
+            ),
+        )
+        runCurrent()
+
+        assertEquals(listOf("s1", "s2"), library.songs.map(Song::id))
+        assertTrue(store.syncedSongs.isEmpty())
+        assertNull(library.lastScanError)
+        library.release()
+    }
+
+    private fun completeScanResult(
+        songs: List<Song>,
+        totalSizeMb: Int,
+    ): ScanResult = ScanResult(
+        songs = songs,
+        totalSizeMb = totalSizeMb,
+        discoveryReport = DiscoveryReport.of(
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_AUDIO,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_FILES_FALLBACK,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_LYRICS_SIDECARS,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+        ),
+    )
+
     private fun kotlinx.coroutines.test.TestScope.library(
         scanner: ControlledScanner,
         store: LibraryStore,
@@ -787,8 +931,11 @@ class MusicLibraryTest {
         val result: CompletableDeferred<ScanResult> = CompletableDeferred(),
     )
 
-    private class ControlledScanner : LibraryScanner {
+    private class ControlledScanner(
+        private val allowFolderScans: Boolean = false,
+    ) : LibraryScanner {
         val deviceRequests = mutableListOf<ScanRequest>()
+        val folderRequests = mutableListOf<ScanRequest>()
 
         override suspend fun scanDevice(
             cachedSongs: List<Song>,
@@ -813,7 +960,16 @@ class MusicLibraryTest {
             forceRefreshLyrics: Boolean,
             forceRefreshArtwork: Boolean,
             onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
-        ): ScanResult = error("folder scan not expected")
+        ): ScanResult {
+            if (!allowFolderScans) error("folder scan not expected")
+            onProgress(0, cachedSongs.size)
+            return ScanRequest(
+                cachedSongs = cachedSongs,
+                forceRefreshLyrics = forceRefreshLyrics,
+                forceRefreshArtwork = forceRefreshArtwork,
+                onLyricsBatch = onLyricsBatch,
+            ).also(folderRequests::add).result.await()
+        }
     }
 
     private class FakeLibraryStore(
@@ -833,10 +989,21 @@ class MusicLibraryTest {
         var updatedAlbumTitles: List<String> = emptyList()
         val coverColorWrites = mutableListOf<Pair<String, Int>>()
         val userExclusions = mutableListOf<com.mica.music.data.library.LibraryUserExclusion>()
+        val followupOutbox = mutableListOf<com.mica.music.data.library.LibraryFollowupOutboxItem>()
         val browseGroupUpdateStarted = CompletableDeferred<Unit>()
         var browseGroupUpdateGate: CompletableDeferred<Unit>? = null
 
         override suspend fun loadCached(): CachedLibrary? = cached
+
+        override suspend fun enqueueFollowupOutbox(
+            item: com.mica.music.data.library.LibraryFollowupOutboxItem,
+        ) {
+            followupOutbox.removeAll { it.eventId == item.eventId }
+            followupOutbox += item
+        }
+
+        override suspend fun acknowledgeFollowupOutbox(eventId: String): Boolean =
+            followupOutbox.removeAll { it.eventId == eventId }
 
         override suspend fun loadUserExclusions(
             sourceIdentity: com.mica.music.data.library.SourceIdentityKey,
@@ -864,6 +1031,12 @@ class MusicLibraryTest {
 
         override suspend fun applyLyricsBatch(batch: List<ScannedSongLyrics>) {
             batch.lastOrNull()?.let { lyricsDocument = it.slots.selected() }
+        }
+
+        val discardedStagingIds = mutableListOf<String>()
+
+        override suspend fun discardStagedLyrics(scanId: String) {
+            discardedStagingIds += scanId
         }
 
         override suspend fun save(
@@ -1003,6 +1176,7 @@ class MusicLibraryTest {
 
     private class FakeScanEnvironment(
         var parserVersion: Int = CURRENT_LYRICS_PARSER_VERSION,
+        var retryRequired: Boolean = false,
     ) : ScanEnvironment {
         override fun hasAudioReadPermission(): Boolean = true
         override fun canReadTree(treeUri: Uri): Boolean = true
@@ -1014,6 +1188,10 @@ class MusicLibraryTest {
         override fun lyricsParserVersion(): Int = parserVersion
         override fun persistLyricsParserVersion(version: Int) {
             parserVersion = version
+        }
+        override fun lyricsRetryRequired(): Boolean = retryRequired
+        override fun persistLyricsRetryRequired(required: Boolean) {
+            retryRequired = required
         }
     }
 }

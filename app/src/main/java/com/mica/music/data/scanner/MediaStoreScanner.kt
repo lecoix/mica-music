@@ -54,6 +54,17 @@ internal object MediaStoreScanner {
         val profiler = ScanProfiler("MediaStore")
         AudioMetadataProbe.clearArtCache()
         val loaded = profiler.measure("loadDrafts") { loadDrafts(context, options) }
+        if (
+            options.forceRefreshSongIds.isEmpty() &&
+            loaded.discoveryReport.aggregate != DiscoveryCompleteness.COMPLETE
+        ) {
+            return@withContext ScanResult(
+                songs = emptyList(),
+                totalSizeMb = 0,
+                performanceSummary = profiler.finish(total = 0, reused = 0, probed = 0),
+                discoveryReport = loaded.discoveryReport,
+            )
+        }
         val loadedDrafts = loaded.drafts.withinScanScope(options)
         val drafts = if (shouldReconcileMediaStoreFolderCasing(options.forceRefreshSongIds)) {
             profiler.measure("folderCasing") {

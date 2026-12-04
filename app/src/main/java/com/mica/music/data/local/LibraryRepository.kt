@@ -601,6 +601,28 @@ class LibraryRepository internal constructor(
         userExclusion = exclusion,
     )
 
+    internal suspend fun commitManualDeleteAuthority(
+        songs: List<Song>,
+        lastScanAtMs: Long,
+        lastScanSource: ScanSource,
+        totalSizeMb: Int,
+        exclusion: LibraryUserExclusion? = null,
+        followupOutboxItems: List<LibraryFollowupOutboxItem> = emptyList(),
+        sortField: SongSortField? = null,
+        sortDirection: SortDirection? = null,
+        fastScrollSectionTargets: Map<String, Int>? = null,
+    ): LibrarySyncResult = syncIncrementalInternal(
+        songs = songs,
+        lastScanAtMs = lastScanAtMs,
+        lastScanSource = lastScanSource,
+        totalSizeMb = totalSizeMb,
+        sortField = sortField,
+        sortDirection = sortDirection,
+        fastScrollSectionTargets = fastScrollSectionTargets,
+        userExclusion = exclusion,
+        followupOutboxItems = followupOutboxItems,
+    )
+
     internal suspend fun commitAutoSyncSnapshotAuthority(
         songs: List<Song>,
         lastScanAtMs: Long,

@@ -100,6 +100,28 @@ internal class RoomLibraryStore internal constructor(
         fastScrollSectionTargets = fastScrollSectionTargets,
     )
 
+    override suspend fun commitManualDeleteAuthority(
+        songs: List<Song>,
+        lastScanAtMs: Long,
+        lastScanSource: ScanSource,
+        totalSizeMb: Int,
+        exclusion: LibraryUserExclusion?,
+        followupOutboxItems: List<LibraryFollowupOutboxItem>,
+        sortField: SongSortField?,
+        sortDirection: SortDirection?,
+        fastScrollSectionTargets: Map<String, Int>?,
+    ): LibrarySyncResult = repository.commitManualDeleteAuthority(
+        songs = songs,
+        lastScanAtMs = lastScanAtMs,
+        lastScanSource = lastScanSource,
+        totalSizeMb = totalSizeMb,
+        exclusion = exclusion,
+        followupOutboxItems = followupOutboxItems,
+        sortField = sortField,
+        sortDirection = sortDirection,
+        fastScrollSectionTargets = fastScrollSectionTargets,
+    )
+
     override suspend fun loadFollowupOutboxPage(
         cursor: LibraryFollowupOutboxCursor,
         limit: Int,

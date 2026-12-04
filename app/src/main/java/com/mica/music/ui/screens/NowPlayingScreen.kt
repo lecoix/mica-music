@@ -486,6 +486,8 @@ fun NowPlayingContent(
                 removeFromAllPlaylists = playlistStore::removeSongFromAllPlaylists,
                 removeFromQueue = actions.removeSongById,
                 enqueuePlaylistCleanupFollowup = library::enqueueManualDeletePlaylistCleanup,
+                removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
+                acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
             )
             snackbarHostState.showSnackbar(result.message)
         }

@@ -2,14 +2,21 @@ package com.mica.music.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mica.music.data.library.LibraryUserExclusion
 import com.mica.music.data.library.SourceIdentityKey
 import com.mica.music.data.local.CachedLibrary
+import com.mica.music.data.local.LibraryRepository
 import com.mica.music.data.local.LibrarySyncResult
+import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.preferences.LibraryScanSettings
 import com.mica.music.data.preferences.MicaSettingsStore
 import com.mica.music.data.preferences.PreferencesTestFixtures
+import com.mica.music.data.scanner.DiscoveryCompleteness
+import com.mica.music.data.scanner.DiscoveryPartitionStatus
+import com.mica.music.data.scanner.DiscoveryPartitions
+import com.mica.music.data.scanner.DiscoveryReport
 import com.mica.music.data.scanner.ScanResult
 import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
@@ -231,7 +238,11 @@ class MultiFolderSafLibraryTest {
                         else -> emptyList()
                     }
                 }
-                ScanResult(songs = songs, totalSizeMb = songs.size)
+                ScanResult(
+                    songs = songs,
+                    totalSizeMb = songs.size,
+                    discoveryReport = completeSafReport(),
+                )
             },
         )
         val store = InMemoryLibraryStore()
@@ -400,9 +411,17 @@ class MultiFolderSafLibraryTest {
                 if (uris.size == 1) {
                     oldScanStarted.complete(Unit)
                     releaseOldScan.await()
-                    ScanResult(songs = listOf(songOld), totalSizeMb = 1)
+                    ScanResult(
+                        songs = listOf(songOld),
+                        totalSizeMb = 1,
+                        discoveryReport = completeSafReport(),
+                    )
                 } else {
-                    ScanResult(songs = listOf(songNewA, songNewB), totalSizeMb = 2)
+                    ScanResult(
+                        songs = listOf(songNewA, songNewB),
+                        totalSizeMb = 2,
+                        discoveryReport = completeSafReport(),
+                    )
                 }
             },
         )
@@ -507,6 +526,202 @@ class MultiFolderSafLibraryTest {
         assertEquals(multiFolderSong.title, updated.title)
     }
 
+    @Test
+    fun incompleteSafFullScanPreservesRoomCatalogAndDiscardsStagedLyrics() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val db = Room.inMemoryDatabaseBuilder(context, MicaDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = LibraryRepository(db)
+            val store = RoomLibraryStore(repo)
+            val oldLyrics = SongFixtures.song("old-lyrics").lyricsDocument
+            val partialLyrics = SongFixtures.song("partial-lyrics").lyricsDocument
+            val songA = SongFixtures.song("doc_a").copy(
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+            val songB = SongFixtures.song("doc_b").copy(
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+            var scanStage = 0
+            val scanner = object : LibraryScanner {
+                override suspend fun scanDevice(
+                    cachedSongs: List<Song>,
+                    onProgress: (Int, Int) -> Unit,
+                    forceRefreshLyrics: Boolean,
+                    forceRefreshArtwork: Boolean,
+                    onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+                ): ScanResult = ScanResult(
+                    songs = emptyList(),
+                    totalSizeMb = 0,
+                    discoveryReport = completeDeviceReport(),
+                )
+
+                override suspend fun scanFolder(
+                    treeUri: Uri,
+                    cachedSongs: List<Song>,
+                    onProgress: (Int, Int) -> Unit,
+                    forceRefreshLyrics: Boolean,
+                    forceRefreshArtwork: Boolean,
+                    onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+                ): ScanResult = when (scanStage) {
+                    0 -> {
+                        onLyricsBatch?.invoke(
+                            LyricsScanBatch(
+                                completed = listOf(
+                                    ScannedSongLyrics(
+                                        songId = songA.id,
+                                        revision = songA.lyricsCacheRevision,
+                                        slots = LyricsSlots(embedded = oldLyrics),
+                                    ),
+                                ),
+                                readFailedCount = 0,
+                            ),
+                        )
+                        ScanResult(
+                            songs = listOf(songA, songB),
+                            totalSizeMb = 2,
+                            discoveryReport = completeSafReport(),
+                        )
+                    }
+                    1 -> {
+                        // Active-source incomplete discovery: must fail closed without deleting songB.
+                        ScanResult(
+                            songs = listOf(songA),
+                            totalSizeMb = 1,
+                            discoveryReport = DiscoveryReport.of(
+                                DiscoveryPartitionStatus(
+                                    partitionKey = DiscoveryPartitions.SAF_TREE,
+                                    completeness = DiscoveryCompleteness.PARTIAL,
+                                    detail = "DocumentsContract query failed",
+                                ),
+                            ),
+                        )
+                    }
+                    else -> {
+                        // Pending-source switch incomplete discovery after staging a lyrics batch:
+                        // staged lyrics must be discarded and active Room lyrics preserved.
+                        onLyricsBatch?.invoke(
+                            LyricsScanBatch(
+                                completed = listOf(
+                                    ScannedSongLyrics(
+                                        songId = songA.id,
+                                        revision = songA.lyricsCacheRevision,
+                                        slots = LyricsSlots(embedded = partialLyrics),
+                                    ),
+                                ),
+                                readFailedCount = 1,
+                            ),
+                        )
+                        ScanResult(
+                            songs = listOf(songA),
+                            totalSizeMb = 1,
+                            discoveryReport = DiscoveryReport.of(
+                                DiscoveryPartitionStatus(
+                                    partitionKey = DiscoveryPartitions.SAF_TREE,
+                                    completeness = DiscoveryCompleteness.PARTIAL,
+                                    detail = "pending tree incomplete",
+                                ),
+                            ),
+                        )
+                    }
+                }
+            }
+            val library = MusicLibrary(
+                context = context,
+                libraryScanner = scanner,
+                libraryStore = store,
+                scanEnvironment = MultiTreeScanEnvironment(setOf(URI_MUSIC, URI_DOWNLOAD)),
+                ioDispatcher = dispatcher,
+                mainDispatcher = dispatcher,
+                ownsCoverColorPersistenceSink = false,
+            )
+
+            library.setLibraryFolders(listOf(LibraryFolderEntry(URI_MUSIC, "Music")))
+            library.scanLibraryFolder()
+            assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
+            assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+
+            // Active-source scan returns only songA with PARTIAL discovery.
+            scanStage = 1
+            library.scanLibraryFolder()
+            assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
+            assertEquals(listOf("doc_a", "doc_b"), repo.loadCached()?.songs?.map(Song::id))
+            assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+            assertNotNull(library.lastScanError)
+            assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+
+            // Pending-source switch stages lyrics then returns PARTIAL discovery.
+            scanStage = 2
+            library.setLibraryFolders(listOf(LibraryFolderEntry(URI_DOWNLOAD, "Download")))
+            library.scanLibraryFolder()
+            assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
+            assertEquals(listOf("doc_a", "doc_b"), repo.loadCached()?.songs?.map(Song::id))
+            assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+            assertEquals(listOf(URI_MUSIC), library.libraryFolders.map(LibraryFolderEntry::treeUri))
+            library.release()
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unavailablePendingFolderSwitchPreservesActiveFolderAndCatalog() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val songA = SongFixtures.song("doc_a")
+        val scanner = MultiTreeTestScanner(
+            songsByTree = mapOf(URI_MUSIC to listOf(songA)),
+            onScanTrees = { uris ->
+                if (uris.singleOrNull()?.toString() == URI_DOWNLOAD) {
+                    ScanResult(
+                        songs = emptyList(),
+                        totalSizeMb = 0,
+                        discoveryReport = DiscoveryReport.of(
+                            DiscoveryPartitionStatus(
+                                partitionKey = DiscoveryPartitions.SAF_TREE,
+                                completeness = DiscoveryCompleteness.UNAVAILABLE,
+                                detail = "SAF root is not a directory",
+                            ),
+                        ),
+                    )
+                } else {
+                    ScanResult(
+                        songs = listOf(songA),
+                        totalSizeMb = 1,
+                        discoveryReport = completeSafReport(),
+                    )
+                }
+            },
+        )
+        val store = InMemoryLibraryStore()
+        val library = MusicLibrary(
+            context = context,
+            libraryScanner = scanner,
+            libraryStore = store,
+            scanEnvironment = MultiTreeScanEnvironment(setOf(URI_MUSIC, URI_DOWNLOAD)),
+            ioDispatcher = dispatcher,
+            mainDispatcher = dispatcher,
+            ownsCoverColorPersistenceSink = false,
+        )
+
+        library.setLibraryFolders(listOf(LibraryFolderEntry(URI_MUSIC, "Music")))
+        library.scanLibraryFolder()
+        assertEquals(listOf("doc_a"), library.songs.map(Song::id))
+
+        // Attempt to switch to URI_DOWNLOAD which reports UNAVAILABLE during discovery.
+        library.setLibraryFolders(listOf(LibraryFolderEntry(URI_DOWNLOAD, "Download")))
+        library.scanLibraryFolder()
+
+        assertEquals(listOf("doc_a"), library.songs.map(Song::id))
+        assertEquals(listOf("doc_a"), store.persistedSongs.map(Song::id))
+        assertEquals(listOf(URI_MUSIC), library.libraryFolders.map(LibraryFolderEntry::treeUri))
+        assertNotNull(library.lastScanError)
+        library.release()
+    }
+
     private class MultiTreeTestScanner(
         private val songsByTree: Map<String, List<Song>> = emptyMap(),
         private val deviceSongs: List<Song> = emptyList(),
@@ -519,7 +734,11 @@ class MultiFolderSafLibraryTest {
             forceRefreshLyrics: Boolean,
             forceRefreshArtwork: Boolean,
             onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
-        ): ScanResult = ScanResult(songs = deviceSongs, totalSizeMb = deviceSongs.size)
+        ): ScanResult = ScanResult(
+            songs = deviceSongs,
+            totalSizeMb = deviceSongs.size,
+            discoveryReport = completeDeviceReport(),
+        )
 
         override suspend fun scanFolder(
             treeUri: Uri,
@@ -530,7 +749,11 @@ class MultiFolderSafLibraryTest {
             onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
         ): ScanResult {
             val songs = songsByTree[treeUri.toString()].orEmpty()
-            return ScanResult(songs = songs, totalSizeMb = songs.size)
+            return ScanResult(
+                songs = songs,
+                totalSizeMb = songs.size,
+                discoveryReport = completeSafReport(),
+            )
         }
 
         override suspend fun scanFolders(
@@ -656,5 +879,27 @@ class MultiFolderSafLibraryTest {
         const val URI_MUSIC_JAZZ = "content://com.android.externalstorage.documents/tree/primary%3AMusic%2FJazz"
         const val URI_DOWNLOAD = "content://com.android.externalstorage.documents/tree/primary%3ADownload"
         const val URI_NETEASE = "content://com.android.externalstorage.documents/tree/primary%3ANetease"
+
+        fun completeSafReport(): DiscoveryReport = DiscoveryReport.of(
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.SAF_TREE,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+        )
+
+        fun completeDeviceReport(): DiscoveryReport = DiscoveryReport.of(
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_AUDIO,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_FILES_FALLBACK,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+            DiscoveryPartitionStatus(
+                partitionKey = DiscoveryPartitions.MEDIASTORE_LYRICS_SIDECARS,
+                completeness = DiscoveryCompleteness.COMPLETE,
+            ),
+        )
     }
 }

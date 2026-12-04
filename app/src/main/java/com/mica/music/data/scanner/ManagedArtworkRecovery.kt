@@ -1,6 +1,7 @@
 package com.mica.music.data.scanner
 
 import android.content.Context
+import com.mica.music.data.Song
 import com.mica.music.data.local.MicaDatabase
 import com.mica.music.util.DiagnosticLog
 import java.util.concurrent.ConcurrentHashMap
@@ -39,8 +40,13 @@ internal object ManagedArtworkRecovery {
     internal var embeddedArtworkLoader: suspend (Context, String) -> ByteArray? =
         ::defaultLoadEmbeddedArtworkBytes
 
+    /** Optional process-level lookup for transient external songs not persisted in Room. */
+    @Volatile
+    internal var transientSongLookup: ((String) -> Song?)? = null
+
     internal fun resetLoaderForTest() {
         embeddedArtworkLoader = ::defaultLoadEmbeddedArtworkBytes
+        transientSongLookup = null
     }
 
     /**
@@ -136,8 +142,11 @@ internal object ManagedArtworkRecovery {
         context: Context,
         songId: String,
     ): ByteArray? {
-        val song = MicaDatabase.get(context).songDao().getById(songId) ?: return null
-        return AudioMetadataProbe.readEmbeddedArtworkBytes(context, song)
+        MicaDatabase.get(context).songDao().getById(songId)?.let { entity ->
+            return AudioMetadataProbe.readEmbeddedArtworkBytes(context, entity)
+        }
+        val transientSong = transientSongLookup?.invoke(songId) ?: return null
+        return AudioMetadataProbe.readEmbeddedArtworkBytes(context, transientSong)
     }
 
     private suspend fun restoreOriginalNow(

@@ -48,8 +48,8 @@ _Avoid_: 静态地按相邻歌词开始时间插入间奏
 _Avoid_: 从普通 LRC 的相邻开始时间推断歌词云间奏；让光团拦截歌词点击
 
 **Playlist（歌单）**：
-用户保存的静态曲目集合；选中后**装入**播放队列，本身不驱动出声。`MicaApp.playlistStore` 是进程内唯一 `PlaylistStore` owner；主页与播放页由装配层接收同一实例。持久化由 Room `playlists` / `playlist_songs`（当前 schema **v35**）承载；首次启动把旧 `mica_playlists` JSON 一次性迁入，之后所有增删改先写 Room 成功再更新内存，写失败不发布内存变更。AUTO `CONFIRMED_MISSING` 的歌单清理经 `library_followup_outbox`（`PLAYLIST_REMOVE_CONFIRMED_MISSING`）异步消费；**手动**删歌走即时 `removeSongFromAllPlaylists`，成功与否进入 `DeleteSongResult.playlistCleanupSucceeded`，**不**经该 outbox 补偿。
-_Avoid_: 与「播放队列」混用；在 Composable 内自行构造 `PlaylistStore`；假定手动删除失败会自动入 followup outbox
+用户保存的静态曲目集合；选中后**装入**播放队列，本身不驱动出声。`MicaApp.playlistStore` 是进程内唯一 `PlaylistStore` owner；主页与播放页由装配层接收同一实例。持久化由 Room `playlists` / `playlist_songs`（当前 schema **v35**）承载；首次启动把旧 `mica_playlists` JSON 一次性迁入，之后所有增删改先写 Room 成功再更新内存，写失败不发布内存变更。AUTO `CONFIRMED_MISSING` 的歌单清理经 `library_followup_outbox`（`PLAYLIST_REMOVE_CONFIRMED_MISSING`）异步消费；**手动**删歌在曲库删除的同一 Room 事务中落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` 补偿 outbox（保留原删除来源身份与代次），随后走即时 `removeSongFromAllPlaylists`：成功则立即 ack 该 outbox 事件，失败或在清理前中断/换源则由 `LibraryFollowupConsumer` 后续幂等消费；结果经 `DeleteSongResult.playlistCleanupSucceeded` / `playlistCleanupQueued` 反馈 UI。
+_Avoid_: 与「播放队列」混用；在 Composable 内自行构造 `PlaylistStore`；在曲库删除提交后另起事务补写手动删歌 outbox 导致中间态丢失补偿
 
 **Library scan settings（曲库扫描设置）**：
 曲库扫描相关偏好的窄门面（`LibraryScanSettings`）：最短时长、纳入非音乐音频、深度元数据探测、排除目录、SAF 曲库目录、上次扫描来源与歌词 parser 版本。与浏览排序、播放页 UI、外观、歌词、EQ 分属不同 preference 门面；物理存储仍为单一 `mica_settings`（经 `MicaSettingsStore`）。
@@ -116,7 +116,7 @@ _Avoid_: 在 executor / UI 直接读写 `scannedSongs`；绕过 catalog 改可�
 _Avoid_: 在 Composable 文件里继续散落专辑排序、disc section、artist album section 计算
 
 **SongActions（歌曲操作流程）**：
-主页、播放页等 UI 共享的歌曲动作流程。删除使用 `deleteSongEverywhere(...)`：物理文件删除 → 曲库移除 → `removeSongFromAllPlaylists`（`Boolean`）→ owner 侧 `removeSongById` / `removeFromQueue(songId)` 修正 live 队列；结果含 `playlistCleanupSucceeded` 与 `queueChanged`，供 snackbar。不得在入口捕获队列快照、跨 await 后再 `setQueue(filterNot)`。
+主页、播放页等 UI 共享的歌曲动作流程。删除使用 `deleteSongEverywhere(...)`：物理文件删除 → 曲库原子移除并同事务落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` outbox → 即时 `removeSongFromAllPlaylists`（成功即 ack outbox，失败/中断由消费端补偿）→ owner 侧 `removeSongById` / `removeFromQueue(songId)` 修正 live 队列；结果含 `playlistCleanupSucceeded`、`playlistCleanupQueued` 与 `queueChanged`，供 snackbar。不得在入口捕获队列快照、跨 await 后再 `setQueue(filterNot)`。
 _Avoid_: 在多个 Composable 内复制删除链路；跨 suspend 持有 `currentQueue` 整表回写
 
 ## 播放队列与控制

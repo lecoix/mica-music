@@ -187,6 +187,8 @@ class MicaApp : Application() {
         BluetoothAudioDiagnostics.install(this)
         AudioEnvironmentDiagnostics.install(this)
         MicaImageLoaders.init(this)
+        com.mica.music.data.scanner.ManagedArtworkRecovery.transientSongLookup =
+            transientPlaybackCatalog::songById
         RemoteAutoSyncScheduler.install(this)
         ServicePlaybackStateStore(this).load()?.externalSongs
             ?.mapNotNull { snapshot ->

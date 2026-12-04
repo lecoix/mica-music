@@ -92,8 +92,11 @@ internal class LibraryScanEngine(
                 backing.deviceAutoSyncShadow.captureFullScanAnchor(configKey)
             }
         }
+        val isFullCatalogOperation = forceRefreshSongIds.isEmpty()
         val stagedLyricsId = backing.operationStagingId(token)
             .takeIf { backing.isPendingSourceOperation(token) }
+        val stagedLyricsSongIds = linkedSetOf<String>()
+        var batchLyricsReadFailed = false
         var published = false
         val scanStartedMs = SystemClock.elapsedRealtime()
         val scanStartCatalogSnapshot =
@@ -161,8 +164,15 @@ internal class LibraryScanEngine(
                             backing.libraryStore.applyLyricsBatch(batch.completed)
                         }
                     }
-                    if (committed && stagedLyricsId == null) {
-                        SharedLyricsMemoryCache.invalidateSongs(batch.completed.map { it.songId })
+                    if (committed) {
+                        if (batch.readFailedCount > 0) {
+                            batchLyricsReadFailed = true
+                        }
+                        if (stagedLyricsId == null) {
+                            SharedLyricsMemoryCache.invalidateSongs(batch.completed.map { it.songId })
+                        } else {
+                            batch.completed.forEach { stagedLyricsSongIds += it.songId }
+                        }
                     }
                 },
                 policy,
@@ -171,9 +181,23 @@ internal class LibraryScanEngine(
                 "LibraryScan",
                 "performScan scannerResult durMs=${SystemClock.elapsedRealtime() - scanStartedMs} " +
                     "songs=${result.songs.size} generation=$generation " +
+                    "discovery=${result.discoveryReport.aggregate} " +
                     "technicalFailed=${result.probeStats.technicalFailed}",
             )
             if (!backing.isCurrentOperationToken(token)) return
+            if (isFullCatalogOperation && result.discoveryReport.aggregate != DiscoveryCompleteness.COMPLETE) {
+                val detail = formatIncompleteDiscoveryDetail(result.discoveryReport)
+                DiagnosticLog.important(
+                    "LibraryScan",
+                    "performScan rejected-incomplete-discovery source=$source mode=${token.mode} " +
+                        "generation=$generation aggregate=${result.discoveryReport.aggregate} " +
+                        "songs=${result.songs.size} detail=$detail",
+                )
+                if (userVisible) {
+                    backing.lastScanError = incompleteDiscoveryUserMessage(source, result.discoveryReport)
+                }
+                return
+            }
             val excludedObjectKeys = withContext(backing.ioDispatcher) {
                 backing.libraryStore.loadUserExclusions(token.sourceIdentity)
                     .mapTo(linkedSetOf()) { it.stableObjectKey }
@@ -192,10 +216,7 @@ internal class LibraryScanEngine(
             } else {
                 (songsForPublish.sumOf { it.sizeBytes.coerceAtLeast(0L) } / (1024L * 1024L)).toInt()
             }
-            val lyricsReadFailed = result.probeStats.hasLyricsReadFailures()
-            if (lyricsReadFailed && sideEffects.ownsGlobalLyricsMaintenance) {
-                backing.scanEnvironment.persistLyricsRetryRequired(true)
-            }
+            val lyricsReadFailed = batchLyricsReadFailed || result.probeStats.hasLyricsReadFailures()
             val scanAtMs = backing.scanEnvironment.currentTimeMillis()
             val deviceFullCheckpointMutation =
                 (deviceFullScanAnchor as? DeviceFullScanShadowAnchor.Available)?.let { anchor ->
@@ -237,6 +258,9 @@ internal class LibraryScanEngine(
                 return
             }
             published = true
+            if (stagedLyricsSongIds.isNotEmpty()) {
+                SharedLyricsMemoryCache.invalidateSongs(stagedLyricsSongIds)
+            }
             if (
                 deviceFullScanAnchor != null &&
                 backing.isCurrentOperationToken(token)
@@ -273,14 +297,17 @@ internal class LibraryScanEngine(
             }
             if (
                 sideEffects.ownsGlobalLyricsMaintenance &&
-                !lyricsReadFailed &&
                 backing.isCurrentOperationToken(token)
             ) {
-                if (lyricsParserUpgrade) {
-                    backing.scanEnvironment.persistLyricsParserVersion(CURRENT_LYRICS_PARSER_VERSION)
-                    backing.lyricsDataVersion = CURRENT_LYRICS_PARSER_VERSION
+                if (lyricsReadFailed) {
+                    backing.scanEnvironment.persistLyricsRetryRequired(true)
+                } else {
+                    if (lyricsParserUpgrade) {
+                        backing.scanEnvironment.persistLyricsParserVersion(CURRENT_LYRICS_PARSER_VERSION)
+                        backing.lyricsDataVersion = CURRENT_LYRICS_PARSER_VERSION
+                    }
+                    backing.scanEnvironment.persistLyricsRetryRequired(false)
                 }
-                backing.scanEnvironment.persistLyricsRetryRequired(false)
             }
             if (source == ScanSource.FOLDER && backing.isCurrentOperationToken(token)) {
                 folder.commitPendingFolderIfActivated(token)
@@ -342,6 +369,35 @@ internal class LibraryScanEngine(
                 )
             }
         }
+    }
+
+    private fun formatIncompleteDiscoveryDetail(report: DiscoveryReport): String {
+        if (report.partitions.isEmpty()) return "missing-discovery-report"
+        return report.partitions.values
+            .filter { it.completeness != DiscoveryCompleteness.COMPLETE }
+            .joinToString("; ") { status ->
+                if (status.detail.isBlank()) {
+                    "${status.partitionKey}=${status.completeness}"
+                } else {
+                    "${status.partitionKey}=${status.completeness}(${status.detail})"
+                }
+            }
+            .ifBlank { report.aggregate.name }
+    }
+
+    private fun incompleteDiscoveryUserMessage(
+        source: ScanSource,
+        report: DiscoveryReport,
+    ): String {
+        val base = when (source) {
+            ScanSource.FOLDER -> "目录扫描不完整，已保留原有曲库"
+            ScanSource.DEVICE -> "媒体库读取不完整，已保留原有曲库"
+        }
+        val detail = report.partitions.values
+            .filter { it.completeness != DiscoveryCompleteness.COMPLETE }
+            .mapNotNull { it.detail.takeIf(String::isNotBlank) }
+            .firstOrNull()
+        return if (detail != null) "$base（$detail）" else base
     }
 
     private fun mergeMetadataRefreshIntoSnapshot(

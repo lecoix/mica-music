@@ -126,6 +126,47 @@ internal interface LibraryStore {
         )
     }
 
+    /**
+     * Manual song deletion authority mutation. Production stores must persist the resulting
+     * complete snapshot, optional user exclusion, and durable playlist-cleanup outbox item in one
+     * Room transaction before memory publication.
+     */
+    suspend fun commitManualDeleteAuthority(
+        songs: List<Song>,
+        lastScanAtMs: Long,
+        lastScanSource: ScanSource,
+        totalSizeMb: Int,
+        exclusion: LibraryUserExclusion? = null,
+        followupOutboxItems: List<LibraryFollowupOutboxItem> = emptyList(),
+        sortField: SongSortField? = null,
+        sortDirection: SortDirection? = null,
+        fastScrollSectionTargets: Map<String, Int>? = null,
+    ): LibrarySyncResult {
+        followupOutboxItems.forEach { enqueueFollowupOutbox(it) }
+        return if (exclusion != null) {
+            commitUserExclusionAuthority(
+                songs = songs,
+                lastScanAtMs = lastScanAtMs,
+                lastScanSource = lastScanSource,
+                totalSizeMb = totalSizeMb,
+                exclusion = exclusion,
+                sortField = sortField,
+                sortDirection = sortDirection,
+                fastScrollSectionTargets = fastScrollSectionTargets,
+            )
+        } else {
+            commitScan(
+                songs = songs,
+                lastScanAtMs = lastScanAtMs,
+                lastScanSource = lastScanSource,
+                totalSizeMb = totalSizeMb,
+                sortField = sortField,
+                sortDirection = sortDirection,
+                fastScrollSectionTargets = fastScrollSectionTargets,
+            )
+        }
+    }
+
     suspend fun loadFollowupOutboxPage(
         cursor: LibraryFollowupOutboxCursor,
         limit: Int,

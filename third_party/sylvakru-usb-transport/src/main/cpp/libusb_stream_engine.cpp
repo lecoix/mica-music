@@ -64,6 +64,7 @@ struct LibusbStreamEngine::Impl {
     std::thread event_thread;
     bool event_thread_started = false;
     bool stopping = false;
+    bool closed = false;
     bool configured = false;
     bool activated = false;
     bool flushing = false;
@@ -189,64 +190,81 @@ struct LibusbStreamEngine::Impl {
     }
 
     bool submitPrepared(Slot& slot, long long expected_generation) {
-        std::lock_guard<std::mutex> action(usb_action_mutex);
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (stopping || failed || flushing || !activated || slot.active ||
-                generation != expected_generation || slot.generation != expected_generation) {
+        return UsbActionLockOrder::runSerialized(
+            usb_action_mutex,
+            mutex,
+            [&]() {
+                if (stopping || closed || failed || flushing || !activated || slot.active ||
+                    slot.transfer == nullptr ||
+                    generation != expected_generation || slot.generation != expected_generation) {
+                    return false;
+                }
+                slot.active = true;
+                ++active_output;
+                return true;
+            },
+            [&](bool ready) {
+                if (!ready) return false;
+                const int result = libusb_submit_transfer(slot.transfer);
+                if (result == LIBUSB_SUCCESS) {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    submitted_bytes += slot.requested_bytes;
+                    ++submitted_transfers;
+                    submitted_packets += kPacketsPerTransfer;
+                    return true;
+                }
+                std::lock_guard<std::mutex> lock(mutex);
+                slot.active = false;
+                --active_output;
+                failed = true;
+                last_error = libusbError("libusb_submit_transfer output", result);
+                state_changed.notify_all();
+                fifo_changed.notify_all();
                 return false;
-            }
-            slot.active = true;
-            ++active_output;
-        }
-        const int result = libusb_submit_transfer(slot.transfer);
-        if (result == LIBUSB_SUCCESS) {
-            std::lock_guard<std::mutex> lock(mutex);
-            submitted_bytes += slot.requested_bytes;
-            ++submitted_transfers;
-            submitted_packets += kPacketsPerTransfer;
-            return true;
-        }
-        std::lock_guard<std::mutex> lock(mutex);
-        slot.active = false;
-        --active_output;
-        failed = true;
-        last_error = libusbError("libusb_submit_transfer output", result);
-        state_changed.notify_all();
-        fifo_changed.notify_all();
-        return false;
+            });
     }
 
-    bool submitFeedback(Slot& slot) {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            if (stopping || failed || !activated || slot.active) return false;
-            std::memset(slot.buffer.data(), 0, slot.buffer.size());
-            libusb_fill_iso_transfer(
-                slot.transfer,
-                handle,
-                static_cast<unsigned char>(feedback_endpoint),
-                slot.buffer.data(),
-                static_cast<int>(slot.buffer.size()),
-                1,
-                transferCallback,
-                &slot,
-                1000);
-            libusb_set_iso_packet_lengths(slot.transfer, static_cast<unsigned int>(slot.buffer.size()));
-            slot.generation = generation;
-            slot.active = true;
-            ++active_feedback;
-        }
-        std::lock_guard<std::mutex> action(usb_action_mutex);
-        const int result = libusb_submit_transfer(slot.transfer);
-        if (result == LIBUSB_SUCCESS) return true;
-        std::lock_guard<std::mutex> lock(mutex);
-        slot.active = false;
-        --active_feedback;
-        failed = true;
-        last_error = libusbError("libusb_submit_transfer feedback", result);
-        state_changed.notify_all();
-        return false;
+    bool submitFeedback(Slot& slot, long long expected_generation = -1) {
+        return UsbActionLockOrder::runSerialized(
+            usb_action_mutex,
+            mutex,
+            [&]() {
+                if (stopping || closed || failed || !activated || slot.active ||
+                    slot.transfer == nullptr ||
+                    (expected_generation > 0 && generation != expected_generation)) {
+                    return false;
+                }
+                std::memset(slot.buffer.data(), 0, slot.buffer.size());
+                libusb_fill_iso_transfer(
+                    slot.transfer,
+                    handle,
+                    static_cast<unsigned char>(feedback_endpoint),
+                    slot.buffer.data(),
+                    static_cast<int>(slot.buffer.size()),
+                    1,
+                    transferCallback,
+                    &slot,
+                    1000);
+                libusb_set_iso_packet_lengths(
+                    slot.transfer,
+                    static_cast<unsigned int>(slot.buffer.size()));
+                slot.generation = generation;
+                slot.active = true;
+                ++active_feedback;
+                return true;
+            },
+            [&](bool ready) {
+                if (!ready) return false;
+                const int result = libusb_submit_transfer(slot.transfer);
+                if (result == LIBUSB_SUCCESS) return true;
+                std::lock_guard<std::mutex> lock(mutex);
+                slot.active = false;
+                --active_feedback;
+                failed = true;
+                last_error = libusbError("libusb_submit_transfer feedback", result);
+                state_changed.notify_all();
+                return false;
+            });
     }
 
     void onTransferComplete(Slot& slot) {
@@ -347,6 +365,10 @@ struct LibusbStreamEngine::Impl {
     }
 };
 
+LibusbStreamEngine::~LibusbStreamEngine() {
+    close();
+}
+
 bool LibusbStreamEngine::open(
     int fd,
     int output_endpoint,
@@ -356,7 +378,7 @@ bool LibusbStreamEngine::open(
     long long generation,
     std::string* error) {
     close();
-    auto impl = std::make_unique<Impl>();
+    auto impl = std::make_shared<Impl>();
     const auto release_allocated_transfers = [&]() {
         for (const auto& slot : impl->output_slots) {
             if (slot->transfer != nullptr) libusb_free_transfer(slot->transfer);
@@ -419,9 +441,9 @@ bool LibusbStreamEngine::open(
             impl->feedback_slots.push_back(std::move(slot));
         }
     }
-    impl_ = impl.release();
-    impl_->event_thread_started = true;
-    impl_->event_thread = std::thread([this]() { impl_->eventLoop(); });
+    impl->event_thread_started = true;
+    impl->event_thread = std::thread([raw = impl.get()]() { raw->eventLoop(); });
+    impl_handle_.store(std::move(impl));
     return true;
 }
 
@@ -432,12 +454,13 @@ bool LibusbStreamEngine::configure(
     int target_buffer_ms,
     long long generation,
     std::string* error) {
-    if (impl_ == nullptr) {
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) {
         if (error) *error = "libusb stream is not open.";
         return false;
     }
-    std::lock_guard<std::mutex> lock(impl_->mutex);
-    if (impl_->generation != generation || impl_->stopping) {
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    if (impl->generation != generation || impl->stopping || impl->closed) {
         if (error) *error = "USB exclusive generation is stale.";
         return false;
     }
@@ -453,39 +476,44 @@ bool LibusbStreamEngine::configure(
         if (error) *error = "USB stream FIFO capacity is invalid.";
         return false;
     }
-    impl_->sample_rate = sample_rate;
-    impl_->packets_per_second = packets_per_second;
-    impl_->bytes_per_frame = bytes_per_frame;
-    impl_->fifo.reset(static_cast<std::size_t>(capacity_bytes), bytes_per_frame);
-    impl_->fifo_source_spans.clear();
-    impl_->source_frame_clock.reset();
-    impl_->source_frame_clock.beginTimeline();
-    impl_->nominal_remainder = 0;
-    impl_->feedback_remainder_q16 = 0;
-    impl_->tail_padding_reserved = false;
-    impl_->tail_padding_generation = 0;
-    impl_->tail_padding_target_frames = 0;
-    impl_->configured = true;
+    impl->sample_rate = sample_rate;
+    impl->packets_per_second = packets_per_second;
+    impl->bytes_per_frame = bytes_per_frame;
+    impl->fifo.reset(static_cast<std::size_t>(capacity_bytes), bytes_per_frame);
+    impl->fifo_source_spans.clear();
+    impl->source_frame_clock.reset();
+    impl->source_frame_clock.beginTimeline();
+    impl->nominal_remainder = 0;
+    impl->feedback_remainder_q16 = 0;
+    impl->tail_padding_reserved = false;
+    impl->tail_padding_generation = 0;
+    impl->tail_padding_target_frames = 0;
+    impl->configured = true;
     return true;
 }
 
 bool LibusbStreamEngine::activate(long long generation, std::string* error) {
-    if (impl_ == nullptr) {
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) {
         if (error) *error = "libusb stream is not open.";
         return false;
     }
     {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->generation != generation || !impl_->configured || impl_->stopping) {
+        std::lock_guard<std::mutex> lock(impl->mutex);
+        if (impl->generation != generation || !impl->configured || impl->stopping || impl->closed) {
             if (error) *error = "USB stream activation is stale or unconfigured.";
             return false;
         }
-        impl_->activated = true;
+        impl->activated = true;
     }
-    for (const auto& slot : impl_->feedback_slots) impl_->submitFeedback(*slot);
-    impl_->serviceOutput();
-    const auto telemetry = this->telemetry();
-    if (telemetry.active_output_transfers <= 0) {
+    for (const auto& slot : impl->feedback_slots) impl->submitFeedback(*slot, generation);
+    impl->serviceOutput();
+    int active_output_transfers = 0;
+    {
+        std::lock_guard<std::mutex> lock(impl->mutex);
+        active_output_transfers = impl->active_output;
+    }
+    if (active_output_transfers <= 0) {
         if (error) *error = "USB stream activation has insufficient FIFO prefill.";
         return false;
     }
@@ -498,47 +526,48 @@ bool LibusbStreamEngine::enqueue(
     long long generation,
     long long source_timeline_generation,
     std::string* error) {
-    if (impl_ == nullptr || data == nullptr || length <= 0) return true;
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl || data == nullptr || length <= 0) return true;
     int offset = 0;
-    std::unique_lock<std::mutex> lock(impl_->mutex);
+    std::unique_lock<std::mutex> lock(impl->mutex);
     while (offset < length) {
-        if (impl_->generation != generation || impl_->stopping || impl_->failed) {
-            if (error) *error = impl_->failed ? impl_->last_error : "USB exclusive generation is stale.";
+        if (impl->generation != generation || impl->stopping || impl->closed || impl->failed) {
+            if (error) *error = impl->failed ? impl->last_error : "USB exclusive generation is stale.";
             return false;
         }
         if (source_timeline_generation > 0 &&
-            source_timeline_generation != impl_->source_frame_clock.timelineGeneration()) {
+            source_timeline_generation != impl->source_frame_clock.timelineGeneration()) {
             if (error) *error = "USB source timeline generation is stale.";
             return false;
         }
-        if (length % impl_->bytes_per_frame != 0) {
+        if (length % impl->bytes_per_frame != 0) {
             if (error) *error = "USB frame write is not frame aligned.";
             return false;
         }
-        const int available = static_cast<int>(impl_->fifo.available());
+        const int available = static_cast<int>(impl->fifo.available());
         const int remaining = length - offset;
-        const int writable = std::min(remaining, available) / impl_->bytes_per_frame * impl_->bytes_per_frame;
+        const int writable = std::min(remaining, available) / impl->bytes_per_frame * impl->bytes_per_frame;
         if (writable > 0) {
-            impl_->fifo.write(data + offset, static_cast<std::size_t>(writable));
-            const long long written_frames = writable / impl_->bytes_per_frame;
-            if (!impl_->fifo_source_spans.empty() &&
-                impl_->fifo_source_spans.back().timeline_generation == source_timeline_generation) {
-                impl_->fifo_source_spans.back().frames += written_frames;
+            impl->fifo.write(data + offset, static_cast<std::size_t>(writable));
+            const long long written_frames = writable / impl->bytes_per_frame;
+            if (!impl->fifo_source_spans.empty() &&
+                impl->fifo_source_spans.back().timeline_generation == source_timeline_generation) {
+                impl->fifo_source_spans.back().frames += written_frames;
             } else {
-                impl_->fifo_source_spans.push_back({source_timeline_generation, written_frames});
+                impl->fifo_source_spans.push_back({source_timeline_generation, written_frames});
             }
             offset += writable;
             lock.unlock();
-            impl_->serviceOutput();
+            impl->serviceOutput();
             lock.lock();
             continue;
         }
-        const bool ready = impl_->fifo_changed.wait_for(
+        const bool ready = impl->fifo_changed.wait_for(
             lock,
             std::chrono::milliseconds(kProducerWaitMs),
             [&]() {
-                return impl_->fifo.available() >= static_cast<std::size_t>(impl_->bytes_per_frame) ||
-                    impl_->generation != generation || impl_->stopping || impl_->failed;
+                return impl->fifo.available() >= static_cast<std::size_t>(impl->bytes_per_frame) ||
+                    impl->generation != generation || impl->stopping || impl->closed || impl->failed;
             });
         if (!ready) {
             if (error) *error = "USB exclusive frame FIFO stalled for 1000 ms.";
@@ -549,131 +578,152 @@ bool LibusbStreamEngine::enqueue(
 }
 
 long long LibusbStreamEngine::beginSourceTimeline(long long generation, std::string* error) {
-    if (impl_ == nullptr) {
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) {
         if (error) *error = "libusb stream is not open.";
         return -1;
     }
-    std::lock_guard<std::mutex> lock(impl_->mutex);
-    if (impl_->generation != generation || impl_->stopping || impl_->failed) {
-        if (error) *error = impl_->failed ? impl_->last_error : "USB exclusive generation is stale.";
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    if (impl->generation != generation || impl->stopping || impl->closed || impl->failed) {
+        if (error) *error = impl->failed ? impl->last_error : "USB exclusive generation is stale.";
         return -1;
     }
-    return impl_->source_frame_clock.beginTimeline();
+    return impl->source_frame_clock.beginTimeline();
 }
 
 long long LibusbStreamEngine::consumedSourceFrames(
     long long generation,
     long long source_timeline_generation) const {
-    if (impl_ == nullptr) return -1;
-    std::lock_guard<std::mutex> lock(impl_->mutex);
-    if (impl_->generation != generation || impl_->stopping || impl_->failed ||
-        impl_->source_frame_clock.timelineGeneration() != source_timeline_generation) return -1;
-    return impl_->source_frame_clock.completedFrames();
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) return -1;
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    if (impl->generation != generation || impl->stopping || impl->closed || impl->failed ||
+        impl->source_frame_clock.timelineGeneration() != source_timeline_generation) return -1;
+    return impl->source_frame_clock.completedFrames();
 }
 
 int LibusbStreamEngine::reserveTailPaddingFrames(long long generation, std::string* error) {
-    if (impl_ == nullptr) {
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) {
         if (error) *error = "libusb stream is not open.";
         return -2;
     }
-    return impl_->output_service_seam.run([&]() {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->generation != generation || impl_->stopping || impl_->failed ||
-            !impl_->configured || !impl_->activated) {
+    return impl->output_service_seam.run([&]() {
+        std::lock_guard<std::mutex> lock(impl->mutex);
+        if (impl->generation != generation || impl->stopping || impl->closed || impl->failed ||
+            !impl->configured || !impl->activated) {
             if (error) {
-                *error = impl_->failed ? impl_->last_error : "USB exclusive generation is stale.";
+                *error = impl->failed ? impl->last_error : "USB exclusive generation is stale.";
             }
             return -2;
         }
-        if (impl_->tail_padding_reserved) {
+        if (impl->tail_padding_reserved) {
             if (error) *error = "USB output tail padding is already reserved.";
             return -2;
         }
-        if (impl_->active_output > 0) return -1;
+        if (impl->active_output > 0) return -1;
 
         const long long fifo_frames =
-            static_cast<long long>(impl_->fifo.size()) / impl_->bytes_per_frame;
+            static_cast<long long>(impl->fifo.size()) / impl->bytes_per_frame;
         if (fifo_frames == 0) return 0;
 
-        const long long saved_nominal = impl_->nominal_remainder;
-        const long long saved_feedback = impl_->feedback_remainder_q16;
+        const long long saved_nominal = impl->nominal_remainder;
+        const long long saved_feedback = impl->feedback_remainder_q16;
         int transfer_frames = 0;
         for (int index = 0; index < kPacketsPerTransfer; ++index) {
-            transfer_frames += impl_->nextPacketFramesLocked();
+            transfer_frames += impl->nextPacketFramesLocked();
         }
-        impl_->nominal_remainder = saved_nominal;
-        impl_->feedback_remainder_q16 = saved_feedback;
+        impl->nominal_remainder = saved_nominal;
+        impl->feedback_remainder_q16 = saved_feedback;
 
         const int padding_frames = usbTailPaddingFrames(fifo_frames, transfer_frames);
         if (padding_frames < 0) return -1;
         if (padding_frames == 0) return 0;
-        impl_->tail_padding_reserved = true;
-        impl_->tail_padding_generation = generation;
-        impl_->tail_padding_target_frames = transfer_frames;
+        impl->tail_padding_reserved = true;
+        impl->tail_padding_generation = generation;
+        impl->tail_padding_target_frames = transfer_frames;
         return padding_frames;
     });
 }
 
 bool LibusbStreamEngine::commitTailPadding(long long generation, std::string* error) {
-    if (impl_ == nullptr) {
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) {
         if (error) *error = "libusb stream is not open.";
         return false;
     }
-    const bool committed = impl_->output_service_seam.run([&]() {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (impl_->generation != generation || impl_->stopping || impl_->failed ||
-            !impl_->tail_padding_reserved || impl_->tail_padding_generation != generation) {
+    const bool committed = impl->output_service_seam.run([&]() {
+        std::lock_guard<std::mutex> lock(impl->mutex);
+        if (impl->generation != generation || impl->stopping || impl->closed || impl->failed ||
+            !impl->tail_padding_reserved || impl->tail_padding_generation != generation) {
             if (error) {
-                *error = impl_->failed ? impl_->last_error :
+                *error = impl->failed ? impl->last_error :
                     "USB output tail padding reservation is stale.";
             }
             return false;
         }
         const long long fifo_frames =
-            static_cast<long long>(impl_->fifo.size()) / impl_->bytes_per_frame;
-        if (fifo_frames != impl_->tail_padding_target_frames) {
+            static_cast<long long>(impl->fifo.size()) / impl->bytes_per_frame;
+        if (fifo_frames != impl->tail_padding_target_frames) {
             if (error) *error = "USB output tail padding did not complete exactly one transfer.";
             return false;
         }
-        impl_->tail_padding_reserved = false;
-        impl_->tail_padding_generation = 0;
-        impl_->tail_padding_target_frames = 0;
+        impl->tail_padding_reserved = false;
+        impl->tail_padding_generation = 0;
+        impl->tail_padding_target_frames = 0;
         return true;
     });
-    if (committed) impl_->serviceOutput();
+    if (committed) impl->serviceOutput();
     return committed;
 }
 
 bool LibusbStreamEngine::flush(long long next_generation, std::string* error) {
-    if (impl_ == nullptr) return true;
-    std::vector<libusb_transfer*> to_cancel;
-    {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        impl_->generation = next_generation;
-        impl_->flushing = true;
-        impl_->fifo.clear();
-        impl_->fifo_source_spans.clear();
-        impl_->source_frame_clock.beginTimeline();
-        impl_->nominal_remainder = 0;
-        impl_->feedback_remainder_q16 = 0;
-        impl_->tail_padding_reserved = false;
-        impl_->tail_padding_generation = 0;
-        impl_->tail_padding_target_frames = 0;
-        for (const auto& slot : impl_->output_slots) {
-            if (slot->active) to_cancel.push_back(slot->transfer);
-        }
-        impl_->fifo_changed.notify_all();
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) return true;
+    struct FlushCancelPlan {
+        bool proceed = false;
+        std::vector<libusb_transfer*> to_cancel;
+    };
+    const bool cancelled = UsbActionLockOrder::runSerialized(
+        impl->usb_action_mutex,
+        impl->mutex,
+        [&]() {
+            FlushCancelPlan plan;
+            if (impl->stopping || impl->closed) return plan;
+            plan.proceed = true;
+            impl->generation = next_generation;
+            impl->flushing = true;
+            impl->fifo.clear();
+            impl->fifo_source_spans.clear();
+            impl->source_frame_clock.beginTimeline();
+            impl->nominal_remainder = 0;
+            impl->feedback_remainder_q16 = 0;
+            impl->tail_padding_reserved = false;
+            impl->tail_padding_generation = 0;
+            impl->tail_padding_target_frames = 0;
+            for (const auto& slot : impl->output_slots) {
+                if (slot->active && slot->transfer != nullptr) {
+                    plan.to_cancel.push_back(slot->transfer);
+                }
+            }
+            impl->fifo_changed.notify_all();
+            return plan;
+        },
+        [&](FlushCancelPlan plan) {
+            if (!plan.proceed) return false;
+            for (auto* transfer : plan.to_cancel) libusb_cancel_transfer(transfer);
+            return true;
+        });
+    if (!cancelled) {
+        if (error) *error = "libusb stream is closing.";
+        return false;
     }
-    {
-        std::lock_guard<std::mutex> action(impl_->usb_action_mutex);
-        for (auto* transfer : to_cancel) libusb_cancel_transfer(transfer);
-    }
-    std::unique_lock<std::mutex> lock(impl_->mutex);
-    const bool drained = impl_->state_changed.wait_for(
+    std::unique_lock<std::mutex> lock(impl->mutex);
+    const bool drained = impl->state_changed.wait_for(
         lock,
         std::chrono::milliseconds(kFlushWaitMs),
-        [&]() { return impl_->active_output == 0 || impl_->stopping; });
-    impl_->flushing = false;
+        [&]() { return impl->active_output == 0 || impl->stopping || impl->closed; });
+    impl->flushing = false;
     if (!drained) {
         if (error) *error = "libusb output flush timed out.";
         return false;
@@ -682,80 +732,128 @@ bool LibusbStreamEngine::flush(long long next_generation, std::string* error) {
 }
 
 void LibusbStreamEngine::invalidate(long long generation) {
-    if (impl_ == nullptr) return;
-    std::vector<libusb_transfer*> to_cancel;
-    {
-        std::lock_guard<std::mutex> lock(impl_->mutex);
-        if (generation <= impl_->generation) return;
-        impl_->generation = generation;
-        impl_->activated = false;
-        impl_->fifo.clear();
-        impl_->fifo_source_spans.clear();
-        impl_->source_frame_clock.beginTimeline();
-        impl_->tail_padding_reserved = false;
-        impl_->tail_padding_generation = 0;
-        impl_->tail_padding_target_frames = 0;
-        for (const auto& slot : impl_->output_slots) if (slot->active) to_cancel.push_back(slot->transfer);
-        for (const auto& slot : impl_->feedback_slots) if (slot->active) to_cancel.push_back(slot->transfer);
-        impl_->fifo_changed.notify_all();
-    }
-    std::lock_guard<std::mutex> action(impl_->usb_action_mutex);
-    for (auto* transfer : to_cancel) libusb_cancel_transfer(transfer);
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) return;
+    UsbActionLockOrder::runSerialized(
+        impl->usb_action_mutex,
+        impl->mutex,
+        [&]() {
+            std::vector<libusb_transfer*> to_cancel;
+            if (impl->stopping || impl->closed || generation <= impl->generation) return to_cancel;
+            impl->generation = generation;
+            impl->activated = false;
+            impl->fifo.clear();
+            impl->fifo_source_spans.clear();
+            impl->source_frame_clock.beginTimeline();
+            impl->tail_padding_reserved = false;
+            impl->tail_padding_generation = 0;
+            impl->tail_padding_target_frames = 0;
+            for (const auto& slot : impl->output_slots) {
+                if (slot->active && slot->transfer != nullptr) to_cancel.push_back(slot->transfer);
+            }
+            for (const auto& slot : impl->feedback_slots) {
+                if (slot->active && slot->transfer != nullptr) to_cancel.push_back(slot->transfer);
+            }
+            impl->fifo_changed.notify_all();
+            impl->state_changed.notify_all();
+            return to_cancel;
+        },
+        [&](std::vector<libusb_transfer*> to_cancel) {
+            for (auto* transfer : to_cancel) libusb_cancel_transfer(transfer);
+            return 0;
+        });
 }
 
 void LibusbStreamEngine::close() {
-    Impl* impl = impl_;
-    if (impl == nullptr) return;
-    std::vector<libusb_transfer*> to_cancel;
-    {
-        std::lock_guard<std::mutex> lock(impl->mutex);
-        impl->stopping = true;
-        impl->activated = false;
-        impl->fifo.clear();
-        impl->fifo_source_spans.clear();
-        for (const auto& slot : impl->output_slots) if (slot->active) to_cancel.push_back(slot->transfer);
-        for (const auto& slot : impl->feedback_slots) if (slot->active) to_cancel.push_back(slot->transfer);
-        impl->fifo_changed.notify_all();
-    }
-    {
-        std::lock_guard<std::mutex> action(impl->usb_action_mutex);
-        for (auto* transfer : to_cancel) libusb_cancel_transfer(transfer);
-    }
+    std::shared_ptr<Impl> impl = impl_handle_.detach();
+    if (!impl) return;
+    UsbActionLockOrder::runSerialized(
+        impl->usb_action_mutex,
+        impl->mutex,
+        [&]() {
+            std::vector<libusb_transfer*> to_cancel;
+            impl->stopping = true;
+            impl->activated = false;
+            impl->fifo.clear();
+            impl->fifo_source_spans.clear();
+            for (const auto& slot : impl->output_slots) {
+                if (slot->active && slot->transfer != nullptr) to_cancel.push_back(slot->transfer);
+            }
+            for (const auto& slot : impl->feedback_slots) {
+                if (slot->active && slot->transfer != nullptr) to_cancel.push_back(slot->transfer);
+            }
+            impl->fifo_changed.notify_all();
+            impl->state_changed.notify_all();
+            return to_cancel;
+        },
+        [&](std::vector<libusb_transfer*> to_cancel) {
+            for (auto* transfer : to_cancel) libusb_cancel_transfer(transfer);
+            return 0;
+        });
     if (impl->event_thread.joinable()) impl->event_thread.join();
-    for (const auto& slot : impl->output_slots) libusb_free_transfer(slot->transfer);
-    for (const auto& slot : impl->feedback_slots) libusb_free_transfer(slot->transfer);
-    if (impl->handle != nullptr) libusb_close(impl->handle);
-    if (impl->context != nullptr) libusb_exit(impl->context);
-    impl_ = nullptr;
-    delete impl;
+    UsbActionLockOrder::runSerialized(
+        impl->usb_action_mutex,
+        impl->mutex,
+        [&]() {
+            impl->closed = true;
+            impl->fifo_changed.notify_all();
+            impl->state_changed.notify_all();
+            return 0;
+        },
+        [&](int) {
+            for (const auto& slot : impl->output_slots) {
+                if (slot->transfer != nullptr) {
+                    libusb_free_transfer(slot->transfer);
+                    slot->transfer = nullptr;
+                }
+            }
+            for (const auto& slot : impl->feedback_slots) {
+                if (slot->transfer != nullptr) {
+                    libusb_free_transfer(slot->transfer);
+                    slot->transfer = nullptr;
+                }
+            }
+            if (impl->handle != nullptr) {
+                libusb_close(impl->handle);
+                impl->handle = nullptr;
+            }
+            if (impl->context != nullptr) {
+                libusb_exit(impl->context);
+                impl->context = nullptr;
+            }
+            return 0;
+        });
 }
 
 int LibusbStreamEngine::feedbackFramesPerPacketQ16() const {
-    return impl_ == nullptr ? 0 : impl_->feedback_q16.load(std::memory_order_relaxed);
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    return !impl ? 0 : impl->feedback_q16.load(std::memory_order_relaxed);
 }
 
 LibusbStreamTelemetry LibusbStreamEngine::telemetry() const {
     LibusbStreamTelemetry result;
-    if (impl_ == nullptr) return result;
-    std::lock_guard<std::mutex> lock(impl_->mutex);
-    result.fifo_bytes = static_cast<long long>(impl_->fifo.size());
-    result.fifo_capacity_bytes = static_cast<long long>(impl_->fifo.capacity());
-    result.submitted_bytes = impl_->submitted_bytes;
-    result.submitted_transfers = impl_->submitted_transfers;
-    result.submitted_packets = impl_->submitted_packets;
-    result.underruns = impl_->underruns;
-    result.active_output_transfers = impl_->active_output;
-    if (impl_->bytes_per_frame > 0 && impl_->sample_rate > 0) {
-        const long long fifo_frames = result.fifo_bytes / impl_->bytes_per_frame;
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) return result;
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    result.fifo_bytes = static_cast<long long>(impl->fifo.size());
+    result.fifo_capacity_bytes = static_cast<long long>(impl->fifo.capacity());
+    result.submitted_bytes = impl->submitted_bytes;
+    result.submitted_transfers = impl->submitted_transfers;
+    result.submitted_packets = impl->submitted_packets;
+    result.underruns = impl->underruns;
+    result.active_output_transfers = impl->active_output;
+    if (impl->bytes_per_frame > 0 && impl->sample_rate > 0) {
+        const long long fifo_frames = result.fifo_bytes / impl->bytes_per_frame;
         result.buffered_packets =
-            (fifo_frames * impl_->packets_per_second + impl_->sample_rate - 1) /
-            impl_->sample_rate;
+            (fifo_frames * impl->packets_per_second + impl->sample_rate - 1) /
+            impl->sample_rate;
     }
     return result;
 }
 
 std::string LibusbStreamEngine::lastError() const {
-    if (impl_ == nullptr) return {};
-    std::lock_guard<std::mutex> lock(impl_->mutex);
-    return impl_->last_error;
+    const std::shared_ptr<Impl> impl = impl_handle_.load();
+    if (!impl) return {};
+    std::lock_guard<std::mutex> lock(impl->mutex);
+    return impl->last_error;
 }
