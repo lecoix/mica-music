@@ -53,7 +53,6 @@ import com.mica.music.ui.navigation.AppNavigationCoordinator
 import com.mica.music.ui.system.StatusBarController
 import com.mica.music.ui.theme.AnimatedMicaAppBackground
 import com.mica.music.ui.theme.HifiSpacing
-import com.mica.music.media.MicaSpectrumAnalyzer
 import com.mica.music.util.DiagnosticLog
 import com.mica.music.util.WindowInteractionDiagnostics
 import com.mica.music.ui.theme.LocalMicaBlurTarget
@@ -96,17 +95,11 @@ class MicaMainActivity : ComponentActivity(), LyricoTagEditorHost {
 
     override fun onStart() {
         super.onStart()
-        MicaSpectrumAnalyzer.setAnalysisActive(this, true)
-        (application as MicaApp).desktopLyricsOverlayStateStore.setAppInForeground(true)
-        viewModel.library.onForegroundChanged(true)
+        (application as MicaApp).onMainActivityStarted(this)
     }
 
     override fun onStop() {
-        MicaSpectrumAnalyzer.setAnalysisActive(this, false)
-        (application as MicaApp).desktopLyricsOverlayStateStore.setAppInForeground(false)
-        viewModel.library.onForegroundChanged(false)
-        (application as MicaApp).playerController.persistPlaybackSessionNow()
-        (application as MicaApp).persistLibrarySortKeyCache()
+        (application as MicaApp).onMainActivityStopped(this)
         super.onStop()
     }
 

@@ -127,6 +127,8 @@ class MusicLibrary internal constructor(
 
     val lastScanError get() = backing.lastScanError
 
+    internal val isReleased: Boolean get() = backing.released
+
     val lastScanSyncSummary get() = backing.lastScanSyncSummary
 
     val scanProgressLabel get() = backing.scanProgressLabel

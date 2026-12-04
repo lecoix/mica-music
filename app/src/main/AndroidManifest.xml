@@ -54,6 +54,7 @@
         <activity
             android:name=".MicaMainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/Theme.Mica">

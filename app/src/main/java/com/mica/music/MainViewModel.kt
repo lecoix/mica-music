@@ -6,26 +6,22 @@ import androidx.lifecycle.viewModelScope
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.PlayHistoryStore
 import com.mica.music.playback.LibraryPlaybackQueueCoordinator
-import com.mica.music.playback.PlaybackExecutionState
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
-import com.mica.music.data.StartupBrowseTarget
 import com.mica.music.data.remote.RemotePlayStatsPresentation
-import com.mica.music.data.library.LibraryPlaybackIoSnapshot
 import com.mica.music.data.remote.toPlaybackSong
 import com.mica.music.playback.asLibraryPlaybackQueueTarget
-import com.mica.music.data.preferences.LibraryBrowseSettings
 import com.mica.music.playback.toLibraryQueueSyncInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 横竖屏等配置变更时保留音乐库与播放控制器，避免重复绑定 MediaSession。 */
+/** 横竖屏等配置变更时保留界面状态并复用进程级音乐库与播放控制器，避免重复绑定 MediaSession 或双写 Room。 */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as MicaApp
-    val library = MusicLibrary(application)
+    val library: MusicLibrary = app.musicLibrary
     val playerController = app.playerController
     val playlistStore = app.playlistStore
     private val transientPlaybackCatalog = app.transientPlaybackCatalog
@@ -36,38 +32,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val remotePlayStatsPresentation = RemotePlayStatsPresentation()
     val remotePlayStats = remotePlayStatsPresentation.stats
     private val libraryPlaybackQueueSync = LibraryPlaybackQueueCoordinator()
-    private val libraryFollowupConsumer = LibraryFollowupConsumer(
-        loadOutboxPage = library::loadFollowupOutboxPage,
-        consumeConfirmedMissing = { requests ->
-            library.consumeConfirmedMissingFollowups(playlistStore, requests)
-        },
-    )
 
     init {
-        library.setPlaybackIoSnapshotProvider {
-            val surface = playerController.playbackSurfaceState
-            val current = surface.currentSong
-            val activeInstance = current != null && when (surface.playbackStatus.execution) {
-                PlaybackExecutionState.PAUSED,
-                PlaybackExecutionState.PREPARING,
-                PlaybackExecutionState.BUFFERING,
-                PlaybackExecutionState.PLAYING,
-                PlaybackExecutionState.SUPPRESSED,
-                -> true
-                PlaybackExecutionState.UNAVAILABLE,
-                PlaybackExecutionState.IDLE,
-                PlaybackExecutionState.ENDED,
-                PlaybackExecutionState.ERROR,
-                -> false
-            }
-            LibraryPlaybackIoSnapshot(
-                currentStableObjectKey = current?.id,
-                currentMediaUri = current?.mediaUri,
-                hasActivePlaybackInstance = activeInstance,
-            )
-        }
         playbackStatistics.attachPresentationSink(this) { songId, stats ->
-            library.applyPlayStats(songId, stats)
             remotePlayStatsPresentation.applyLive(songId, stats)
         }
         viewModelScope.launch {
@@ -82,23 +49,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 playerController.refreshQueueMetadata(tracks.map { it.toPlaybackSong() })
             }
         }
-        viewModelScope.launch {
-            val startupBrowseTarget = when (LibraryBrowseSettings.lastHomeSection(application)) {
-                "Artists" -> StartupBrowseTarget.ARTISTS
-                "Albums" -> StartupBrowseTarget.ALBUMS
-                else -> StartupBrowseTarget.NONE
-            }
-            library.loadCachedLibrary(startupBrowseTarget)
-            // The identity migration runs inside the library DB load. Refresh the eagerly
-            // constructed preference-backed playlist store after that migration completes.
-            playlistStore.reloadFromStorage()
-            libraryFollowupConsumer.drainToTail()
-            val songs = library.songs
-            library.launchAlbumArtCacheMaintenance()
-            if (songs.isNotEmpty()) {
-                library.launchArtworkCacheRepairIfNeeded("startup")
-            }
-        }
+        app.ensureLibraryInitialized()
     }
 
     suspend fun syncPlaybackQueueWithLibrarySongs(reason: String = "libraryIds") {
@@ -110,9 +61,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun consumeLibraryFollowups() {
-        viewModelScope.launch {
-            libraryFollowupConsumer.drainToTail()
-        }
+        app.consumeLibraryFollowups()
     }
 
     fun onPlaybackCurrentChanged() {
@@ -131,7 +80,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         playbackStatistics.detachPresentationSink(this)
-        library.release()
         super.onCleared()
     }
 }

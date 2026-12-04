@@ -10,9 +10,14 @@ import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
 import com.mica.music.audio.loudness.LoudnessScanPort
 import com.mica.music.imaging.MicaImageLoaders
 import com.mica.music.data.AlphabeticalText
+import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaybackStatisticsRepository
 import com.mica.music.data.ProcessPlaybackSongResolver
 import com.mica.music.data.PlaylistStore
+import com.mica.music.data.StartupBrowseTarget
+import com.mica.music.data.library.LibraryPlaybackIoSnapshot
+import com.mica.music.data.preferences.LibraryBrowseSettings
+import com.mica.music.media.MicaSpectrumAnalyzer
 import com.mica.music.playback.PlayerController
 import com.mica.music.playback.SleepTimerController
 import com.mica.music.data.TransientPlaybackCatalog
@@ -141,6 +146,105 @@ class MicaApp : Application() {
 
     val playlistStore: PlaylistStore by lazy(LazyThreadSafetyMode.NONE) {
         PlaylistStore(this, processScope)
+    }
+
+    /**
+     * Process-lifetime local library authority. ADR-0002 / ADR-0006 require a single writer and
+     * scheduler per Room database; Activity/ViewModel recreation must reuse this instance rather
+     * than creating competing MusicLibrary owners or releasing it on ViewModel teardown.
+     */
+    val musicLibrary: MusicLibrary by lazy(LazyThreadSafetyMode.NONE) {
+        MusicLibrary(this).also { library ->
+            library.setPlaybackIoSnapshotProvider {
+                val surface = playerController.playbackSurfaceState
+                val current = surface.currentSong
+                val activeInstance = current != null && when (surface.playbackStatus.execution) {
+                    PlaybackExecutionState.PAUSED,
+                    PlaybackExecutionState.PREPARING,
+                    PlaybackExecutionState.BUFFERING,
+                    PlaybackExecutionState.PLAYING,
+                    PlaybackExecutionState.SUPPRESSED,
+                    -> true
+                    PlaybackExecutionState.UNAVAILABLE,
+                    PlaybackExecutionState.IDLE,
+                    PlaybackExecutionState.ENDED,
+                    PlaybackExecutionState.ERROR,
+                    -> false
+                }
+                LibraryPlaybackIoSnapshot(
+                    currentStableObjectKey = current?.id,
+                    currentMediaUri = current?.mediaUri,
+                    hasActivePlaybackInstance = activeInstance,
+                )
+            }
+            playbackStatistics.attachPresentationSink(library) { songId, stats ->
+                library.applyPlayStats(songId, stats)
+            }
+        }
+    }
+
+    private val libraryFollowupConsumer: LibraryFollowupConsumer by lazy(LazyThreadSafetyMode.NONE) {
+        LibraryFollowupConsumer(
+            loadOutboxPage = musicLibrary::loadFollowupOutboxPage,
+            consumeConfirmedMissing = { requests ->
+                musicLibrary.consumeConfirmedMissingFollowups(playlistStore, requests)
+            },
+        )
+    }
+
+    private val foregroundTracker = ForegroundActivityTracker()
+    private val libraryBootstrap = SingleFlightLibraryBootstrap()
+
+    fun ensureLibraryInitialized() {
+        val library = musicLibrary
+        if (!libraryBootstrap.tryBegin()) return
+        processScope.launch {
+            try {
+                val startupBrowseTarget = when (LibraryBrowseSettings.lastHomeSection(this@MicaApp)) {
+                    "Artists" -> StartupBrowseTarget.ARTISTS
+                    "Albums" -> StartupBrowseTarget.ALBUMS
+                    else -> StartupBrowseTarget.NONE
+                }
+                library.loadCachedLibrary(startupBrowseTarget)
+                // The identity migration runs inside the library DB load. Refresh the eagerly
+                // constructed preference-backed playlist store after that migration completes.
+                playlistStore.reloadFromStorage()
+                libraryFollowupConsumer.drainToTail()
+                library.launchAlbumArtCacheMaintenance()
+                if (library.songs.isNotEmpty()) {
+                    library.launchArtworkCacheRepairIfNeeded("startup")
+                }
+                libraryBootstrap.markCompleted()
+            } catch (cancelled: CancellationException) {
+                libraryBootstrap.markFailed()
+                throw cancelled
+            } catch (error: Throwable) {
+                libraryBootstrap.markFailed()
+                throw error
+            }
+        }
+    }
+
+    fun consumeLibraryFollowups() {
+        processScope.launch {
+            libraryFollowupConsumer.drainToTail()
+        }
+    }
+
+    fun onMainActivityStarted(activity: Any) {
+        if (!foregroundTracker.onStarted(activity)) return
+        MicaSpectrumAnalyzer.setAnalysisActive(this, true)
+        desktopLyricsOverlayStateStore.setAppInForeground(true)
+        musicLibrary.onForegroundChanged(true)
+    }
+
+    fun onMainActivityStopped(activity: Any) {
+        if (!foregroundTracker.onStopped(activity)) return
+        MicaSpectrumAnalyzer.setAnalysisActive(this, false)
+        desktopLyricsOverlayStateStore.setAppInForeground(false)
+        musicLibrary.onForegroundChanged(false)
+        playerController.persistPlaybackSessionNow()
+        persistLibrarySortKeyCache()
     }
 
     fun persistLibrarySortKeyCache() {
