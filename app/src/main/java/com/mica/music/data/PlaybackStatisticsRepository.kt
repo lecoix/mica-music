@@ -10,7 +10,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Process-lifetime owner for play-count / listen-seconds persistence.
@@ -31,7 +30,8 @@ class PlaybackStatisticsRepository(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    private val presentation = AtomicReference<PresentationSink?>(null)
+    private val presentationLock = Any()
+    private val presentationSinks = mutableListOf<PresentationSink>()
     private val mutations = Channel<Mutation>(capacity = Channel.UNLIMITED)
 
     init {
@@ -78,12 +78,20 @@ class PlaybackStatisticsRepository(
     val listenSecondsSink: (String, Long) -> Unit = ::recordListenSeconds
 
     fun attachPresentationSink(token: Any, sink: (songId: String, stats: PlayStats) -> Unit) {
-        presentation.set(PresentationSink(token, sink))
+        synchronized(presentationLock) {
+            val replacement = PresentationSink(token, sink)
+            val existingIndex = presentationSinks.indexOfFirst { it.token === token }
+            if (existingIndex >= 0) {
+                presentationSinks[existingIndex] = replacement
+            } else {
+                presentationSinks += replacement
+            }
+        }
     }
 
     fun detachPresentationSink(token: Any) {
-        presentation.updateAndGet { current ->
-            if (current?.token === token) null else current
+        synchronized(presentationLock) {
+            presentationSinks.removeAll { it.token === token }
         }
     }
 
@@ -102,11 +110,25 @@ class PlaybackStatisticsRepository(
     }
 
     private suspend fun notifyPresentation(songId: String, stats: PlayStats) {
-        val sink = presentation.get() ?: return
+        val snapshot = synchronized(presentationLock) { presentationSinks.toList() }
+        if (snapshot.isEmpty()) return
         withContext(mainDispatcher) {
-            val current = presentation.get()
-            if (current === sink) {
-                current.sink(songId, stats)
+            for (entry in snapshot) {
+                val stillAttached = synchronized(presentationLock) {
+                    presentationSinks.any { it === entry }
+                }
+                if (!stillAttached) continue
+                try {
+                    entry.sink(songId, stats)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    DiagnosticLog.event(
+                        "PlaybackStats",
+                        "presentation failed song=$songId type=${error::class.simpleName}",
+                        error,
+                    )
+                }
             }
         }
     }

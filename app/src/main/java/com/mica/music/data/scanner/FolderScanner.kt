@@ -1339,6 +1339,7 @@ internal object FolderScanner {
         val loadedByQuery = queryError == null
         val fallbackComplete = if (
             !loadedByQuery &&
+            queryError !is SafIncompleteCursorException &&
             allowDocumentFileFallback &&
             root != null
         ) {
@@ -1372,7 +1373,9 @@ internal object FolderScanner {
                         queryError?.message.orEmpty()
                             .ifBlank { "DocumentsContract query failed" },
                     )
-                    if (allowDocumentFileFallback) {
+                    if (queryError is SafIncompleteCursorException) {
+                        append("; DocumentFile fallback skipped for incomplete provider cursor")
+                    } else if (allowDocumentFileFallback) {
                         append("; DocumentFile fallback ")
                         append(if (fallbackComplete) "used" else "incomplete")
                     } else {
@@ -1478,6 +1481,10 @@ internal object FolderScanner {
         "AUTO SAF provider query lane busy; prior provider query still running: $uri",
     )
 
+    private class SafIncompleteCursorException(
+        message: String,
+    ) : java.io.IOException(message)
+
     private class SafAutoQuerySession(
         context: Context,
         authority: String?,
@@ -1578,6 +1585,17 @@ internal object FolderScanner {
     private fun readSafDocumentRows(
         cursor: android.database.Cursor,
     ): List<SafDocumentRow> {
+        val extras = cursor.extras
+        if (extras != null) {
+            if (extras.getBoolean(DocumentsContract.EXTRA_LOADING, false)) {
+                throw SafIncompleteCursorException("SAF provider cursor still loading (EXTRA_LOADING)")
+            }
+            val providerError = extras.getString(DocumentsContract.EXTRA_ERROR)
+                ?.takeIf(String::isNotBlank)
+            if (providerError != null) {
+                throw SafIncompleteCursorException("SAF provider cursor error: $providerError")
+            }
+        }
         val documentIdCol = cursor.getColumnIndexOrThrow(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         )

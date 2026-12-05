@@ -5,8 +5,15 @@ import android.content.pm.ActivityInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.data.PlayHistoryStore
+import com.mica.music.data.ScanSource
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
+import com.mica.music.data.local.LibraryRepository
+import com.mica.music.testutil.SongFixtures
+import kotlinx.coroutines.runBlocking
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -101,5 +108,60 @@ class ProcessLibraryOwnerTest {
         gate.markFailed()
         assertTrue(gate.isCompleted)
         assertFalse(gate.tryBegin())
+    }
+
+    @Test
+    fun localLibraryContinuesReceivingLivePlayStatsAfterMainViewModelAttachAndClear() {
+        val app = ApplicationProvider.getApplicationContext<MicaApp>()
+        app.getSharedPreferences("mica_play_counts", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        val song = SongFixtures.song("live-stats-local").copy(playCount = 0, totalListenSeconds = 0L)
+        runBlocking {
+            LibraryRepository(app).save(
+                songs = listOf(song),
+                lastScanAtMs = 1_000L,
+                lastScanSource = ScanSource.DEVICE,
+                totalSizeMb = 1,
+            )
+            app.musicLibrary.loadCachedLibrary()
+        }
+        assertEquals(0, app.musicLibrary.songById(song.id)?.playCount)
+
+        val store = ViewModelStore()
+        val vm = ViewModelProvider(
+            store,
+            ViewModelProvider.AndroidViewModelFactory(app),
+        )[MainViewModel::class.java]
+        assertSame(app.musicLibrary, vm.library)
+
+        // Recording playback while MainViewModel is attached must update local MusicLibrary live.
+        app.playbackStatistics.recordPlay(song.id)
+        app.playbackStatistics.recordListenSeconds(song.id, 42L)
+        waitUntil {
+            shadowOf(Looper.getMainLooper()).idle()
+            val current = app.musicLibrary.songById(song.id)
+            current != null && current.playCount >= 1 && current.totalListenSeconds >= 42L
+        }
+        assertEquals(1, app.musicLibrary.songById(song.id)?.playCount)
+        assertEquals(42L, app.musicLibrary.songById(song.id)?.totalListenSeconds)
+
+        // Clearing MainViewModel must not detach the process-lifetime MusicLibrary sink.
+        store.clear()
+        app.playbackStatistics.recordPlay(song.id)
+        waitUntil {
+            shadowOf(Looper.getMainLooper()).idle()
+            (app.musicLibrary.songById(song.id)?.playCount ?: 0) >= 2
+        }
+        assertEquals(2, app.musicLibrary.songById(song.id)?.playCount)
+        assertEquals(2, PlayHistoryStore.getStats(app, song.id).count)
+    }
+
+    private fun waitUntil(timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            if (predicate()) return
+            Thread.sleep(10L)
+        }
+        assertTrue("Condition did not become true within ${timeoutMs}ms", predicate())
     }
 }

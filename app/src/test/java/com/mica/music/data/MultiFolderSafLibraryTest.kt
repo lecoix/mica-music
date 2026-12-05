@@ -1,7 +1,13 @@
 package com.mica.music.data
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
+import android.provider.DocumentsContract
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mica.music.data.library.LibraryUserExclusion
@@ -17,7 +23,10 @@ import com.mica.music.data.scanner.DiscoveryCompleteness
 import com.mica.music.data.scanner.DiscoveryPartitionStatus
 import com.mica.music.data.scanner.DiscoveryPartitions
 import com.mica.music.data.scanner.DiscoveryReport
+import com.mica.music.data.scanner.FolderScanner
+import com.mica.music.data.scanner.ScanOptions
 import com.mica.music.data.scanner.ScanResult
+import org.robolectric.shadows.ShadowContentResolver
 import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -720,6 +729,174 @@ class MultiFolderSafLibraryTest {
         assertEquals(listOf(URI_MUSIC), library.libraryFolders.map(LibraryFolderEntry::treeUri))
         assertNotNull(library.lastScanError)
         library.release()
+    }
+
+    @Test
+    fun safCursorWithExtraLoadingPreservesRoomCatalogOldLyricsAndMemorySongs() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val authority = "com.mica.music.test.loading.saf"
+        val treeUri = DocumentsContract.buildTreeDocumentUri(authority, "root")
+        val treeUriString = treeUri.toString()
+
+        val loadingProvider = object : ContentProvider() {
+            override fun onCreate(): Boolean = true
+            override fun query(
+                uri: Uri,
+                projection: Array<out String>?,
+                selection: String?,
+                selectionArgs: Array<out String>?,
+                sortOrder: String?,
+            ): Cursor {
+                return if (uri.toString().contains("/children")) {
+                    MatrixCursor(
+                        arrayOf(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE,
+                            DocumentsContract.Document.COLUMN_SIZE,
+                            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        ),
+                    ).apply {
+                        addRow(arrayOf("doc_a", "a.flac", "audio/flac", 4096L, 2_000L))
+                        extras = Bundle().apply {
+                            putBoolean(DocumentsContract.EXTRA_LOADING, true)
+                        }
+                    }
+                } else {
+                    val cols = projection?.takeIf { it.isNotEmpty() } ?: arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    )
+                    val values = Array<Any?>(cols.size) { index ->
+                        when (cols[index]) {
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID -> "root"
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME -> "Music"
+                            DocumentsContract.Document.COLUMN_MIME_TYPE ->
+                                DocumentsContract.Document.MIME_TYPE_DIR
+                            DocumentsContract.Document.COLUMN_FLAGS -> 0
+                            else -> null
+                        }
+                    }
+                    MatrixCursor(cols).apply { addRow(values) }
+                }
+            }
+
+            override fun getType(uri: Uri): String? = null
+            override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+            override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+            override fun update(
+                uri: Uri,
+                values: ContentValues?,
+                selection: String?,
+                selectionArgs: Array<out String>?,
+            ): Int = 0
+        }
+        loadingProvider.attachInfo(context, null)
+        ShadowContentResolver.registerProviderInternal(authority, loadingProvider)
+
+        val db = Room.inMemoryDatabaseBuilder(context, MicaDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = LibraryRepository(db)
+            val store = RoomLibraryStore(repo)
+            val oldLyrics = SongFixtures.song("persisted-old-lyrics").lyricsDocument
+            val songA = SongFixtures.song("doc_a").copy(
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+            val songB = SongFixtures.song("doc_b").copy(
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+
+            var useRealLoadingFolderScanner = false
+            var observedDiscoveryReport: DiscoveryReport? = null
+            val scanner = object : LibraryScanner {
+                override suspend fun scanDevice(
+                    cachedSongs: List<Song>,
+                    onProgress: (Int, Int) -> Unit,
+                    forceRefreshLyrics: Boolean,
+                    forceRefreshArtwork: Boolean,
+                    onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+                ): ScanResult = ScanResult(
+                    songs = emptyList(),
+                    totalSizeMb = 0,
+                    discoveryReport = completeDeviceReport(),
+                )
+
+                override suspend fun scanFolder(
+                    treeUri: Uri,
+                    cachedSongs: List<Song>,
+                    onProgress: (Int, Int) -> Unit,
+                    forceRefreshLyrics: Boolean,
+                    forceRefreshArtwork: Boolean,
+                    onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+                ): ScanResult = if (!useRealLoadingFolderScanner) {
+                    onLyricsBatch?.invoke(
+                        LyricsScanBatch(
+                            completed = listOf(
+                                ScannedSongLyrics(
+                                    songId = songA.id,
+                                    revision = songA.lyricsCacheRevision,
+                                    slots = LyricsSlots(embedded = oldLyrics),
+                                ),
+                            ),
+                            readFailedCount = 0,
+                        ),
+                    )
+                    ScanResult(
+                        songs = listOf(songA, songB),
+                        totalSizeMb = 2,
+                        discoveryReport = completeSafReport(),
+                    )
+                } else {
+                    FolderScanner.scan(
+                        context = context,
+                        treeUri = treeUri,
+                        options = ScanOptions(deepMetadataProbe = false),
+                        cachedSongs = cachedSongs,
+                        onProgress = onProgress,
+                        onLyricsBatch = onLyricsBatch,
+                    ).also { observedDiscoveryReport = it.discoveryReport }
+                }
+            }
+
+            val library = MusicLibrary(
+                context = context,
+                libraryScanner = scanner,
+                libraryStore = store,
+                scanEnvironment = MultiTreeScanEnvironment(setOf(treeUriString)),
+                ioDispatcher = dispatcher,
+                mainDispatcher = dispatcher,
+                ownsCoverColorPersistenceSink = false,
+            )
+
+            library.setLibraryFolders(listOf(LibraryFolderEntry(treeUriString, "Music")))
+            library.scanLibraryFolder()
+            assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
+            assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+
+            // Now scan via real FolderScanner.scan against the EXTRA_LOADING=true Cursor.
+            useRealLoadingFolderScanner = true
+            library.scanLibraryFolder()
+
+            assertEquals(DiscoveryCompleteness.PARTIAL, observedDiscoveryReport?.aggregate)
+            assertTrue(
+                observedDiscoveryReport?.partitions?.get(DiscoveryPartitions.SAF_TREE)
+                    ?.detail.orEmpty().contains("EXTRA_LOADING"),
+            )
+            assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
+            assertEquals(listOf("doc_a", "doc_b"), repo.loadCached()?.songs?.map(Song::id))
+            assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+            assertNotNull(library.lastScanError)
+            assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+            library.release()
+        } finally {
+            db.close()
+        }
     }
 
     private class MultiTreeTestScanner(

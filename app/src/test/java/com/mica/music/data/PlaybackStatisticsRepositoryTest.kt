@@ -219,6 +219,73 @@ class PlaybackStatisticsRepositoryTest {
         assertEquals(0L, PlayHistoryStore.getStats(context, "external").totalListenSeconds)
     }
 
+    @Test
+    fun multiplePresentationSinksReceiveStatsIndependentlyAndDetachPreservesRemainingSinks() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repo = PlaybackStatisticsRepository(
+            context = context,
+            ioDispatcher = dispatcher,
+            mainDispatcher = dispatcher,
+        )
+        val libraryToken = Any()
+        val viewModelToken = Any()
+        val libraryEvents = CopyOnWriteArrayList<Pair<String, PlayStats>>()
+        val viewModelEvents = CopyOnWriteArrayList<Pair<String, PlayStats>>()
+
+        repo.attachPresentationSink(libraryToken) { songId, stats ->
+            libraryEvents += songId to stats
+        }
+        repo.attachPresentationSink(viewModelToken) { songId, stats ->
+            viewModelEvents += songId to stats
+        }
+
+        repo.recordPlay("multi-song")
+        repo.recordListenSeconds("multi-song", 25L)
+        advanceUntilIdle()
+
+        assertEquals(2, libraryEvents.size)
+        assertEquals(2, viewModelEvents.size)
+        assertEquals(1, libraryEvents.last().second.count)
+        assertEquals(25L, libraryEvents.last().second.totalListenSeconds)
+        assertEquals(25L, viewModelEvents.last().second.totalListenSeconds)
+
+        // Detaching the ViewModel sink must preserve the process-lifetime library sink.
+        repo.detachPresentationSink(viewModelToken)
+        repo.recordPlay("multi-song")
+        advanceUntilIdle()
+
+        assertEquals(3, libraryEvents.size)
+        assertEquals(2, libraryEvents.last().second.count)
+        assertEquals(2, viewModelEvents.size)
+    }
+
+    @Test
+    fun throwingSubscriberDoesNotBlockSiblingPresentationSink() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repo = PlaybackStatisticsRepository(
+            context = context,
+            ioDispatcher = dispatcher,
+            mainDispatcher = dispatcher,
+        )
+        val failingToken = Any()
+        val healthyToken = Any()
+        val healthyEvents = CopyOnWriteArrayList<Pair<String, PlayStats>>()
+
+        repo.attachPresentationSink(failingToken) { _, _ ->
+            error("failing presentation subscriber")
+        }
+        repo.attachPresentationSink(healthyToken) { songId, stats ->
+            healthyEvents += songId to stats
+        }
+
+        repo.recordPlay("sibling-song")
+        advanceUntilIdle()
+
+        assertEquals(1, healthyEvents.size)
+        assertEquals("sibling-song", healthyEvents.single().first)
+        assertEquals(1, healthyEvents.single().second.count)
+    }
+
     private fun clearPrefs() {
         context.getSharedPreferences("mica_play_counts", Context.MODE_PRIVATE)
             .edit()

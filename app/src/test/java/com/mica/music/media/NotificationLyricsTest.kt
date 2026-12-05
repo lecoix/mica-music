@@ -1,21 +1,36 @@
 package com.mica.music.media
 
-import com.mica.music.lyrics.LyricsDisplayOptions
-import com.mica.music.lyrics.LyricsDisplayProjection
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.test.core.app.ApplicationProvider
+import com.mica.music.data.ExternalLyricsMode
 import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricsBilingualDisplayMode
+import com.mica.music.data.LyricsDocument
 import com.mica.music.data.LyricsSync
+import com.mica.music.data.SharedLyricsMemoryCache
+import com.mica.music.data.preferences.LyricsPreferences
+import com.mica.music.data.remote.RemoteMediaIdCodec
+import com.mica.music.data.remote.RemoteTrackRef
 import com.mica.music.data.toLyricsDocumentCompat
+import com.mica.music.lyrics.LyricsDisplayOptions
+import com.mica.music.lyrics.LyricsDisplayProjection
 import com.mica.music.testutil.SongFixtures
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import androidx.test.core.app.ApplicationProvider
-import android.content.Context
-import com.mica.music.data.preferences.LyricsPreferences
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class NotificationLyricsTest {
@@ -208,5 +223,67 @@ class NotificationLyricsTest {
 
         assertEquals("token-7", NotificationLyrics.overlayToken(overlaid))
         assertNull(NotificationLyrics.overlayToken(restored))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun remoteSongWithAbsentLyricsDoesNotReloadInALoopEvenWhilePaused() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previousMode = LyricsPreferences.externalLyricsMode(context)
+        SharedLyricsMemoryCache.clear()
+        LyricsPreferences.setExternalLyricsMode(context, ExternalLyricsMode.DESKTOP)
+
+        val remoteId = RemoteMediaIdCodec.encode(RemoteTrackRef("smb-1", "album/no-lyrics.flac"))
+        val remoteSong = SongFixtures.song(remoteId).copy(
+            lyricsDocument = LyricsDocument(),
+            lyricsLoaded = true,
+        )
+        val item = SongMediaItemCodec.encode(remoteSong)
+        val player = mockk<Player>(relaxed = true)
+        every { player.applicationLooper } returns Looper.getMainLooper()
+        every { player.currentMediaItem } returns item
+        every { player.currentPosition } returns 0L
+        every { player.duration } returns 180_000L
+        every { player.isPlaying } returns false
+        every { player.playbackParameters } returns PlaybackParameters.DEFAULT
+
+        var loadCount = 0
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val coordinator = NotificationLyricsCoordinator(
+            context = context,
+            player = player,
+            handler = Handler(Looper.getMainLooper()),
+            desktopLyrics = DesktopLyricsOverlayStateStore(),
+            songLoader = {
+                loadCount += 1
+                remoteSong
+            },
+            lyricsDispatcher = dispatcher,
+        )
+
+        fun drain() {
+            repeat(8) {
+                testScheduler.runCurrent()
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+        }
+
+        try {
+            coordinator.start()
+            drain()
+            assertEquals(1, loadCount)
+
+            // Repeated idle/reconcile passes while paused must not re-fetch Absent remote lyrics.
+            drain()
+            assertEquals(1, loadCount)
+
+            // Explicit cache invalidation still forces a single fresh reload and settles again.
+            SharedLyricsMemoryCache.invalidateSongs(setOf(remoteId))
+            drain()
+            assertEquals(2, loadCount)
+        } finally {
+            coordinator.release()
+            LyricsPreferences.setExternalLyricsMode(context, previousMode)
+        }
     }
 }
