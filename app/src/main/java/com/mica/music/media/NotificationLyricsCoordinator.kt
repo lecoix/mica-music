@@ -414,9 +414,9 @@ internal class NotificationLyricsCoordinator(
 
     private fun ensureLyrics(decoded: Song, spec: LyricsLoadSpec, nowRealtimeMs: Long) {
         // activeSpec is only set once a load resolves to Ready (acceptDocument) or Absent
-        // (acceptAbsent), and cleared on resetForSong. Treat both resolved states as settled
-        // unless forceReload is set so remote tracks without lyrics do not reload in a loop.
-        if (!forceReload && activeSpec == spec) return
+        // (acceptAbsent), and cleared on resetForSong or a failed reload. Treat settled specs as
+        // complete unless forceReload or failedSpec backoff requires a retry.
+        if (!forceReload && activeSpec == spec && failedSpec != spec) return
         if (pendingSpec == spec) return
         if (failedSpec == spec) {
             val retryAt = retryAtRealtimeMs ?: Long.MAX_VALUE
@@ -488,6 +488,9 @@ internal class NotificationLyricsCoordinator(
     }
 
     private fun recordLoadFailure(spec: LyricsLoadSpec) {
+        if (activeSpec == spec) {
+            activeSpec = null
+        }
         failedSpec = spec
         loadFailureCount += 1
         val delayMs = when (loadFailureCount) {

@@ -47,6 +47,7 @@ internal class ServicePlaybackStateCoordinator(
     private var queueCanRestore = false
     private var queueShuffleEnabled = false
     private var restoring = false
+    private var pendingClearNeedsSyncCommit = false
     private val persistenceExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mica-playback-state").apply { isDaemon = true }
     }
@@ -110,6 +111,19 @@ internal class ServicePlaybackStateCoordinator(
         persistCursor(force = true)
     }
 
+    fun discardPendingRestore(clearPersistedStore: Boolean = false) {
+        if (released || restoring) return
+        val hadPending = pendingRestore != null
+        pendingRestore = null
+        if (clearPersistedStore && hadPending) {
+            queueContent = QueueContent(emptyList(), emptyList(), emptyList())
+            queueCanRestore = false
+            queueShuffleEnabled = false
+            pendingClearNeedsSyncCommit = true
+            submit(sync = false) { store.clear(sync = false) }
+        }
+    }
+
     fun onOrderChanged() {
         if (released || restoring) return
         pendingRestore = null
@@ -121,6 +135,10 @@ internal class ServicePlaybackStateCoordinator(
         released = true
         handler.removeCallbacks(periodicPersist)
         updateQueue(sync = true)
+        if (pendingClearNeedsSyncCommit && !queueCanRestore) {
+            pendingClearNeedsSyncCommit = false
+            submit(sync = true) { store.clear(sync = true) }
+        }
         persistCursor(force = true, sync = true)
         persistenceExecutor.shutdown()
         persistenceExecutor.awaitTermination(2, TimeUnit.SECONDS)
@@ -186,10 +204,12 @@ internal class ServicePlaybackStateCoordinator(
         if (!queueCanRestore) {
             queueShuffleEnabled = false
             if (songIds.isNotEmpty() || !previous?.songIds.isNullOrEmpty()) {
+                pendingClearNeedsSyncCommit = false
                 submit(sync) { store.clear(sync) }
             }
             return
         }
+        pendingClearNeedsSyncCommit = false
 
         val order = orderProvider(songIds)
         queueShuffleEnabled = order?.shuffleEnabled ?: false

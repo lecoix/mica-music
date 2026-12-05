@@ -25,10 +25,11 @@ internal class ServiceColdRestoreGate {
         return queueMutationGeneration
     }
 
-    fun onQueueMutated() {
-        if (applyingColdRestore) return
+    fun onQueueMutated(): Boolean {
+        if (applyingColdRestore) return false
         queueMutationGeneration += 1L
         restoreFinished = true
+        return true
     }
 
     fun isGenerationCurrent(capturedGeneration: Long): Boolean =

@@ -27,10 +27,13 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.io.IOException
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class NotificationLyricsTest {
@@ -281,6 +284,92 @@ class NotificationLyricsTest {
             SharedLyricsMemoryCache.invalidateSongs(setOf(remoteId))
             drain()
             assertEquals(2, loadCount)
+        } finally {
+            coordinator.release()
+            LyricsPreferences.setExternalLyricsMode(context, previousMode)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun failedReloadAfterAbsentFollowsBackoffWithoutOneMsSpinLoopWhilePaused() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previousMode = LyricsPreferences.externalLyricsMode(context)
+        SharedLyricsMemoryCache.clear()
+        LyricsPreferences.setExternalLyricsMode(context, ExternalLyricsMode.DESKTOP)
+
+        val remoteId = RemoteMediaIdCodec.encode(RemoteTrackRef("smb-1", "album/flaky-absent.flac"))
+        val remoteSong = SongFixtures.song(remoteId).copy(
+            lyricsDocument = LyricsDocument(),
+            lyricsLoaded = true,
+        )
+        val item = SongMediaItemCodec.encode(remoteSong)
+        var isPlayingReads = 0
+        val player = mockk<Player>(relaxed = true)
+        every { player.applicationLooper } returns Looper.getMainLooper()
+        every { player.currentMediaItem } returns item
+        every { player.currentPosition } returns 0L
+        every { player.duration } returns 180_000L
+        every { player.isPlaying } answers {
+            isPlayingReads += 1
+            false
+        }
+        every { player.playbackParameters } returns PlaybackParameters.DEFAULT
+
+        var loadCount = 0
+        var failLoads = false
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val coordinator = NotificationLyricsCoordinator(
+            context = context,
+            player = player,
+            handler = Handler(Looper.getMainLooper()),
+            desktopLyrics = DesktopLyricsOverlayStateStore(),
+            songLoader = {
+                loadCount += 1
+                if (failLoads) throw IOException("network timeout")
+                remoteSong
+            },
+            lyricsDispatcher = dispatcher,
+        )
+
+        fun drain() {
+            repeat(6) {
+                testScheduler.runCurrent()
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+        }
+
+        try {
+            // 1. Initial load resolves to Absent.
+            coordinator.start()
+            drain()
+            assertEquals(1, loadCount)
+
+            // 2. Cache invalidation forces a reload that fails with a network error.
+            failLoads = true
+            SharedLyricsMemoryCache.invalidateSongs(setOf(remoteId))
+            drain()
+            assertEquals(2, loadCount)
+
+            // 3. Advance past first backoff (5s): must perform retry #1 (loadCount=3), not spin at 1ms.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
+            drain()
+            assertEquals(3, loadCount)
+
+            // 4. Advance past second backoff (30s): must perform retry #2 (loadCount=4), then stop.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31))
+            drain()
+            assertEquals(4, loadCount)
+
+            // 5. After exhausting retries, advancing 10 more seconds while paused must NOT wake up.
+            val readsBeforeQuietWindow = isPlayingReads
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+            drain()
+            assertEquals(4, loadCount)
+            assertTrue(
+                "Expected no spin-loop wakeups after backoff exhaustion, got ${isPlayingReads - readsBeforeQuietWindow} reads",
+                isPlayingReads == readsBeforeQuietWindow,
+            )
         } finally {
             coordinator.release()
             LyricsPreferences.setExternalLyricsMode(context, previousMode)

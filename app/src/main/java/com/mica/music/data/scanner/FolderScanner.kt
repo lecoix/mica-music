@@ -531,10 +531,7 @@ internal object FolderScanner {
         }
 
         val aggregatedReport = aggregateSafTreeDiscoveryReport(statuses)
-        if (
-            options.forceRefreshSongIds.isEmpty() &&
-            aggregatedReport.aggregate != DiscoveryCompleteness.COMPLETE
-        ) {
+        if (aggregatedReport.aggregate != DiscoveryCompleteness.COMPLETE) {
             return@withContext ScanResult(
                 songs = emptyList(),
                 totalSizeMb = 0,
@@ -1088,10 +1085,7 @@ internal object FolderScanner {
         val loaded = profiler.measureSuspend("loadDrafts") {
             loadDrafts(context, treeUri, root, options, profiler)
         }
-        if (
-            options.forceRefreshSongIds.isEmpty() &&
-            loaded.discoveryReport.aggregate != DiscoveryCompleteness.COMPLETE
-        ) {
+        if (loaded.discoveryReport.aggregate != DiscoveryCompleteness.COMPLETE) {
             return@withContext ScanResult(
                 songs = emptyList(),
                 totalSizeMb = 0,

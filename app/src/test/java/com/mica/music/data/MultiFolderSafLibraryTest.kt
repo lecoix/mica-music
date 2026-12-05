@@ -899,6 +899,134 @@ class MultiFolderSafLibraryTest {
         }
     }
 
+    @Test
+    fun safTargetedRefreshWithExtraLoadingSubdirectoryPreservesExistingExternalLrcInRoom() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val authority = "com.mica.music.test.targeted.loading.saf"
+        val treeUri = DocumentsContract.buildTreeDocumentUri(authority, "root")
+
+        val partialSubdirProvider = object : ContentProvider() {
+            override fun onCreate(): Boolean = true
+            override fun query(
+                uri: Uri,
+                projection: Array<out String>?,
+                selection: String?,
+                selectionArgs: Array<out String>?,
+                sortOrder: String?,
+            ): Cursor {
+                val uriText = uri.toString()
+                return when {
+                    uriText.contains("root/children") -> MatrixCursor(
+                        arrayOf(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE,
+                            DocumentsContract.Document.COLUMN_SIZE,
+                            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        ),
+                    ).apply {
+                        addRow(arrayOf("doc_a", "a.flac", "audio/flac", 4096L, 2_000L))
+                        addRow(arrayOf("sub_dir", "Sub", DocumentsContract.Document.MIME_TYPE_DIR, 0L, 2_000L))
+                    }
+                    uriText.contains("sub_dir/children") -> MatrixCursor(
+                        arrayOf(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE,
+                            DocumentsContract.Document.COLUMN_SIZE,
+                            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        ),
+                    ).apply {
+                        extras = Bundle().apply {
+                            putBoolean(DocumentsContract.EXTRA_LOADING, true)
+                        }
+                    }
+                    else -> {
+                        val cols = projection?.takeIf { it.isNotEmpty() } ?: arrayOf(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        )
+                        val values = Array<Any?>(cols.size) { index ->
+                            when (cols[index]) {
+                                DocumentsContract.Document.COLUMN_DOCUMENT_ID -> "root"
+                                DocumentsContract.Document.COLUMN_DISPLAY_NAME -> "Music"
+                                DocumentsContract.Document.COLUMN_MIME_TYPE ->
+                                    DocumentsContract.Document.MIME_TYPE_DIR
+                                else -> null
+                            }
+                        }
+                        MatrixCursor(cols).apply { addRow(values) }
+                    }
+                }
+            }
+
+            override fun getType(uri: Uri): String? = null
+            override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+            override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+            override fun update(
+                uri: Uri,
+                values: ContentValues?,
+                selection: String?,
+                selectionArgs: Array<out String>?,
+            ): Int = 0
+        }
+        partialSubdirProvider.attachInfo(context, null)
+        ShadowContentResolver.registerProviderInternal(authority, partialSubdirProvider)
+
+        val db = Room.inMemoryDatabaseBuilder(context, MicaDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = LibraryRepository(db)
+            val store = RoomLibraryStore(repo)
+            val externalLrc = SongFixtures.song("existing-external-lrc").lyricsDocument
+            val songA = SongFixtures.song("doc_a").copy(
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+            store.save(
+                songs = listOf(songA),
+                lastScanAtMs = 1_000L,
+                lastScanSource = ScanSource.FOLDER,
+                totalSizeMb = 1,
+            )
+            store.applyLyricsBatch(
+                listOf(
+                    ScannedSongLyrics(
+                        songId = songA.id,
+                        revision = songA.lyricsCacheRevision,
+                        slots = LyricsSlots(externalLrc = externalLrc),
+                    ),
+                ),
+            )
+            assertEquals(externalLrc, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+
+            var lyricsBatchCalls = 0
+            val targetedResult = FolderScanner.scan(
+                context = context,
+                treeUri = treeUri,
+                options = ScanOptions(
+                    deepMetadataProbe = true,
+                    forceRefreshLyrics = true,
+                    forceRefreshSongIds = setOf(songA.id),
+                ),
+                cachedSongs = listOf(songA),
+                onLyricsBatch = { batch ->
+                    lyricsBatchCalls += 1
+                    store.applyLyricsBatch(batch.completed)
+                },
+            )
+
+            assertEquals(DiscoveryCompleteness.PARTIAL, targetedResult.discoveryReport.aggregate)
+            assertTrue(targetedResult.songs.isEmpty())
+            assertEquals(0, lyricsBatchCalls)
+            assertEquals(externalLrc, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
+        } finally {
+            db.close()
+        }
+    }
+
     private class MultiTreeTestScanner(
         private val songsByTree: Map<String, List<Song>> = emptyMap(),
         private val deviceSongs: List<Song> = emptyList(),

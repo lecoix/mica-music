@@ -68,9 +68,14 @@ class MicaCompositePlayer(
     internal var playbackCoordinator: ServicePlaybackEngineCoordinator? = null
     internal var onUserPlayIntentChanged: ((Boolean) -> Unit)? = null
     internal var shouldDeferUserPlayIntent: (() -> Boolean)? = null
+    internal var onBeforeQueueMutated: ((clearingToEmpty: Boolean) -> Unit)? = null
     internal var onQueueMutated: (() -> Unit)? = null
 
     private var queueRevision: Long = 0L
+
+    private fun notifyBeforeQueueMutation(clearingToEmpty: Boolean = false) {
+        onBeforeQueueMutated?.invoke(clearingToEmpty)
+    }
 
     private fun recordQueueMutation() {
         queueRevision++
@@ -79,30 +84,35 @@ class MicaCompositePlayer(
 
     override fun setMediaItem(mediaItem: MediaItem) {
         if (rejectRetiredCommand("setMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.setMediaItem(mediaItem)
         recordQueueMutation()
     }
 
     override fun setMediaItem(mediaItem: MediaItem, startPositionMs: Long) {
         if (rejectRetiredCommand("setMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.setMediaItem(mediaItem, startPositionMs)
         recordQueueMutation()
     }
 
     override fun setMediaItem(mediaItem: MediaItem, resetPosition: Boolean) {
         if (rejectRetiredCommand("setMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.setMediaItem(mediaItem, resetPosition)
         recordQueueMutation()
     }
 
     override fun setMediaItems(mediaItems: List<MediaItem>) {
         if (rejectRetiredCommand("setMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItems.isEmpty())
         super.setMediaItems(mediaItems)
         recordQueueMutation()
     }
 
     override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
         if (rejectRetiredCommand("setMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItems.isEmpty())
         super.setMediaItems(mediaItems, resetPosition)
         recordQueueMutation()
     }
@@ -113,72 +123,85 @@ class MicaCompositePlayer(
         startPositionMs: Long,
     ) {
         if (rejectRetiredCommand("setMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItems.isEmpty())
         super.setMediaItems(mediaItems, startIndex, startPositionMs)
         recordQueueMutation()
     }
 
     override fun addMediaItem(mediaItem: MediaItem) {
         if (rejectRetiredCommand("addMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.addMediaItem(mediaItem)
         recordQueueMutation()
     }
 
     override fun addMediaItem(index: Int, mediaItem: MediaItem) {
         if (rejectRetiredCommand("addMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.addMediaItem(index, mediaItem)
         recordQueueMutation()
     }
 
     override fun addMediaItems(mediaItems: List<MediaItem>) {
         if (rejectRetiredCommand("addMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.addMediaItems(mediaItems)
         recordQueueMutation()
     }
 
     override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
         if (rejectRetiredCommand("addMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.addMediaItems(index, mediaItems)
         recordQueueMutation()
     }
 
     override fun moveMediaItem(currentIndex: Int, newIndex: Int) {
         if (rejectRetiredCommand("moveMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.moveMediaItem(currentIndex, newIndex)
         recordQueueMutation()
     }
 
     override fun moveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int) {
         if (rejectRetiredCommand("moveMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.moveMediaItems(fromIndex, toIndex, newIndex)
         recordQueueMutation()
     }
 
     override fun replaceMediaItem(index: Int, mediaItem: MediaItem) {
         if (rejectRetiredCommand("replaceMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.replaceMediaItem(index, mediaItem)
         recordQueueMutation()
     }
 
     override fun replaceMediaItems(fromIndex: Int, toIndex: Int, mediaItems: List<MediaItem>) {
         if (rejectRetiredCommand("replaceMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = false)
         super.replaceMediaItems(fromIndex, toIndex, mediaItems)
         recordQueueMutation()
     }
 
     override fun removeMediaItem(index: Int) {
         if (rejectRetiredCommand("removeMediaItem")) return
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItemCount <= 1)
         super.removeMediaItem(index)
         recordQueueMutation()
     }
 
     override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
         if (rejectRetiredCommand("removeMediaItems")) return
+        val removed = (toIndex - fromIndex).coerceAtLeast(0)
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItemCount - removed <= 0)
         super.removeMediaItems(fromIndex, toIndex)
         recordQueueMutation()
     }
 
     override fun clearMediaItems() {
         if (rejectRetiredCommand("clearMediaItems")) return
+        notifyBeforeQueueMutation(clearingToEmpty = true)
         super.clearMediaItems()
         recordQueueMutation()
     }
@@ -197,6 +220,7 @@ class MicaCompositePlayer(
             exoPlayer.stop()
         }
         beforePlaybackStart()
+        notifyBeforeQueueMutation(clearingToEmpty = mediaItems.isEmpty())
         exoPlayer.setMediaItems(mediaItems, safeIndex, startPositionMs.coerceAtLeast(0L))
         exoPlayer.prepare()
         exoPlayer.playWhenReady = playWhenReady

@@ -564,6 +564,11 @@ class MicaMediaService : MediaSessionService() {
         handoff: PlaybackStackHandoff?,
     ) {
         musicVideoPreferenceOwner.attach(stack.compositePlayer)
+        stack.compositePlayer.onBeforeQueueMutated = { clearingToEmpty ->
+            if (playbackStackLifecycle.isActive(stack) && coldRestoreGate.onQueueMutated()) {
+                playbackStateCoordinator?.discardPendingRestore(clearPersistedStore = clearingToEmpty)
+            }
+        }
         stack.compositePlayer.onQueueMutated = {
             if (playbackStackLifecycle.isActive(stack)) {
                 coldRestoreGate.onQueueMutated()
@@ -574,7 +579,11 @@ class MicaMediaService : MediaSessionService() {
                 if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED &&
                     playbackStackLifecycle.isActive(stack)
                 ) {
-                    coldRestoreGate.onQueueMutated()
+                    if (coldRestoreGate.onQueueMutated()) {
+                        playbackStateCoordinator?.discardPendingRestore(
+                            clearPersistedStore = timeline.windowCount == 0,
+                        )
+                    }
                     mediaSession?.let { session ->
                         mediaSessionCallback?.updateMediaNotificationQueue(session, timeline.windowCount)
                     }
