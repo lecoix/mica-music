@@ -68,6 +68,16 @@ internal class RoomLibraryStore internal constructor(
     override suspend fun applyAutoSyncState(mutation: LibraryAutoSyncStateMutation) =
         repository.applyAutoSyncState(mutation)
 
+    override suspend fun commitAutoSyncCheckpointAndLyrics(
+        mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String?,
+        stagedExternalLyricsId: String?,
+    ) = repository.applyAutoSyncState(
+        mutation = mutation,
+        stagedLyricsId = stagedLyricsId,
+        stagedExternalLyricsId = stagedExternalLyricsId,
+    )
+
     override suspend fun loadUserExclusions(
         sourceIdentity: SourceIdentityKey,
     ): List<LibraryUserExclusion> = repository.loadUserExclusions(sourceIdentity)

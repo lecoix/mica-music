@@ -235,9 +235,19 @@ class LibraryRepository internal constructor(
         afterMs = afterMs,
     )
 
-    internal suspend fun applyAutoSyncState(mutation: LibraryAutoSyncStateMutation) {
+    internal suspend fun applyAutoSyncState(
+        mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String? = null,
+        stagedExternalLyricsId: String? = null,
+    ) {
         db.withTransaction {
             applyAutoSyncStateInTransaction(mutation)
+            stagedLyricsId?.let { scanId ->
+                promoteStagedLyrics(scanId, LyricsStagingMode.FULL_REPLACE)
+            }
+            stagedExternalLyricsId?.let { scanId ->
+                promoteStagedLyrics(scanId, LyricsStagingMode.EXTERNAL_ONLY)
+            }
         }
     }
 

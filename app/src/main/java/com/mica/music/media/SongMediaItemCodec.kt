@@ -146,6 +146,7 @@ object SongMediaItemCodec {
             putString("${PREFIX}codecLabel", song.codecLabel)
             putLong("${PREFIX}dateAddedMs", song.dateAddedMs)
             putLong("${PREFIX}dateModifiedMs", song.dateModifiedMs)
+            putString("${PREFIX}externalLyricsSignature", song.externalLyricsSignature)
             putInt("${PREFIX}playCount", song.playCount)
             putLong("${PREFIX}totalListenSeconds", song.totalListenSeconds)
             putLong("${PREFIX}lastPlayedAtMs", song.lastPlayedAtMs)
@@ -228,6 +229,7 @@ object SongMediaItemCodec {
             codecLabel = extras.getString("${PREFIX}codecLabel").orEmpty(),
             dateAddedMs = extras.getLong("${PREFIX}dateAddedMs", 0L),
             dateModifiedMs = extras.getLong("${PREFIX}dateModifiedMs", 0L),
+            externalLyricsSignature = extras.getString("${PREFIX}externalLyricsSignature").orEmpty(),
             playCount = extras.getInt("${PREFIX}playCount", 0),
             totalListenSeconds = extras.getLong("${PREFIX}totalListenSeconds", 0L).coerceAtLeast(0L),
             lastPlayedAtMs = extras.getLong("${PREFIX}lastPlayedAtMs", 0L),

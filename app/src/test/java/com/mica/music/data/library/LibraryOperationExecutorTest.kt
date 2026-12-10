@@ -11,6 +11,7 @@ import com.mica.music.data.PlayStats
 import com.mica.music.data.ScannedSongLyrics
 import com.mica.music.data.ScanEnvironment
 import com.mica.music.data.ScanSource
+import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
@@ -52,6 +53,7 @@ import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -62,6 +64,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -4410,6 +4413,204 @@ class LibraryOperationExecutorTest {
     }
 
     @Test
+    fun checkpointOnlyAutoSyncLyricsPromotionBlockedWhenSupersededAfterStaging() = runTest {
+        val store = FakeLibraryStore()
+        val harness = scanHarness(ControlledScanner(), store)
+        activateDeviceSource(harness.backing)
+        harness.backing.lastScanAtMs = 555L
+        harness.backing.lastScanSource = ScanSource.DEVICE
+        val current = SongFixtures.song("device-checkpoint-lyrics-race").copy(title = "Stable")
+        harness.backing.replaceSongs(listOf(current))
+        val staleToken = requireNotNull(
+            harness.backing.beginActiveAutoSyncOperationToken(
+                requestSequence = 301L,
+                dirtySequenceAtStart = 41L,
+                cause = LibraryOperationCause.MEDIASTORE_FILES_DIRTY,
+            ),
+        )
+        val staleLyrics = ScannedSongLyrics(
+            current.id,
+            "stale-rev",
+            LyricsSlots(
+                externalLrc = com.mica.music.data.LyricsDocument(
+                    format = com.mica.music.data.LyricsFormat.LRC,
+                    origin = com.mica.music.data.LyricsOrigin.EXTERNAL,
+                    lines = listOf(
+                        com.mica.music.data.LyricLineNode(
+                            id = "0-1000",
+                            startMs = 1000,
+                            parts = listOf(
+                                com.mica.music.data.LyricTextPart(
+                                    com.mica.music.data.LyricTextRole.ORIGINAL,
+                                    "Stale external line",
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val newerLyrics = ScannedSongLyrics(
+            current.id,
+            "newer-rev",
+            LyricsSlots(
+                externalLrc = com.mica.music.data.LyricsDocument(
+                    format = com.mica.music.data.LyricsFormat.LRC,
+                    origin = com.mica.music.data.LyricsOrigin.EXTERNAL,
+                    lines = listOf(
+                        com.mica.music.data.LyricLineNode(
+                            id = "0-2000",
+                            startMs = 2000,
+                            parts = listOf(
+                                com.mica.music.data.LyricTextPart(
+                                    com.mica.music.data.LyricTextRole.ORIGINAL,
+                                    "Newer external line",
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val staleStageRelease = CompletableDeferred<Unit>()
+        store.afterStageLyrics = {
+            // Pause stale operation right after staging lyrics, run newer operation to completion,
+            // then release stale operation into commitAutoSyncCheckpointOnlyIfCurrent.
+            harness.backing.scanGeneration += 1
+            store.appliedLyrics += newerLyrics
+            staleStageRelease.complete(Unit)
+        }
+        val stalePlan = DeviceAutoSyncPublicationPlan(
+            nextSnapshot = listOf(current),
+            visibleDelta = AutoSyncVisibleDelta(),
+            membershipChanges = emptyList(),
+            autoSyncStateMutation = LibraryAutoSyncStateMutation(
+                sourceIdentity = staleToken.sourceIdentity,
+                checkpoints = listOf(
+                    LibrarySyncCheckpoint(
+                        sourceIdentity = staleToken.sourceIdentity,
+                        partitionKey = "external_primary",
+                        providerVersion = "v1",
+                        generation = 99L,
+                        configFingerprint = staleToken.configFingerprint,
+                        lastSuccessfulAutoSyncAtMs = 9_999L,
+                    ),
+                ),
+            ),
+            fullLyricsToStage = emptyList(),
+            externalLyricsToStage = listOf(staleLyrics),
+            checkpointIncluded = true,
+        )
+
+        val staleResult = harness.orchestrator.publishDeviceAutoSyncPlanForReadiness(
+            token = staleToken,
+            scanStartSnapshot = listOf(current),
+            plan = stalePlan,
+        )
+        staleStageRelease.await()
+
+        assertNull(staleResult)
+        assertEquals(listOf(newerLyrics), store.appliedLyrics)
+        assertTrue(store.stagedLyrics.isEmpty())
+        assertTrue(store.syncCheckpoints.isEmpty())
+        harness.backing.release()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun checkpointOnlyAutoSyncPromotesUnchangedSongLyricsAndInvalidatesMemoryCache() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val store = FakeLibraryStore()
+        val harness = scanHarness(ControlledScanner(), store)
+        activateDeviceSource(harness.backing)
+        harness.backing.lastScanAtMs = 555L
+        harness.backing.lastScanSource = ScanSource.DEVICE
+        val current = SongFixtures.song("device-checkpoint-lyrics-ok").copy(title = "Stable")
+        harness.backing.replaceSongs(listOf(current))
+        SharedLyricsMemoryCache.load(current.id, current.lyricsCacheRevision, 1) {
+            current.lyricsDocument
+        }
+        assertNotNull(SharedLyricsMemoryCache.get(current.id, current.lyricsCacheRevision, 1))
+
+        val token = requireNotNull(
+            harness.backing.beginActiveAutoSyncOperationToken(
+                requestSequence = 302L,
+                dirtySequenceAtStart = 42L,
+                cause = LibraryOperationCause.MEDIASTORE_FILES_DIRTY,
+            ),
+        )
+        val freshLyrics = ScannedSongLyrics(
+            current.id,
+            current.lyricsCacheRevision,
+            LyricsSlots(externalLrc = current.lyricsDocument),
+        )
+        val plan = DeviceAutoSyncPublicationPlan(
+            nextSnapshot = listOf(current),
+            visibleDelta = AutoSyncVisibleDelta(),
+            membershipChanges = emptyList(),
+            autoSyncStateMutation = LibraryAutoSyncStateMutation(
+                sourceIdentity = token.sourceIdentity,
+                checkpoints = listOf(
+                    LibrarySyncCheckpoint(
+                        sourceIdentity = token.sourceIdentity,
+                        partitionKey = "external_primary",
+                        providerVersion = "v1",
+                        generation = 100L,
+                        configFingerprint = token.configFingerprint,
+                        lastSuccessfulAutoSyncAtMs = 10_000L,
+                    ),
+                ),
+            ),
+            fullLyricsToStage = emptyList(),
+            externalLyricsToStage = listOf(freshLyrics),
+            checkpointIncluded = true,
+        )
+
+        val result = harness.orchestrator.publishDeviceAutoSyncPlanForReadiness(
+            token = token,
+            scanStartSnapshot = listOf(current),
+            plan = plan,
+        )
+
+        assertNotNull(result)
+        assertEquals(listOf(freshLyrics), store.appliedLyrics)
+        assertTrue(store.stagedLyrics.isEmpty())
+        assertEquals(100L, store.syncCheckpoints.single().generation)
+        assertNull(SharedLyricsMemoryCache.get(current.id, current.lyricsCacheRevision, 1))
+        harness.backing.release()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun clearLibraryClearsAndBroadcastsInvalidationOnSharedLyricsMemoryCache() = runTest {
+        SharedLyricsMemoryCache.clear()
+        val store = FakeLibraryStore()
+        val harness = scanHarness(ControlledScanner(), store)
+        val song = SongFixtures.song("clear-lyrics-cache-song")
+        harness.backing.replaceSongs(listOf(song))
+        SharedLyricsMemoryCache.load(song.id, song.lyricsCacheRevision, 1) {
+            song.lyricsDocument
+        }
+        assertNotNull(SharedLyricsMemoryCache.get(song.id, song.lyricsCacheRevision, 1))
+
+        val invalidated = mutableListOf<Set<String>>()
+        val collector = launch {
+            SharedLyricsMemoryCache.invalidations.collect { invalidated += it }
+        }
+        runCurrent()
+
+        harness.backing.folder.clearLibrary()
+        advanceUntilIdle()
+
+        assertNull(SharedLyricsMemoryCache.get(song.id, song.lyricsCacheRevision, 1))
+        assertTrue(invalidated.any { song.id in it })
+        collector.cancel()
+        harness.backing.release()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun deviceReadinessBridgeCancellationAfterDualLyricsStagingCleansBothRows() = runTest {
         val store = FakeLibraryStore()
         val harness = scanHarness(ControlledScanner(), store)
@@ -6244,6 +6445,22 @@ class LibraryOperationExecutorTest {
             autoSyncStateMutationStarted.complete(Unit)
             autoSyncStateMutationGate?.await()
             recordAutoSyncStateMutation(mutation)
+        }
+
+        override suspend fun commitAutoSyncCheckpointAndLyrics(
+            mutation: LibraryAutoSyncStateMutation,
+            stagedLyricsId: String?,
+            stagedExternalLyricsId: String?,
+        ) {
+            autoSyncStateMutationStarted.complete(Unit)
+            autoSyncStateMutationGate?.await()
+            recordAutoSyncStateMutation(mutation)
+            stagedLyricsId?.let { scanId ->
+                stagedLyrics.remove(scanId)?.let(appliedLyrics::addAll)
+            }
+            stagedExternalLyricsId?.let { scanId ->
+                stagedLyrics.remove(scanId)?.let(appliedLyrics::addAll)
+            }
         }
 
         override suspend fun upsertUserExclusion(exclusion: LibraryUserExclusion) {

@@ -145,6 +145,10 @@ class DeviceShadowObjectProbeExecutorTest {
         assertFalse(DeviceShadowCanonicalAspect.EMBEDDED_LYRICS_PROBE in resolved.resolvedAspects)
         assertEquals(DeviceShadowProbeIssueKind.PROBE_FAILED, result.issues.single().kind)
         assertEquals("lyrics-read-failed", result.issues.single().detail)
+        assertTrue(
+            "Heavy probe with LyricsProbeResult.ReadFailed must not publish Song metadata without lyrics",
+            result.resolvedSongsByStableObjectKey.isEmpty(),
+        )
     }
 
     @Test

@@ -22,6 +22,7 @@ internal data class DeviceAutoSyncPublicationPlan(
     val externalLyricsToStage: List<ScannedSongLyrics>,
     val checkpointIncluded: Boolean,
     val quarantineReason: MassDeletionQuarantineReason? = null,
+    val artworkHydrationSongIds: Set<String> = visibleDelta.addedIds,
 ) {
     val hasAuthorityMutation: Boolean
         get() = visibleDelta.hasVisibleChanges ||
@@ -64,7 +65,11 @@ internal object DeviceAutoSyncPublicationPlanner {
         execution.resolvedSongsByStableObjectKey.forEach { (stableKey, song) ->
             if (stableKey in approvedRemovedKeys) return@forEach
             if (stableKey in excludedStableObjectKeys) return@forEach
-            nextById[stableKey] = song.copy(lyricsLoaded = false)
+            val preservedArtUri = song.albumArtUri ?: currentById[stableKey]?.albumArtUri
+            nextById[stableKey] = song.copy(
+                albumArtUri = preservedArtUri,
+                lyricsLoaded = false,
+            )
         }
 
         membershipChanges += applyAutoSyncDurationFilter(nextById, currentById.keys, sourceIdentity, minDurationMs)
@@ -82,12 +87,24 @@ internal object DeviceAutoSyncPublicationPlanner {
             updatedIds = updatedIds,
             removedStableObjectKeys = approvedRemovedKeys,
         )
+        val artworkHydrationSongIds = buildSet {
+            addAll(addedIds)
+            updatedIds.forEach { stableKey ->
+                val prev = currentById[stableKey] ?: return@forEach
+                val next = nextById[stableKey] ?: return@forEach
+                val audioChanged = next.sizeBytes != prev.sizeBytes ||
+                    next.dateModifiedMs != prev.dateModifiedMs ||
+                    next.mediaUri != prev.mediaUri
+                if (next.albumArtUri.isNullOrBlank() || audioChanged) {
+                    add(stableKey)
+                }
+            }
+        }
 
-        val visibleChangedKeys = addedIds + updatedIds
         val eligibleLyrics = execution.resolvedLyricsByStableObjectKey
             .asSequence()
             .filter { (stableKey, _) ->
-                stableKey in visibleChangedKeys &&
+                stableKey in nextById &&
                     stableKey !in approvedRemovedKeys &&
                     stableKey !in excludedStableObjectKeys
             }
@@ -156,6 +173,7 @@ internal object DeviceAutoSyncPublicationPlanner {
             externalLyricsToStage = externalLyricsToStage,
             checkpointIncluded = checkpointIncluded,
             quarantineReason = quarantineReason,
+            artworkHydrationSongIds = artworkHydrationSongIds,
         )
     }
 }

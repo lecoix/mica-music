@@ -301,9 +301,15 @@ internal object AlbumArtCache {
             val previousBytes = trackedFileBytes.put(storedFile.absolutePath, storedFile.length()) ?: 0L
             trackedTotalBytes += storedFile.length() - previousBytes
             if (trackedTotalBytes <= MAX_CACHE_BYTES) return
+            val files = residentFiles(directory)
+            val actualBytes = files.sumOf(File::length)
+            if (actualBytes <= MAX_CACHE_BYTES) {
+                resetTrackedState(directory, files, actualBytes)
+                return
+            }
             evictToTarget(
-                files = residentFiles(directory),
-                totalBytes = trackedTotalBytes,
+                files = files,
+                totalBytes = actualBytes,
                 targetBytes = MAX_CACHE_BYTES * TRIM_TARGET_NUMERATOR / TRIM_TARGET_DENOMINATOR,
                 protectedFile = storedFile,
             )
@@ -319,9 +325,15 @@ internal object AlbumArtCache {
             val previousBytes = trackedThumbFileBytes.put(storedFile.absolutePath, storedFile.length()) ?: 0L
             trackedThumbTotalBytes += storedFile.length() - previousBytes
             if (trackedThumbTotalBytes <= MAX_THUMB_CACHE_BYTES) return
+            val files = residentFiles(directory)
+            val actualBytes = files.sumOf(File::length)
+            if (actualBytes <= MAX_THUMB_CACHE_BYTES) {
+                resetTrackedThumbState(directory, files, actualBytes)
+                return
+            }
             evictToTarget(
-                files = residentFiles(directory),
-                totalBytes = trackedThumbTotalBytes,
+                files = files,
+                totalBytes = actualBytes,
                 targetBytes = MAX_THUMB_CACHE_BYTES * TRIM_TARGET_NUMERATOR / TRIM_TARGET_DENOMINATOR,
                 protectedFile = storedFile,
             )
@@ -550,6 +562,10 @@ internal object AlbumArtCache {
         val managed = parseManagedArtworkUri(context, uri)
         if (managed != null) {
             if (managed.contentKey in knownCorruptContentKeys) return false
+            val thumbFile = thumbFileForManagedArtwork(context, uri)
+            if (thumbFile != null && thumbFile.exists() && (!thumbFile.isFile || thumbFile.length() <= 0L)) {
+                return false
+            }
             val file = fileForManagedArtwork(context, uri) ?: return true
             // Managed artwork is evictable: a missing resident file can be rematerialized lazily.
             // Normal health/reuse checks deliberately avoid hashing the full file. Strong content
@@ -648,10 +664,13 @@ internal object AlbumArtCache {
             val file = thumbFileForManagedArtwork(context, uriString)
                 ?.takeIf { it.isFile && it.length() > 0L }
                 ?: return@withArtworkReadAccess false
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             runCatching {
-                BitmapFactory.decodeFile(file.absolutePath, bounds)
-                bounds.outWidth > 0 && bounds.outHeight > 0
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return@runCatching false
+                try {
+                    bitmap.width > 0 && bitmap.height > 0
+                } finally {
+                    bitmap.recycle()
+                }
             }.getOrDefault(false)
         }
 

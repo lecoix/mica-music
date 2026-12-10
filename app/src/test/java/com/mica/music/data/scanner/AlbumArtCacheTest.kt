@@ -348,6 +348,45 @@ class AlbumArtCacheTest {
         assertEquals(listOf("missing:health-missing.jpg"), health.missingSamples)
     }
 
+    @Test
+    fun externalDeletionDoesNotCauseStaleByteCounterToEvictNewResidentFiles() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val originalDir = File(context.cacheDir, ScanCacheManager.DIR_ALBUM_ART)
+        originalDir.deleteRecursively()
+        val storedUris = mutableListOf<String>()
+        try {
+            // Seed trackedTotalBytes near/above budget by storing several files, then simulate an
+            // OS/cleaner wipe deleting them behind AlbumArtCache's back while the process is alive.
+            val chunk = ByteArray(1024 * 1024) { it.toByte() }
+            val firstUri = AlbumArtCache.storeManagedArtwork(context, "ext-1", chunk)
+            val secondUri = AlbumArtCache.storeManagedArtwork(
+                context,
+                "ext-2",
+                chunk.copyOf().also { it[0] = 99 },
+            )
+            storedUris += listOf(firstUri, secondUri)
+            val firstFile = AlbumArtCache.fileForManagedArtwork(context, firstUri)!!
+            val secondFile = AlbumArtCache.fileForManagedArtwork(context, secondUri)!!
+            assertTrue(firstFile.delete())
+
+            // Write a third file and verify the remaining valid resident file survives.
+            val thirdUri = AlbumArtCache.storeManagedArtwork(
+                context,
+                "ext-3",
+                chunk.copyOf().also { it[0] = 77 },
+            )
+            storedUris += thirdUri
+            val thirdFile = AlbumArtCache.fileForManagedArtwork(context, thirdUri)!!
+            assertTrue(secondFile.isFile && secondFile.length() > 0L)
+            assertTrue(thirdFile.isFile && thirdFile.length() > 0L)
+        } finally {
+            storedUris.forEach { uri ->
+                AlbumArtCache.fileForManagedArtwork(context, uri)?.delete()
+                AlbumArtCache.thumbFileForManagedArtwork(context, uri)?.delete()
+            }
+        }
+    }
+
     private fun matchingCachedSong(albumArtUri: String?) =
         SongFixtures.song(id = "ms_42").copy(
             mediaUri = "content://media/external/audio/media/42",

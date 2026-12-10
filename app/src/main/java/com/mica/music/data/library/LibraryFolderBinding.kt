@@ -250,13 +250,18 @@ internal class LibraryFolderBinding(
 
     private suspend fun publishEmptyLibrarySnapshot() {
         val clearedState = backing.clearedPersistedState()
+        var clearedSongIds: List<String> = emptyList()
+        var clearedGeneration = -1
         backing.replaceSnapshotAuthority(
             storeBlock = {
                 backing.libraryStore.clearAuthority(clearedState)
             },
-            publishBlock = { _, _ ->
+            publishBlock = { _, generation ->
+                clearedSongIds = backing.songs.map { it.id }
+                clearedGeneration = generation
                 backing.restorePersistedState(clearedState)
                 backing.catalog.clearCatalog()
+                com.mica.music.data.SharedLyricsMemoryCache.clear()
                 backing.hasScanned = false
                 backing.totalSizeMb = 0
                 backing.lastScanAtMs = null
@@ -264,5 +269,8 @@ internal class LibraryFolderBinding(
                 backing.lastScanSyncSummary = null
             },
         ) ?: return
+        if (clearedSongIds.isNotEmpty() && backing.isActiveGeneration(clearedGeneration)) {
+            com.mica.music.data.SharedLyricsMemoryCache.invalidateSongs(clearedSongIds)
+        }
     }
 }

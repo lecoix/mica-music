@@ -173,11 +173,10 @@ internal class LibraryAutoSyncExecutor(
             stagedExternalLyricsId = stagedExternalLyricsId,
         )
 
-    private fun scheduleAutoArtworkHydration(addedIds: Set<String>) {
-        if (addedIds.isEmpty()) return
-        val targets = addedIds.filterTo(linkedSetOf()) { songId ->
-            val song = backing.songById(songId) ?: return@filterTo false
-            song.albumArtUri.isNullOrBlank()
+    private fun scheduleAutoArtworkHydration(songIds: Set<String>) {
+        if (songIds.isEmpty()) return
+        val targets = songIds.filterTo(linkedSetOf()) { songId ->
+            backing.songById(songId) != null
         }
         if (targets.isEmpty()) return
 

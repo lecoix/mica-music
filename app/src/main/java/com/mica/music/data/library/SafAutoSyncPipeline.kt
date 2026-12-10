@@ -750,7 +750,7 @@ internal class SafAutoSyncPipeline(
         }
 
         if (publishAuthority && publicationResult != null) {
-            postCommit.requestArtworkHydration(publicationPlan.visibleDelta.addedIds)
+            postCommit.requestArtworkHydration(publicationPlan.artworkHydrationSongIds)
         }
 
         val ledgerRetryDelayMs = if (publishAuthority) {

@@ -294,8 +294,10 @@ internal object DeviceShadowObjectProbeExecutor {
                     musicVideoRevision = "",
                 )
                 val resolvedAspects = BASE_HEAVY_PROBE_RESOLVED_ASPECTS.toMutableSet()
+                var lyricsComplete = false
                 when (scanned.lyrics) {
                     is LyricsProbeResult.Complete -> {
+                        lyricsComplete = true
                         resolvedAspects += DeviceShadowCanonicalAspect.EXTERNAL_LYRICS
                         resolvedAspects += DeviceShadowCanonicalAspect.EMBEDDED_LYRICS_PROBE
                         resolvedLyrics[plan.stableObjectKey] = ScannedSongLyrics(
@@ -328,9 +330,11 @@ internal object DeviceShadowObjectProbeExecutor {
                     song = retained.toDeviceShadowCanonicalSong(plan.stableObjectKey),
                     resolvedAspects = resolvedAspects,
                 )
-                resolvedSongs[plan.stableObjectKey] = retained.copy(
-                    lyricsLoaded = false,
-                )
+                if (lyricsComplete) {
+                    resolvedSongs[plan.stableObjectKey] = retained.copy(
+                        lyricsLoaded = false,
+                    )
+                }
             }
 
         probePlan.ready.asSequence()

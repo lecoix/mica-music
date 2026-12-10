@@ -170,6 +170,8 @@ internal class AutoSyncPublicationAuthority(
                     token = token,
                     visibleDelta = visibleDelta,
                     mutation = autoSyncStateMutation,
+                    stagedLyricsId = stagedLyricsId,
+                    stagedExternalLyricsId = stagedExternalLyricsId,
                 )
             ) {
                 LibrarySyncResult(0, 0, 0, backing.songs.size)

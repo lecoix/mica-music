@@ -431,7 +431,7 @@ internal class DeviceAutoSyncPipeline(
                 delayMs = nextRetryDelayMs,
             )
 
-            postCommit.requestArtworkHydration(publicationPlan.visibleDelta.addedIds)
+            postCommit.requestArtworkHydration(publicationPlan.artworkHydrationSongIds)
 
             DiagnosticLog.event(
                 "LibraryAutoSync",
@@ -750,6 +750,7 @@ internal class DeviceAutoSyncPipeline(
             publishAuthority = true,
             delayMs = nextDelayMs,
         )
+        postCommit.requestArtworkHydration(publicationPlan.artworkHydrationSongIds)
         DiagnosticLog.event(
             "LibraryAutoSync",
             "device retry no-change request=${operation.requestSequence} " +

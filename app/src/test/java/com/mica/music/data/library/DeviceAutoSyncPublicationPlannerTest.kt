@@ -226,6 +226,87 @@ class DeviceAutoSyncPublicationPlannerTest {
         assertTrue(plan.externalLyricsToStage.isEmpty())
     }
 
+    @Test
+    fun updatedSongPreservesExistingAlbumArtAndOnlyHydratesAudioChangedOrMissingCovers() {
+        val sidecarOnlyBefore = SongFixtures.song("ms_sidecar").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/ms_sidecar/content_v1_${"a".repeat(64)}",
+            externalLyricsSignature = "old-lrc",
+        )
+        val audioChangedBefore = SongFixtures.song("ms_audio").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/ms_audio/content_v1_${"b".repeat(64)}",
+            dateModifiedMs = 1_000L,
+        )
+        val addedSong = SongFixtures.song("ms_added").copy(albumArtUri = null)
+
+        val sidecarOnlyAfter = sidecarOnlyBefore.copy(
+            albumArtUri = null, // READ_ONLY_CANONICAL / custom probe omission must never wipe cover
+            externalLyricsSignature = "new-lrc",
+        )
+        val audioChangedAfter = audioChangedBefore.copy(
+            albumArtUri = null,
+            dateModifiedMs = 2_000L,
+        )
+
+        val plan = plan(
+            currentSongs = listOf(sidecarOnlyBefore, audioChangedBefore),
+            probePlan = DeviceAutoProbePlan(
+                objects = listOf(
+                    ready(sidecarOnlyAfter.id, heavy = false),
+                    ready(audioChangedAfter.id, heavy = true),
+                    ready(addedSong.id, heavy = true),
+                ),
+                heavyProbeParallelism = 1,
+            ),
+            execution = DeviceShadowProbeExecutionResult(
+                resolvedObjectsByStableObjectKey = emptyMap(),
+                resolvedSongsByStableObjectKey = mapOf(
+                    sidecarOnlyAfter.id to sidecarOnlyAfter,
+                    audioChangedAfter.id to audioChangedAfter,
+                    addedSong.id to addedSong,
+                ),
+                issues = emptyList(),
+            ),
+        )
+
+        val byId = plan.nextSnapshot.associateBy { it.id }
+        assertEquals(sidecarOnlyBefore.albumArtUri, byId.getValue(sidecarOnlyBefore.id).albumArtUri)
+        assertEquals(audioChangedBefore.albumArtUri, byId.getValue(audioChangedBefore.id).albumArtUri)
+        assertEquals(setOf(addedSong.id, audioChangedBefore.id), plan.artworkHydrationSongIds)
+    }
+
+    @Test
+    fun unchangedSongMetadataStillStagesValidatedLyrics() {
+        val current = SongFixtures.song("ms_inplace").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/ms_inplace/content_v1_${"c".repeat(64)}",
+            externalLyricsSignature = "same-size-same-sec",
+            lyricsLoaded = false,
+        )
+        val refreshedLyrics = ScannedSongLyrics(
+            songId = current.id,
+            revision = current.lyricsCacheRevision,
+            slots = LyricsSlots(),
+        )
+
+        val plan = plan(
+            currentSongs = listOf(current),
+            probePlan = DeviceAutoProbePlan(
+                objects = listOf(ready(current.id, heavy = false)),
+                heavyProbeParallelism = 1,
+            ),
+            execution = DeviceShadowProbeExecutionResult(
+                resolvedObjectsByStableObjectKey = emptyMap(),
+                resolvedSongsByStableObjectKey = mapOf(current.id to current),
+                resolvedLyricsByStableObjectKey = mapOf(current.id to refreshedLyrics),
+                fullReplaceLyricsStableObjectKeys = emptySet(),
+                issues = emptyList(),
+            ),
+        )
+
+        assertFalse(plan.visibleDelta.hasVisibleChanges)
+        assertTrue(plan.hasAuthorityMutation)
+        assertEquals(listOf(refreshedLyrics), plan.externalLyricsToStage)
+    }
+
     private fun plan(
         currentSongs: List<com.mica.music.data.Song>,
         membershipPlan: AutoSyncMembershipPlan = AutoSyncMembershipPlan.Apply(emptyList()),

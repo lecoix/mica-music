@@ -235,6 +235,8 @@ internal class LibraryPublicationAuthority(
     suspend fun commitAutoSyncStateIfCurrent(
         token: LibraryOperationToken,
         mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String? = null,
+        stagedExternalLyricsId: String? = null,
     ): Boolean {
         require(mutation.sourceIdentity == token.sourceIdentity)
         val callerJob = currentCoroutineContext()[Job]
@@ -244,7 +246,17 @@ internal class LibraryPublicationAuthority(
                 val storeRevision = nextStoreRevision()
                 storeSyncMutex.withLock {
                     if (!isLatestStoreRevision(storeRevision)) false else {
-                        withContext(backing.ioDispatcher) { backing.libraryStore.applyAutoSyncState(mutation) }
+                        withContext(backing.ioDispatcher) {
+                            if (stagedLyricsId != null || stagedExternalLyricsId != null) {
+                                backing.libraryStore.commitAutoSyncCheckpointAndLyrics(
+                                    mutation = mutation,
+                                    stagedLyricsId = stagedLyricsId,
+                                    stagedExternalLyricsId = stagedExternalLyricsId,
+                                )
+                            } else {
+                                backing.libraryStore.applyAutoSyncState(mutation)
+                            }
+                        }
                         true
                     }
                 }
@@ -256,10 +268,17 @@ internal class LibraryPublicationAuthority(
         token: LibraryOperationToken,
         visibleDelta: AutoSyncVisibleDelta,
         mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String? = null,
+        stagedExternalLyricsId: String? = null,
     ): Boolean {
         require(token.mode == LibraryOperationMode.AUTO_SYNC) { "Checkpoint-only auto state writes require an AUTO_SYNC operation token" }
         require(visibleDelta.publicationDecision() == AutoSyncPublicationDecision.CHECKPOINT_ONLY) { "Visible AUTO changes must use snapshot publication" }
-        return commitAutoSyncStateIfCurrent(token, mutation)
+        return commitAutoSyncStateIfCurrent(
+            token = token,
+            mutation = mutation,
+            stagedLyricsId = stagedLyricsId,
+            stagedExternalLyricsId = stagedExternalLyricsId,
+        )
     }
 
     suspend fun storeWriteIfCurrentOperation(

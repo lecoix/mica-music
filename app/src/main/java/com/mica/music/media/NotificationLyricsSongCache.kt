@@ -70,13 +70,16 @@ internal class NotificationLyricsSongCache(
                 val job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         val document = if (shouldUseSharedCache) {
-                            SharedLyricsMemoryCache.load(
+                            // Never cache an empty document when loadSong returns null (for example
+                            // during clear/source switch or before library commit), or UI and
+                            // notification lyrics will be poisoned under the shared cache key.
+                            SharedLyricsMemoryCache.loadOrNull(
                                 spec.songId,
                                 spec.lyricsRevision,
                                 spec.lyricsDataVersion,
                             ) {
-                                loadSong(spec)?.lyricsDocument ?: LyricsDocument()
-                            }
+                                loadSong(spec)?.lyricsDocument
+                            } ?: LyricsDocument()
                         } else {
                             // Remote lyrics repositories own their canonical SharedLyricsMemoryCache
                             // entry and permit; wrapping them again would re-enter the non-reentrant

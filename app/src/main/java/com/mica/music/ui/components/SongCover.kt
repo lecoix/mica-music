@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +77,7 @@ fun SongCover(
 ) {
     val context = LocalContext.current
     val recoveryScope = rememberCoroutineScope()
+    val currentAlbumArtUri by rememberUpdatedState(albumArtUri)
     var repairRetryGeneration by remember(albumArtUri) { mutableIntStateOf(0) }
     var loadFailed by remember(albumArtUri, repairRetryGeneration) { mutableStateOf(false) }
     val displayMode = LocalCoverDisplayMode.current
@@ -239,7 +241,9 @@ fun SongCover(
                     val failedUri = albumArtUri
                     if (repairRetryGeneration == 0) {
                         recoveryScope.launch {
-                            if (MicaImageLoaders.recoverAfterLoadFailure(context, failedUri)) {
+                            val recovered = MicaImageLoaders.recoverAfterLoadFailure(context, failedUri)
+                            if (currentAlbumArtUri != failedUri) return@launch
+                            if (recovered) {
                                 repairRetryGeneration++
                             } else {
                                 loadFailed = true

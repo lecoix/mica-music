@@ -212,7 +212,9 @@ internal object ManagedArtworkRecovery {
 
         if (!origCorrupt && !thumbCorrupt && (origPresent || thumbPresent)) {
             AlbumArtCache.clearManagedArtworkFailureState(managed.contentKey)
-            return false
+            // A valid, decodable file is resident on disk (for example, restored by a concurrent
+            // repair while this caller failed). Allow the caller's bounded retry to reload it.
+            return true
         }
 
         if (origCorrupt || thumbCorrupt) {

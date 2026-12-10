@@ -93,6 +93,18 @@ internal interface LibraryStore {
 
     suspend fun applyAutoSyncState(mutation: LibraryAutoSyncStateMutation) = Unit
 
+    /**
+     * Atomically commits checkpoint/retry auto-sync state together with any staged lyrics whose
+     * owning [Song] columns did not change (e.g. in-place sidecar edits or retry promotions).
+     */
+    suspend fun commitAutoSyncCheckpointAndLyrics(
+        mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String? = null,
+        stagedExternalLyricsId: String? = null,
+    ) {
+        applyAutoSyncState(mutation)
+    }
+
     suspend fun loadUserExclusions(sourceIdentity: SourceIdentityKey): List<LibraryUserExclusion> =
         emptyList()
 

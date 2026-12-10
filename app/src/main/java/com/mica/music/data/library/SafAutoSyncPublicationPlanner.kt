@@ -24,6 +24,7 @@ internal data class SafAutoSyncPublicationPlan(
     val lyricsToStage: List<ScannedSongLyrics>,
     val checkpointIncluded: Boolean,
     val quarantineReason: MassDeletionQuarantineReason? = null,
+    val artworkHydrationSongIds: Set<String> = visibleDelta.addedIds,
 ) {
     val hasAuthorityMutation: Boolean
         get() = visibleDelta.hasVisibleChanges ||
@@ -99,14 +100,26 @@ internal object SafAutoSyncPublicationPlanner {
             if (stableKey in approvedRemovedKeys) return@forEach
             if (stableKey in relationBlockedKeys) return@forEach
             if (stableKey in excludedStableObjectKeys) return@forEach
-            nextById[stableKey] = song
+            val preservedArtUri = song.albumArtUri ?: currentById[stableKey]?.albumArtUri
+            nextById[stableKey] = if (preservedArtUri != song.albumArtUri) {
+                song.copy(albumArtUri = preservedArtUri)
+            } else {
+                song
+            }
         }
         // A relation rematch can update otherwise-unchanged songs in an affected directory. Its
         // result was already post-observation validated and therefore may replace the projected row.
         relationValidation.resolvedSongsByStableObjectKey.forEach { (stableKey, song) ->
             if (stableKey in approvedRemovedKeys) return@forEach
             if (stableKey in excludedStableObjectKeys) return@forEach
-            nextById[stableKey] = song
+            val preservedArtUri = song.albumArtUri
+                ?: nextById[stableKey]?.albumArtUri
+                ?: currentById[stableKey]?.albumArtUri
+            nextById[stableKey] = if (preservedArtUri != song.albumArtUri) {
+                song.copy(albumArtUri = preservedArtUri)
+            } else {
+                song
+            }
         }
 
         membershipChanges += applyAutoSyncDurationFilter(nextById, currentById.keys, sourceIdentity, minDurationMs)
@@ -124,11 +137,29 @@ internal object SafAutoSyncPublicationPlanner {
             updatedIds = updatedIds,
             removedStableObjectKeys = approvedRemovedKeys,
         )
-        val visibleChangedKeys = addedIds + updatedIds
+        val artworkHydrationSongIds = buildSet {
+            addAll(addedIds)
+            updatedIds.forEach { stableKey ->
+                val prev = currentById[stableKey] ?: return@forEach
+                val next = nextById[stableKey] ?: return@forEach
+                val audioChanged = next.sizeBytes != prev.sizeBytes ||
+                    next.dateModifiedMs != prev.dateModifiedMs ||
+                    next.mediaUri != prev.mediaUri ||
+                    (
+                        next.sizeBytes <= 0L &&
+                            next.dateModifiedMs <= 0L &&
+                            stableKey in validation.resolvedSongsByStableObjectKey
+                        )
+                if (next.albumArtUri.isNullOrBlank() || audioChanged) {
+                    add(stableKey)
+                }
+            }
+        }
         val lyricsToStage = validation.resolvedLyricsByStableObjectKey
             .asSequence()
             .filter { (stableKey, _) ->
-                stableKey in visibleChangedKeys &&
+                stableKey in nextById &&
+                    stableKey !in approvedRemovedKeys &&
                     stableKey !in relationBlockedKeys &&
                     stableKey !in excludedStableObjectKeys
             }
@@ -187,6 +218,7 @@ internal object SafAutoSyncPublicationPlanner {
             lyricsToStage = lyricsToStage,
             checkpointIncluded = checkpointIncluded,
             quarantineReason = quarantineReason,
+            artworkHydrationSongIds = artworkHydrationSongIds,
         )
     }
 

@@ -348,6 +348,47 @@ class ManagedArtworkTwoTierRecoveryTest {
         }
     }
 
+    @Test
+    fun repairAfterLoadFailureReturnsTrueWhenValidFileAlreadyPresentFromConcurrentRepair() = runBlocking {
+        val rawPng = createTestImageBytes(width = 640, height = 640, color = Color.rgb(40, 180, 120))
+        val uri = AlbumArtCache.storeManagedArtwork(context, "concurrent-repaired", rawPng)
+        val originalFile = AlbumArtCache.fileForManagedArtwork(context, uri)!!
+        val thumbFile = AlbumArtCache.thumbFileForManagedArtwork(context, uri)!!
+        val loaderCalls = AtomicInteger(0)
+        ManagedArtworkRecovery.embeddedArtworkLoader = { _, _ ->
+            loaderCalls.incrementAndGet()
+            rawPng
+        }
+
+        try {
+            // Valid file is already resident on disk (as when an overlapping repair just completed).
+            // repairAfterLoadFailure must return true so SongCover retries once instead of locking
+            // into permanent loadFailed placeholder state, without redundant disk extraction.
+            assertTrue(ManagedArtworkRecovery.repairAfterLoadFailure(context, uri))
+            assertEquals(0, loaderCalls.get())
+        } finally {
+            originalFile.delete()
+            thumbFile.delete()
+        }
+    }
+
+    @Test
+    fun zeroByteThumbnailFileIsMarkedUnreadable() {
+        val rawPng = createTestImageBytes(width = 512, height = 512, color = Color.rgb(120, 90, 200))
+        val uri = AlbumArtCache.storeManagedArtworkForScan(context, "zero-thumb", rawPng)
+        val thumbFile = AlbumArtCache.thumbFileForManagedArtwork(context, uri)!!
+        val originalFile = AlbumArtCache.fileForManagedArtwork(context, uri)
+
+        try {
+            originalFile?.delete()
+            thumbFile.writeBytes(ByteArray(0))
+            assertFalse(AlbumArtCache.isCachedArtReadable(context, uri))
+        } finally {
+            thumbFile.delete()
+            originalFile?.delete()
+        }
+    }
+
     private fun createTestImageBytes(width: Int, height: Int, color: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(color)

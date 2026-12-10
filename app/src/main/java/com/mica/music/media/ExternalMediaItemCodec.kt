@@ -97,6 +97,7 @@ internal object ExternalMediaItemCodec {
             mediaUri = mediaUri,
             musicVideoUri = extras.getString(MusicVideoMediaSourceFactory.MUSIC_VIDEO_URI_EXTRA),
             musicVideoRevision = extras.getString(MUSIC_VIDEO_REVISION_KEY).orEmpty(),
+            lyricsLoaded = false,
             source = source,
         )
     }

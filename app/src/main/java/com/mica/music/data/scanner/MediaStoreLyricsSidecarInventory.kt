@@ -43,7 +43,11 @@ internal object MediaStoreLyricsSidecarInventory {
         },
     )
 
-    fun loadComplete(context: Context): Map<String, List<ExternalLyricsRef>> {
+    fun loadComplete(
+        context: Context,
+        requestedKeys: Set<String>? = null,
+    ): Map<String, List<ExternalLyricsRef>> {
+        if (requestedKeys != null && requestedKeys.isEmpty()) return emptyMap()
         val filesUri = MediaStore.Files.getContentUri("external")
         val projection = mutableListOf(
             MediaStore.Files.FileColumns._ID,
@@ -98,8 +102,10 @@ internal object MediaStoreLyricsSidecarInventory {
                     dataCol >= 0 -> c.getString(dataCol).orEmpty().substringBeforeLast('/', "")
                     else -> ""
                 }
+                val lyricsKey = mediaStoreLyricsKey(folderPath, baseName)
+                if (requestedKeys != null && lyricsKey !in requestedKeys) continue
                 val uri = ContentUris.withAppendedId(filesUri, c.getLong(idCol)).toString()
-                out.getOrPut(mediaStoreLyricsKey(folderPath, baseName)) { mutableListOf() } +=
+                out.getOrPut(lyricsKey) { mutableListOf() } +=
                     ExternalLyricsRef(
                         uri = uri,
                         sizeBytes = c.getLongOrZero(sizeCol),

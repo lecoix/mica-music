@@ -1350,4 +1350,90 @@ class LibraryRepositoryTest {
         assertEquals(listOf(exclusion), repository.loadUserExclusions(source))
         assertEquals(listOf(followup), repository.loadFollowupOutbox())
     }
+
+    @Test
+    fun applyAutoSyncStateAtomicallyPromotesStagedLyricsInSameTransaction() = runTest {
+        val song = SongFixtures.song("checkpoint-lyrics-room").copy(
+            lyricsDocument = LyricsDocument(),
+            lyricsLoaded = false,
+        )
+        repository.save(listOf(song), 100L, ScanSource.DEVICE, 1)
+
+        val oldEmbedded = LyricsDocument(
+            format = LyricsFormat.LRC,
+            origin = LyricsOrigin.EMBEDDED,
+            lines = listOf(
+                com.mica.music.data.LyricLineNode(
+                    id = "0-1000",
+                    startMs = 1000,
+                    parts = listOf(
+                        com.mica.music.data.LyricTextPart(
+                            com.mica.music.data.LyricTextRole.ORIGINAL,
+                            "Embedded Kept",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val refreshedExternal = LyricsDocument(
+            format = LyricsFormat.LRC,
+            origin = LyricsOrigin.EXTERNAL,
+            lines = listOf(
+                com.mica.music.data.LyricLineNode(
+                    id = "0-2000",
+                    startMs = 2000,
+                    parts = listOf(
+                        com.mica.music.data.LyricTextPart(
+                            com.mica.music.data.LyricTextRole.ORIGINAL,
+                            "In-Place External Refreshed",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        repository.applyLyricsBatch(
+            listOf(
+                ScannedSongLyrics(
+                    songId = song.id,
+                    revision = "rev-1",
+                    slots = LyricsSlots(embedded = oldEmbedded),
+                ),
+            ),
+        )
+        val externalStageId = "auto-stage-external"
+        repository.stageLyrics(
+            externalStageId,
+            listOf(
+                ScannedSongLyrics(
+                    songId = song.id,
+                    revision = "rev-1",
+                    slots = LyricsSlots(externalLrc = refreshedExternal),
+                ),
+            ),
+        )
+
+        val source = SourceIdentityKey.device()
+        repository.applyAutoSyncState(
+            mutation = LibraryAutoSyncStateMutation(
+                sourceIdentity = source,
+                checkpoints = listOf(
+                    LibrarySyncCheckpoint(
+                        sourceIdentity = source,
+                        partitionKey = "external_primary",
+                        providerVersion = "v1",
+                        generation = 42L,
+                        configFingerprint = "cfg",
+                        lastSuccessfulAutoSyncAtMs = 5_000L,
+                    ),
+                ),
+            ),
+            stagedExternalLyricsId = externalStageId,
+        )
+
+        val loadedExternal = repository.lyricsById(song.id, listOf(LyricsSlot.EXTERNAL_LRC))
+        val loadedEmbedded = repository.lyricsById(song.id, listOf(LyricsSlot.EMBEDDED))
+        assertEquals("In-Place External Refreshed", loadedExternal.lines.single().parts.single().text)
+        assertEquals("Embedded Kept", loadedEmbedded.lines.single().parts.single().text)
+        assertEquals(42L, repository.loadSyncCheckpoints(source).single().generation)
+    }
 }

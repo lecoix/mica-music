@@ -314,4 +314,45 @@ class NotificationLyricsSongCacheTest {
             (resultC as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
         )
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun nullSongLoadDoesNotPoisonSharedLyricsMemoryCache() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        val song = SongFixtures.song("null-no-poison")
+        var available = false
+        var firstResult: NotificationLyricsLoadState? = null
+        var secondResult: NotificationLyricsLoadState? = null
+        val spec = LyricsLoadSpec(song.id, song.lyricsCacheRevision, 1, emptyList())
+        val cache = NotificationLyricsSongCache(
+            scope = scope,
+            handler = Handler(Looper.getMainLooper()),
+            loadSong = { if (available) song else null },
+        )
+
+        cache.request(decoded = song.copy(lyricsDocument = LyricsDocument()), spec = spec) {
+            firstResult = it
+        }
+        scope.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(firstResult is NotificationLyricsLoadState.Absent)
+        assertEquals(
+            null,
+            SharedLyricsMemoryCache.get(spec.songId, spec.lyricsRevision, spec.lyricsDataVersion),
+        )
+
+        available = true
+        cache.request(decoded = song.copy(lyricsDocument = LyricsDocument()), spec = spec) {
+            secondResult = it
+        }
+        scope.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(
+            song.lyricsDocument,
+            (secondResult as? NotificationLyricsLoadState.Ready)?.song?.lyricsDocument,
+        )
+    }
 }

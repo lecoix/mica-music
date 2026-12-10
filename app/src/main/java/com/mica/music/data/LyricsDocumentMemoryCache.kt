@@ -56,6 +56,7 @@ internal class LyricsCacheCoordinator(
 ) {
     private sealed interface LoadResult {
         data class Fresh(val document: LyricsDocument) : LoadResult
+        data object Uncached : LoadResult
         data object Stale : LoadResult
     }
 
@@ -86,7 +87,23 @@ internal class LyricsCacheCoordinator(
         lyricsDataVersion: Int,
         isPrefetch: Boolean = false,
         loader: suspend () -> LyricsDocument,
-    ): LyricsDocument {
+    ): LyricsDocument = checkNotNull(
+        loadOrNull(
+            songId = songId,
+            revision = revision,
+            lyricsDataVersion = lyricsDataVersion,
+            isPrefetch = isPrefetch,
+            loader = loader,
+        ),
+    )
+
+    suspend fun loadOrNull(
+        songId: String,
+        revision: String,
+        lyricsDataVersion: Int,
+        isPrefetch: Boolean = false,
+        loader: suspend () -> LyricsDocument?,
+    ): LyricsDocument? {
         while (true) {
             val decision = synchronized(lock) {
                 val key = key(songId, revision, lyricsDataVersion)
@@ -106,7 +123,7 @@ internal class LyricsCacheCoordinator(
             if (!decision.isLeader) {
                 when (val result = deferred.await()) {
                     is LoadResult.Fresh -> return result.document
-                    LoadResult.Stale -> continue
+                    LoadResult.Uncached, LoadResult.Stale -> continue
                 }
             }
             val document = try {
@@ -122,9 +139,13 @@ internal class LyricsCacheCoordinator(
                 failLoad(checkNotNull(decision.key), deferred, error)
                 throw error
             }
+            if (document == null) {
+                finishUncachedLoad(checkNotNull(decision.key), deferred)
+                return null
+            }
             when (val result = finishLoad(checkNotNull(decision.key), deferred, document)) {
                 is LoadResult.Fresh -> return result.document
-                LoadResult.Stale -> continue
+                LoadResult.Uncached, LoadResult.Stale -> continue
             }
         }
     }
@@ -143,12 +164,25 @@ internal class LyricsCacheCoordinator(
         invalidationEvents.emit(affected)
     }
 
-    fun clear() = synchronized(lock) {
-        inFlight.keys.map(LyricsCacheKey::songId).forEach { songId ->
+    fun clear() {
+        clearReturningAffected()
+    }
+
+    suspend fun clearAndInvalidate(extraSongIds: Collection<String> = emptyList()) {
+        val affected = clearReturningAffected() + extraSongIds
+        if (affected.isNotEmpty()) {
+            invalidationEvents.emit(affected)
+        }
+    }
+
+    private fun clearReturningAffected(): Set<String> = synchronized(lock) {
+        val affected = (cache.songIds() + inFlight.keys.map(LyricsCacheKey::songId)).toSet()
+        affected.forEach { songId ->
             generations[songId] = generations.getOrDefault(songId, 0L) + 1L
         }
         cache.clear()
         pruneGenerations()
+        affected
     }
 
     internal fun sizeBytes(): Int = synchronized(lock) { cache.sizeBytes() }
@@ -177,6 +211,15 @@ internal class LyricsCacheCoordinator(
         deferred.complete(result)
         pruneGenerations()
         result
+    }
+
+    private fun finishUncachedLoad(
+        key: LyricsCacheKey,
+        deferred: CompletableDeferred<LoadResult>,
+    ) = synchronized(lock) {
+        inFlight.remove(key)
+        deferred.complete(LoadResult.Uncached)
+        pruneGenerations()
     }
 
     private fun failLoad(

@@ -284,7 +284,7 @@ object AudioMetadataProbe {
                         allowStoreFallback = isSafeForAlbumArtSharing(draft),
                     )
                 }
-            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> null
+            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> cachedSong?.albumArtUri
         }
         val coverArgb = when (artifactPolicy) {
             AudioMetadataProbeArtifactPolicy.FULL_SCAN ->
@@ -465,7 +465,7 @@ object AudioMetadataProbe {
                         }
                     }
                 }
-                AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> null
+                AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> cachedSong?.albumArtUri
             }
             val lyrics = profiler.measureOptional("lyrics") {
                 readScanLyrics(
@@ -551,7 +551,7 @@ object AudioMetadataProbe {
                                     allowStoreFallback = isSafeForAlbumArtSharing(draft),
                                 )
                             }
-                        AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> null
+                        AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> cachedSong?.albumArtUri
                     },
                     lyricsDocument = lyrics.selectedOrCached(cachedSong),
                     copyrightOverride = copyright,
@@ -751,7 +751,7 @@ object AudioMetadataProbe {
                     )
                 }
             }
-            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> null
+            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> cachedSong?.albumArtUri
         }
         val lyrics = profiler.measureOptional("lyrics") {
             readScanLyrics(
@@ -1180,7 +1180,7 @@ object AudioMetadataProbe {
                 profiler.measureOptional("albumArt") {
                     saveEmbeddedPictureBytes(context, albumArtBytes, enriched.scanSongId())
                 }
-            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> null
+            AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL -> cachedSong?.albumArtUri
         }
         val coverArgb = when (artifactPolicy) {
             AudioMetadataProbeArtifactPolicy.FULL_SCAN ->

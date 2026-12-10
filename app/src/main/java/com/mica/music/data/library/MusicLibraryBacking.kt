@@ -455,10 +455,14 @@ internal class MusicLibraryBacking(
         token: LibraryOperationToken,
         visibleDelta: AutoSyncVisibleDelta,
         mutation: LibraryAutoSyncStateMutation,
+        stagedLyricsId: String? = null,
+        stagedExternalLyricsId: String? = null,
     ): Boolean = publicationAuthority.commitAutoSyncCheckpointOnlyIfCurrent(
         token = token,
         visibleDelta = visibleDelta,
         mutation = mutation,
+        stagedLyricsId = stagedLyricsId,
+        stagedExternalLyricsId = stagedExternalLyricsId,
     )
 
     suspend fun upsertUserExclusionIfCurrentGeneration(

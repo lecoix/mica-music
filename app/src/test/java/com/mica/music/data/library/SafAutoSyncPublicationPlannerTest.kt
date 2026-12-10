@@ -355,6 +355,72 @@ class SafAutoSyncPublicationPlannerTest {
     }
 
     @Test
+    fun updatedSafSongPreservesAlbumArtAndStagesLyricsWhenColumnsUnchanged() {
+        val sidecarBefore = song("doc-sidecar").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/doc-sidecar/content_v1_${"a".repeat(64)}",
+            externalLyricsSignature = "old",
+        )
+        val audioBefore = song("doc-audio").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/doc-audio/content_v1_${"b".repeat(64)}",
+        )
+        val inplaceBefore = song("doc-inplace").copy(
+            albumArtUri = "content://com.mica.music.artwork/song/doc-inplace/content_v1_${"c".repeat(64)}",
+            sizeBytes = 0L,
+            dateModifiedMs = 0L,
+        )
+
+        val sidecarObserved = entry(sidecarBefore).copy(externalLyricsSignature = "new")
+        val audioObserved = entry(audioBefore).copy(lastModifiedMs = audioBefore.dateModifiedMs + 500L)
+        val inplaceObserved = entry(inplaceBefore)
+        val snapshot = snapshot(listOf(sidecarObserved, audioObserved, inplaceObserved))
+        val verifyPlan = SafFastVerifyPlanner.plan(snapshot, listOf(sidecarBefore, audioBefore, inplaceBefore))
+
+        val sidecarResolved = sidecarBefore.copy(albumArtUri = null, externalLyricsSignature = "new")
+        val audioResolved = audioBefore.copy(albumArtUri = null, dateModifiedMs = audioObserved.lastModifiedMs)
+        val inplaceResolved = inplaceBefore.copy(albumArtUri = null)
+        val inplaceLyrics = ScannedSongLyrics(inplaceBefore.id, inplaceBefore.lyricsCacheRevision, LyricsSlots())
+
+        val plan = SafAutoSyncPublicationPlanner.plan(
+            sourceIdentity = source,
+            activationEpoch = 7L,
+            configFingerprint = "cfg",
+            nowMs = 6_500L,
+            currentSongs = listOf(sidecarBefore, audioBefore, inplaceBefore),
+            snapshot = snapshot,
+            verifyPlan = verifyPlan,
+            probePlan = SafAutoProbePlan(
+                objects = listOf(sidecarObserved, audioObserved, inplaceObserved).map {
+                    SafAutoProbeObjectPlan(
+                        entry = it,
+                        reasons = setOf(SafAutoProbeReason.METADATA_OR_FINGERPRINT_CHANGED),
+                        disposition = SafAutoProbeDisposition.READY,
+                    )
+                },
+                heavyProbeParallelism = 1,
+            ),
+            validation = SafShadowPostValidationResult(
+                resolvedSongsByStableObjectKey = mapOf(
+                    sidecarBefore.id to sidecarResolved,
+                    audioBefore.id to audioResolved,
+                    inplaceBefore.id to inplaceResolved,
+                ),
+                resolvedLyricsByStableObjectKey = mapOf(inplaceBefore.id to inplaceLyrics),
+                issues = emptyList(),
+            ),
+            relationValidation = emptyRelationValidation(),
+            retryPlan = emptyRetryPlan(),
+            unknownDebtPlan = emptyUnknownDebtPlan(),
+        )
+
+        val byId = plan.nextSnapshot.associateBy { it.id }
+        assertEquals(sidecarBefore.albumArtUri, byId.getValue(sidecarBefore.id).albumArtUri)
+        assertEquals(audioBefore.albumArtUri, byId.getValue(audioBefore.id).albumArtUri)
+        assertEquals(inplaceBefore.albumArtUri, byId.getValue(inplaceBefore.id).albumArtUri)
+        assertEquals(setOf(audioBefore.id), plan.artworkHydrationSongIds)
+        assertEquals(listOf(inplaceLyrics), plan.lyricsToStage)
+    }
+
+    @Test
     fun heavyBudgetDebtBlocksCheckpointEvenWithoutVisibleMutation() {
         val current = song("doc-1")
         val observed = entry(current)

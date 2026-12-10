@@ -94,4 +94,20 @@ class ExternalMediaItemCodecTest {
             item.mediaMetadata.artworkUri?.toString(),
         )
     }
+
+    @Test
+    fun decodeLeavesLyricsUnloadedAndSongCodecPreservesExternalLyricsSignature() {
+        val song = SongFixtures.song("song-lyrics-sig").copy(
+            externalLyricsSignature = "lrc:123:456",
+            lyricsLoaded = false,
+        )
+        val externalDecoded = ExternalMediaItemCodec.decode(
+            ExternalMediaItemCodec.encode(context, song),
+        )
+        assertEquals(false, externalDecoded?.lyricsLoaded)
+
+        val internalDecoded = SongMediaItemCodec.decode(SongMediaItemCodec.encode(song))
+        assertEquals("lrc:123:456", internalDecoded?.externalLyricsSignature)
+        assertEquals(song.lyricsCacheRevision, internalDecoded?.lyricsCacheRevision)
+    }
 }
