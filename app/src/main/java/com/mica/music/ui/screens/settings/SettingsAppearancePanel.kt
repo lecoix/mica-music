@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppLauncherIcon
+import com.mica.music.data.AppShellTheme
 import com.mica.music.data.AppThemeMode
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.MiniPlayerStyle
@@ -47,6 +48,17 @@ internal fun AppearanceSettingsPanel(
     onOpenMiniPlayer: () -> Unit,
 ) {
     SettingsSectionTitle("外观与主题")
+
+    SettingsChoiceRow(
+        title = "界面主题",
+        modifier = settingsSearchAnchor("appearance.shell-theme"),
+        subtitle = "经典云母保留侧栏与迷你栏；瑞士一镜提供 0dp 磁吸播放行与动态封面取墨",
+        choices = ShellThemeChoices,
+        selectedValue = uiSettings.appShellTheme.ordinal,
+        onSelect = { ordinal ->
+            uiSettings.updateAppShellTheme(AppShellTheme.entries[ordinal])
+        },
+    )
 
     SettingsChoiceRow(
         title = "主题",

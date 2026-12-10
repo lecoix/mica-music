@@ -24,6 +24,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.mica.music.data.AppShellTheme
 import com.mica.music.data.AppUiSettings
 import com.mica.music.usb.UsbHybridDiagnosticsPort
 import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
@@ -56,6 +57,7 @@ import com.mica.music.ui.screens.settings.SettingsScreen
 import com.mica.music.ui.screens.SongDetailScreen
 import com.mica.music.ui.screens.SpatialAudioScreen
 import com.mica.music.ui.screens.VersionUpdateScreen
+import com.mica.music.ui.spatial.SpatialShellHost
 import com.mica.music.ui.system.homeStatusBarTopPadding
 import kotlinx.coroutines.CancellationException
 
@@ -84,6 +86,7 @@ fun AppNavigationMain(
     remoteCatalogRepository: RemoteCatalogRepository,
     remotePlayStats: Map<String, PlayStats> = emptyMap(),
     playerController: PlayerController,
+    sleepTimer: SleepTimerController,
     uiSettings: AppUiSettings,
     loudnessScanPort: LoudnessScanPort,
     playbackCapabilityReportProvider: PlaybackCapabilityReportProvider,
@@ -94,12 +97,13 @@ fun AppNavigationMain(
     val motionEnabled = rememberMicaMotionEnabled()
     val navFade = MicaMotion.tweenFloat(motionEnabled, MicaMotion.DurationMediumMs)
     val navSlide = MicaMotion.tweenIntOffset(motionEnabled, MicaMotion.DurationMediumMs)
-    val bottomOverlayClearance = if (playerController.playbackSurfaceState.currentSong != null) {
+    val isSpatialShell = uiSettings.appShellTheme == AppShellTheme.SPATIAL
+    val bottomOverlayClearance = if (!isSpatialShell && playerController.playbackSurfaceState.currentSong != null) {
         miniPlayerListClearance(uiSettings.miniPlayerStyle)
     } else {
         0.dp
     }
-    val playerOverlayOwnsBack = playerOverlayOwnsBack(
+    val playerOverlayOwnsBack = !isSpatialShell && playerOverlayOwnsBack(
         playerExpanded = coordinator.playerExpanded,
         overlayFullScreen = coordinator.overlayFullScreen,
     )
@@ -145,46 +149,74 @@ fun AppNavigationMain(
         modifier = Modifier.fillMaxSize(),
     ) {
         composable(Routes.Home) {
-            val homePlaybackState = homePlaybackState(playerController)
             val homePlaybackActions = rememberHomePlaybackActions(playerController)
-            HomeScreen(
-                library = library,
-                playlistStore = playlistStore,
-                remoteSongs = remoteSongs,
-                selectedRemoteSongs = selectedSongs,
-                playbackState = homePlaybackState,
-                playbackActions = homePlaybackActions,
-                uiSettings = uiSettings,
-                onSongClick = { songId ->
-                    playerController.playSongById(songId)
-                    coordinator.playerExpanded = true
-                },
-                onQueueSongClick = { queue, songId ->
-                    playerController.playQueueSong(queue, songId)
-                    coordinator.playerExpanded = true
-                },
-                onMiniPlayerExpand = {
-                    coordinator.playerExpanded = true
-                },
-                onOpenSettings = {
-                    coordinator.navigate(Routes.Settings)
-                },
-                onOpenEqualizer = {
-                    coordinator.navigate(Routes.Equalizer)
-                },
-                onOpenAbout = {
-                    coordinator.navigate(Routes.About)
-                },
-                onOpenSongDetail = { songId ->
-                    coordinator.navigateSongDetail(songId)
-                },
-                showMiniPlayer = false,
-                locateCurrentSongRequest = coordinator.locateCurrentSongRequest,
-                homeNavigationIntent = coordinator.homeNavigationIntent,
-                onHomeNavigationIntentConsumed = { coordinator.homeNavigationIntent = null },
-                contentPadding = navBarPadding,
-                playerOverlayOpen = playerOverlayOwnsBack,
-            )
+            if (isSpatialShell) {
+                val nowPlayingActions = rememberNowPlayingActions(playerController, uiSettings)
+                SpatialShellHost(
+                    library = library,
+                    playlistStore = playlistStore,
+                    remoteSongs = remoteSongs,
+                    selectedRemoteSongs = selectedSongs,
+                    surfaceState = playerController.playbackSurfaceState,
+                    progressStateProvider = { playerController.playbackProgressState },
+                    queueState = playerController.playbackQueueState,
+                    sleepTimer = sleepTimer,
+                    nowPlayingActions = nowPlayingActions,
+                    homePlaybackActions = homePlaybackActions,
+                    uiSettings = uiSettings,
+                    externalPlayerExpanded = coordinator.playerExpanded,
+                    onExternalPlayerExpandedChange = { coordinator.playerExpanded = it },
+                    onPlaySongFromList = { queue, song ->
+                        playerController.playQueueSong(queue, song.id)
+                    },
+                    onOpenFullSettings = { coordinator.navigate(Routes.Settings) },
+                    onOpenEqualizer = { coordinator.navigate(Routes.Equalizer) },
+                    onOpenSoundFx = { coordinator.navigate(Routes.SoundFx) },
+                    onOpenAbout = { coordinator.navigate(Routes.About) },
+                    onOpenSongDetail = { songId -> coordinator.navigateSongDetail(songId) },
+                    onBrowseSmb = { coordinator.navigate("smb_browser/_default") },
+                )
+            } else {
+                val homePlaybackState = homePlaybackState(playerController)
+                HomeScreen(
+                    library = library,
+                    playlistStore = playlistStore,
+                    remoteSongs = remoteSongs,
+                    selectedRemoteSongs = selectedSongs,
+                    playbackState = homePlaybackState,
+                    playbackActions = homePlaybackActions,
+                    uiSettings = uiSettings,
+                    onSongClick = { songId ->
+                        playerController.playSongById(songId)
+                        coordinator.playerExpanded = true
+                    },
+                    onQueueSongClick = { queue, songId ->
+                        playerController.playQueueSong(queue, songId)
+                        coordinator.playerExpanded = true
+                    },
+                    onMiniPlayerExpand = {
+                        coordinator.playerExpanded = true
+                    },
+                    onOpenSettings = {
+                        coordinator.navigate(Routes.Settings)
+                    },
+                    onOpenEqualizer = {
+                        coordinator.navigate(Routes.Equalizer)
+                    },
+                    onOpenAbout = {
+                        coordinator.navigate(Routes.About)
+                    },
+                    onOpenSongDetail = { songId ->
+                        coordinator.navigateSongDetail(songId)
+                    },
+                    showMiniPlayer = false,
+                    locateCurrentSongRequest = coordinator.locateCurrentSongRequest,
+                    homeNavigationIntent = coordinator.homeNavigationIntent,
+                    onHomeNavigationIntentConsumed = { coordinator.homeNavigationIntent = null },
+                    contentPadding = navBarPadding,
+                    playerOverlayOpen = playerOverlayOwnsBack,
+                )
+            }
         }
         composable(
             route = Routes.SongDetail,

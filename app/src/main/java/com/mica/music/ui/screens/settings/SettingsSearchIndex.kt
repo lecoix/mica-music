@@ -65,6 +65,7 @@ internal object SettingsIndexSections {
 
 internal object SettingsSearchIndex {
     val entries: List<SettingsIndexEntry> = listOf(
+        setting("appearance.shell-theme", "界面主题", "一体化主题", "瑞士一镜", "经典云母", "一镜到底", "磁吸播放行", "Plan A"),
         setting("appearance.theme", "主题", "主题模式", "浅色", "深色"),
         setting("appearance.accent", "强调色", "颜色", "自定义颜色", "动态取色"),
         setting("appearance.launcher-icon", "应用图标", "图标", "桌面图标", "启动图标", "图标颜色"),

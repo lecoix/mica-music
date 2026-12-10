@@ -3,6 +3,7 @@ package com.mica.music.ui.screens.settings
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppFontSource
 import com.mica.music.data.AppLauncherIcon
+import com.mica.music.data.AppShellTheme
 import com.mica.music.data.AppThemeMode
 import com.mica.music.data.CompactLyricsLineMode
 import com.mica.music.data.CoverDisplayMode
@@ -45,6 +46,10 @@ internal val ThemeChoices = listOf(
     AppThemeMode.LIGHT.ordinal to "浅色",
     AppThemeMode.DARK.ordinal to "深色",
 )
+
+internal val ShellThemeChoices = AppShellTheme.entries.map {
+    it.ordinal to it.settingsLabel
+}
 
 internal val FontSourceChoices = listOf(
     AppFontSource.SYSTEM.ordinal to AppFontSource.SYSTEM.settingsLabel,

@@ -140,6 +140,31 @@ class AppUiSettings(context: Context) {
     )
         private set
 
+    var appShellTheme by mutableStateOf(
+        AppearancePreferences.appShellTheme(appContext),
+    )
+        private set
+
+    var spatialDockPolicy by mutableStateOf(
+        AppearancePreferences.spatialDockPolicy(appContext),
+    )
+        private set
+
+    var spatialAccentSource by mutableStateOf(
+        AppearancePreferences.spatialAccentSource(appContext),
+    )
+        private set
+
+    var spatialCanvasMode by mutableStateOf(
+        AppearancePreferences.spatialCanvasMode(appContext),
+    )
+        private set
+
+    var spatialCoverFrameStyle by mutableStateOf(
+        AppearancePreferences.spatialCoverFrameStyle(appContext),
+    )
+        private set
+
     var remoteLibrarySidebarEnabled by mutableStateOf(
         LibraryBrowseSettings.remoteLibrarySidebarEnabled(appContext),
     )
@@ -608,6 +633,31 @@ class AppUiSettings(context: Context) {
     fun updatePlaylistSidebarStyle(style: PlaylistSidebarStyle) {
         playlistSidebarStyle = style
         AppearancePreferences.setPlaylistSidebarStyle(appContext, style)
+    }
+
+    fun updateAppShellTheme(theme: AppShellTheme) {
+        appShellTheme = theme
+        AppearancePreferences.setAppShellTheme(appContext, theme)
+    }
+
+    fun updateSpatialDockPolicy(policy: SpatialDockPolicy) {
+        spatialDockPolicy = policy
+        AppearancePreferences.setSpatialDockPolicy(appContext, policy)
+    }
+
+    fun updateSpatialAccentSource(source: SpatialAccentSource) {
+        spatialAccentSource = source
+        AppearancePreferences.setSpatialAccentSource(appContext, source)
+    }
+
+    fun updateSpatialCanvasMode(mode: SpatialCanvasMode) {
+        spatialCanvasMode = mode
+        AppearancePreferences.setSpatialCanvasMode(appContext, mode)
+    }
+
+    fun updateSpatialCoverFrameStyle(style: SpatialCoverFrameStyle) {
+        spatialCoverFrameStyle = style
+        AppearancePreferences.setSpatialCoverFrameStyle(appContext, style)
     }
 
     fun updateRemoteLibrarySidebarEnabled(enabled: Boolean) {

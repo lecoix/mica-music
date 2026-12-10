@@ -46,6 +46,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.mica.music.ui.components.UserMessageHost
 import com.mica.music.ui.components.miniPlayerOverlayHeight
 import com.mica.music.MicaApp
+import com.mica.music.data.AppShellTheme
 import com.mica.music.data.remote.RemoteAutoSyncScheduler
 import com.mica.music.ui.navigation.AppNavigationMain
 import com.mica.music.ui.navigation.PlayerSheetOverlay
@@ -332,6 +333,7 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                             remoteCatalogRepository = (application as MicaApp).remoteCatalogRepository,
                             remotePlayStats = remotePlayStats,
                             playerController = playerController,
+                            sleepTimer = viewModel.sleepTimer,
                             uiSettings = uiSettings,
                             loudnessScanPort = (application as MicaApp).loudnessScanPort,
                             playbackCapabilityReportProvider = (application as MicaApp).playbackCapabilityReportProvider,
@@ -344,9 +346,17 @@ override fun onConfigurationChanged(newConfig: Configuration) {
 
         overlayCompose.setContent {
             val coordinator = navigationCoordinator
-            val overlayFullScreen = coordinator.overlayFullScreen
+            val isSpatialShell = uiSettings.appShellTheme == AppShellTheme.SPATIAL
+            val overlayFullScreen = !isSpatialShell && coordinator.overlayFullScreen
 
             SideEffect {
+                val desiredVisibility = if (isSpatialShell) View.GONE else View.VISIBLE
+                if (overlayCompose.visibility != desiredVisibility) {
+                    overlayCompose.visibility = desiredVisibility
+                }
+                if (isSpatialShell && coordinator.overlayFullScreen) {
+                    coordinator.overlayFullScreen = false
+                }
                 val lp = overlayCompose.layoutParams as FrameLayout.LayoutParams
                 val desiredHeight = if (overlayFullScreen) {
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -378,20 +388,22 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                 }
             }
 
-            MicaAppRoot(
-                uiSettings = uiSettings,
-                wallpaperViewportState = wallpaperViewportState,
-            ) {
-                CompositionLocalProvider(LocalMicaBlurTarget provides blurTarget) {
-                    PlayerSheetOverlay(
-                        coordinator = coordinator,
-                        library = library,
-                        playlistStore = viewModel.playlistStore,
-                        playerController = playerController,
-                        sleepTimer = viewModel.sleepTimer,
-                        uiSettings = uiSettings,
-                        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-                    )
+            if (!isSpatialShell) {
+                MicaAppRoot(
+                    uiSettings = uiSettings,
+                    wallpaperViewportState = wallpaperViewportState,
+                ) {
+                    CompositionLocalProvider(LocalMicaBlurTarget provides blurTarget) {
+                        PlayerSheetOverlay(
+                            coordinator = coordinator,
+                            library = library,
+                            playlistStore = viewModel.playlistStore,
+                            playerController = playerController,
+                            sleepTimer = viewModel.sleepTimer,
+                            uiSettings = uiSettings,
+                            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+                        )
+                    }
                 }
             }
         }

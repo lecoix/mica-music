@@ -2,7 +2,12 @@ package com.mica.music.data.preferences
 
 import android.content.Context
 import com.mica.music.data.AppAccentColor
+import com.mica.music.data.AppShellTheme
 import com.mica.music.data.AppThemeMode
+import com.mica.music.data.SpatialAccentSource
+import com.mica.music.data.SpatialCanvasMode
+import com.mica.music.data.SpatialCoverFrameStyle
+import com.mica.music.data.SpatialDockPolicy
 import com.mica.music.data.CustomWallpaperCrop
 import com.mica.music.data.CustomMicaBackground
 import com.mica.music.data.DEFAULT_CUSTOM_WALLPAPER_BLUR_DP
@@ -35,6 +40,11 @@ object AppearancePreferences {
     private const val KEY_CUSTOM_WALLPAPER_CROP_OFFSET_X = "custom_wallpaper_crop_offset_x"
     private const val KEY_CUSTOM_WALLPAPER_CROP_OFFSET_Y = "custom_wallpaper_crop_offset_y"
     private const val KEY_PLAYLIST_SIDEBAR_STYLE = "playlist_sidebar_style"
+    private const val KEY_APP_SHELL_THEME = "app_shell_theme"
+    private const val KEY_SPATIAL_DOCK_POLICY = "spatial_dock_policy"
+    private const val KEY_SPATIAL_ACCENT_SOURCE = "spatial_accent_source"
+    private const val KEY_SPATIAL_CANVAS_MODE = "spatial_canvas_mode"
+    private const val KEY_SPATIAL_COVER_FRAME_STYLE = "spatial_cover_frame_style"
 
     private const val DEFAULT_CUSTOM_ACCENT_COLOR_ARGB = 0xFF8B7AFF.toInt()
     private const val DEFAULT_CUSTOM_MICA_START_ARGB = CustomMicaBackground.DEFAULT_START_ARGB
@@ -202,6 +212,61 @@ object AppearancePreferences {
     fun setPlaylistSidebarStyle(context: Context, style: PlaylistSidebarStyle) {
         MicaSettingsStore.prefs(context).edit()
             .putString(KEY_PLAYLIST_SIDEBAR_STYLE, style.storageValue)
+            .apply()
+    }
+
+    fun appShellTheme(context: Context): AppShellTheme =
+        AppShellTheme.fromStorage(
+            MicaSettingsStore.prefs(context).getString(KEY_APP_SHELL_THEME, null),
+        )
+
+    fun setAppShellTheme(context: Context, theme: AppShellTheme) {
+        MicaSettingsStore.prefs(context).edit()
+            .putString(KEY_APP_SHELL_THEME, theme.storageValue)
+            .apply()
+    }
+
+    fun spatialDockPolicy(context: Context): SpatialDockPolicy =
+        SpatialDockPolicy.fromStorage(
+            MicaSettingsStore.prefs(context).getString(KEY_SPATIAL_DOCK_POLICY, null),
+        )
+
+    fun setSpatialDockPolicy(context: Context, policy: SpatialDockPolicy) {
+        MicaSettingsStore.prefs(context).edit()
+            .putString(KEY_SPATIAL_DOCK_POLICY, policy.storageValue)
+            .apply()
+    }
+
+    fun spatialAccentSource(context: Context): SpatialAccentSource =
+        SpatialAccentSource.fromStorage(
+            MicaSettingsStore.prefs(context).getString(KEY_SPATIAL_ACCENT_SOURCE, null),
+        )
+
+    fun setSpatialAccentSource(context: Context, source: SpatialAccentSource) {
+        MicaSettingsStore.prefs(context).edit()
+            .putString(KEY_SPATIAL_ACCENT_SOURCE, source.storageValue)
+            .apply()
+    }
+
+    fun spatialCanvasMode(context: Context): SpatialCanvasMode =
+        SpatialCanvasMode.fromStorage(
+            MicaSettingsStore.prefs(context).getString(KEY_SPATIAL_CANVAS_MODE, null),
+        )
+
+    fun setSpatialCanvasMode(context: Context, mode: SpatialCanvasMode) {
+        MicaSettingsStore.prefs(context).edit()
+            .putString(KEY_SPATIAL_CANVAS_MODE, mode.storageValue)
+            .apply()
+    }
+
+    fun spatialCoverFrameStyle(context: Context): SpatialCoverFrameStyle =
+        SpatialCoverFrameStyle.fromStorage(
+            MicaSettingsStore.prefs(context).getString(KEY_SPATIAL_COVER_FRAME_STYLE, null),
+        )
+
+    fun setSpatialCoverFrameStyle(context: Context, style: SpatialCoverFrameStyle) {
+        MicaSettingsStore.prefs(context).edit()
+            .putString(KEY_SPATIAL_COVER_FRAME_STYLE, style.storageValue)
             .apply()
     }
 }
