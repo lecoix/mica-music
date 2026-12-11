@@ -261,10 +261,17 @@ internal class RemoteSourceManager internal constructor(
         return rotateUsernamePasswordCredentials(current, username, password)
     }
     suspend fun syncSource(sourceInstanceId: String) {
+        syncSourceInternal(sourceInstanceId, bumpRevisionWhenUnchanged = true)
+    }
+
+    private suspend fun syncSourceInternal(
+        sourceInstanceId: String,
+        bumpRevisionWhenUnchanged: Boolean,
+    ) {
         when (requireSource(sourceInstanceId).type) {
-            RemoteSourceType.NAVIDROME -> syncNavidrome(sourceInstanceId)
-            RemoteSourceType.EMBY -> syncEmby(sourceInstanceId)
-            RemoteSourceType.WEBDAV -> syncWebDav(sourceInstanceId)
+            RemoteSourceType.NAVIDROME -> syncNavidrome(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged)
+            RemoteSourceType.EMBY -> syncEmby(sourceInstanceId, EmbySourceSync.MAX_TRACKS, bumpRevisionWhenUnchanged)
+            RemoteSourceType.WEBDAV -> syncWebDav(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged)
             RemoteSourceType.SMB -> error("SMB uses directory browsing; full-source sync is disabled")
         }
     }
@@ -277,7 +284,7 @@ internal class RemoteSourceManager internal constructor(
         val failed = ArrayList<String>()
         var succeeded = 0
         candidates.forEach { status ->
-            runCatching { syncSource(status.instance.id) }
+            runCatching { syncSourceInternal(status.instance.id, bumpRevisionWhenUnchanged = false) }
                 .onSuccess { succeeded += 1 }
                 .onFailure { failed += status.instance.id }
         }
@@ -315,9 +322,20 @@ internal class RemoteSourceManager internal constructor(
     suspend fun syncNavidrome(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
+    ): NavidromeSyncResult = syncNavidrome(
+        sourceInstanceId = sourceInstanceId,
+        limit = limit,
+        bumpRevisionWhenUnchanged = true,
+    )
+
+    private suspend fun syncNavidrome(
+        sourceInstanceId: String,
+        limit: Int,
+        bumpRevisionWhenUnchanged: Boolean,
     ): NavidromeSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
         val source = requireNavidromeSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
+        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
         val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
             .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
         val result = NavidromeSourceSync(
@@ -325,34 +343,65 @@ internal class RemoteSourceManager internal constructor(
             credentialStore = credentialStore,
             executor = navidromeExecutor,
             requestFactory = navidromeRequestFactory,
-        ).sync(sourceInstanceId, limit)
-        invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
+        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        }
         result
     }
 
     suspend fun syncEmby(sourceInstanceId: String, limit: Int = EmbySourceSync.MAX_TRACKS): EmbySyncResult =
+        syncEmby(sourceInstanceId, limit, bumpRevisionWhenUnchanged = true)
+
+    private suspend fun syncEmby(
+        sourceInstanceId: String,
+        limit: Int,
+        bumpRevisionWhenUnchanged: Boolean,
+    ): EmbySyncResult =
         withSourceCatalogSyncLock(sourceInstanceId) {
             val source = requireSource(sourceInstanceId)
             require(source.type == RemoteSourceType.EMBY && source.enabled) { "Emby source is unavailable" }
-            val result = EmbySourceSync(catalogRepository, credentialStore).sync(sourceInstanceId, limit)
-            invalidateSourceLyrics(sourceInstanceId)
+            val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
+                .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
+            val result = EmbySourceSync(catalogRepository, credentialStore)
+                .sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
+            val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+                invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+            }
             result
         }
 
     suspend fun syncWebDav(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
+    ): WebDavSyncResult = syncWebDav(
+        sourceInstanceId = sourceInstanceId,
+        limit = limit,
+        bumpRevisionWhenUnchanged = true,
+    )
+
+    private suspend fun syncWebDav(
+        sourceInstanceId: String,
+        limit: Int,
+        bumpRevisionWhenUnchanged: Boolean,
     ): WebDavSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
         val source = requireWebDavSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
+        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
         val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
             .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
         val result = WebDavSourceSync(
             catalogRepository = catalogRepository,
             credentialStore = credentialStore,
             metadataProbe = fileMetadataProbe,
-        ).sync(sourceInstanceId, limit)
-        invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
+        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        }
         result
     }
 

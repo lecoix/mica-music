@@ -95,9 +95,17 @@ _Avoid_: 在 UI 直接调 `LibraryScanner` / `RoomLibraryStore`；在门面内�
 `data/library/LibraryBrowseCoordinator` 拥有当前 catalog 的 revision-scoped browse/search projection lifecycle：艺术家拆分 revision、search index + query LRU、艺术家/专辑 presentation cache、folder index、持久化 browse snapshot、冷启动 browse adoption 与 `prewarmBrowseGroupCache`。纯 grouping/sort/search/folder 算法仍在 `LibraryBrowse`；coordinator 负责 cache key、失效、Room browse-cache 写入和 `storeWriteIfCurrentCatalog` → `withCurrentCatalogPublication` 的 stale fencing。`ArtistNames` 仍是进程级拆分规则，但其配置入口与 revision 已收进 coordinator；若未来允许多个并存 `MusicLibrary` 实例，需把 `ArtistNames` 本体也实例化，不能共享全局规则。
 _Avoid_: 在 `MusicLibrary` 重新持有 `artistGroupCache` / `searchIndex` / folder index / persisted browse state；在 `LibraryBrowse` 纯算法里加入 Context、Room 或 generation；prewarm 绕过 Backing 的 current-catalog write/publication seam
 
+**LyricsHydrationCoordinator（统一歌词水合协调器）**：
+`data/LyricsHydrationCoordinator`（由 `MicaApp.lyricsHydrationCoordinator` 持有进程级唯一实例）统一收口临时外部曲目（`TransientPlaybackCatalog`）、本地持久化曲库（经 `LibraryStore.loadLyricsIfSongExists` 防未落盘/清库 `null` 投毒）与远端曲目（`RemoteLyricsRepository`）的歌词水合、预取、规范缓存键构造与 `SharedLyricsMemoryCache` 并发许可管理。播放页/迷你栏（`rememberSongWithLyrics`，含瞬时 `TransientUnavailable` 有界退避重试）与媒体通知/桌面悬浮窗/状态栏/Lyricon（`NotificationLyricsCoordinator`）均只跨越这一个接缝，不再在 UI 或媒体层手写数据源分支或新建临时 `LibraryRepository`。
+_Avoid_: 在 UI 或 `NotificationLyricsCoordinator` 各自判断 `SongSource` / `RemoteMediaIdCodec`、强转 `MicaApp`、手拼缓存键或嵌套重入 `SharedLyricsMemoryCache`
+
 **Library lyrics hydrator（本地歌词 hydration）**：
-`data/library/LibraryLyricsHydrator` 拥有本地歌曲 `songWithLyrics` / prefetch 的 hydration policy：priority revision、`lyricsDataVersion`、`SharedLyricsMemoryCache` 命中/并发合并、IO store load 与诊断。`LyricsDocumentMemoryCache` / `LyricsCacheCoordinator` 继续作为进程级 bounded cache 与 invalidation owner；hydrator 只组合这些能力并返回 `Song.copy(lyricsLoaded=true)`。远端歌词仍由 `RemoteLyricsRepository` 负责。
-_Avoid_: 在 `MusicLibrary` 或 UI 重新拼 lyrics cache key、直接调 `LibraryStore.loadLyrics`；把远端歌词加载并入本地 hydrator
+`data/library/LibraryLyricsHydrator` 为 `MusicLibrary` 内部对 `LyricsHydrationCoordinator` 的窄本地委托，供 `MusicLibrary.songWithLyrics` / `prefetchLyrics` 及独立测试实例复用同一存在性门禁与缓存键规则。
+_Avoid_: 在 `MusicLibrary` 或 UI 重新拼 lyrics cache key、直接调无存在性校验的 `LibraryStore.loadLyrics`
+
+**CatalogMergePolicy（本地曲库统一归并策略）**：
+`data/library/CatalogMergePolicy` 是 `FULL`、`TARGETED_REFRESH`、`ARTWORK_REPAIR`、`DEVICE AUTO` 与 `SAF AUTO` 五条本地入库管线共用的唯一纯归并策略：统一执行持久化用户排除集过滤、AUTO 阶段常驻 `albumArtUri` 保留、瞬时 `lyricsLoaded` 归一化与持久化列差集判定、最小时长 `FILTERED_OUT` 过滤、封面后台水合目标集推导、定向刷新存储路径身份保留以及并发本地变更 rebase。`MusicLibraryBacking` 的 `scanGeneration` 与各项 authority revision 均封装为 `private set`，仅允许经显式状态转换方法演进（由 `DataLayerDependencyStructureTest` 守卫）。
+_Avoid_: 在 `LibraryScanEngine`、`DeviceAutoSyncPublicationPlanner` 或 `SafAutoSyncPublicationPlanner` 内再次各自复制一套封面保留、排除集或差集规则；在 `MusicLibraryBacking` 外部直接自增代际或版本号
 
 **Library operation executor（曲库操作执行器）**：
 `data/library/LibraryOperationExecutor`：Full Scan / targeted refresh / artwork repair / AUTO sync 的调度入口与执行分发（经 `LibrarySyncScheduler` + `LibraryScanEngine` / `FullLibraryScanExecutor` / `LibraryAutoSyncExecutor` 等）。歌词探测返回 `NotProbed` / `Complete` / `ReadFailed`：每个有界批次只把 `Complete` 结果用短 Room 事务直接替换到正式 `song_lyrics`，`ReadFailed` 不修改该歌曲任何歌词槽并持久化全局重试标记。批次可以在扫描结束前生效；歌曲摘要、删除、扫描元数据和 Compose 曲库仍仅在完整扫描成功后统一提交和发布。parser 升级或重试标记存在时，所有扫描类型（包括封面修复）都强制重新探测歌词；完整零失败扫描后才清除重试标记并推进 parser 版本。扫描失败不改变旧 snapshot，只设置 `lastScanError`。完整替换协议见 `Library snapshot publication` 与 `docs/adr/0002-library-snapshot-publication.md`。操作代际与 token 由 `LibraryOperationAuthority` 在 begin 时推进 `scanGeneration`。

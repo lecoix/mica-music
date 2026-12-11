@@ -393,6 +393,16 @@ class LibraryRepository internal constructor(
             .associate { summary -> summary.id to summary.toSong() }
     }
 
+    suspend fun lyricsByIdIfSongExists(
+        id: String,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+        revision: String? = null,
+    ): LyricsDocument? {
+        ensureSongIdentityMigration()
+        if (songDao.getIdsByIds(listOf(id)).isEmpty()) return null
+        return lyricsById(id, priority, revision)
+    }
+
     suspend fun lyricsById(
         id: String,
         priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,

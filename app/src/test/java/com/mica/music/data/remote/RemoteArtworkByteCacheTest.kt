@@ -126,6 +126,36 @@ class RemoteArtworkByteCacheTest {
     }
 
     @Test
+    fun `empty byte payload is rejected and never negative-cached in memory or disk`() = runBlocking {
+        val directory = Files.createTempDirectory("mica-remote-artwork-empty").toFile()
+        try {
+            val cache = RemoteArtworkByteCache(
+                maxBytes = 1024,
+                diskCache = RevisionedDiskCache(directory, maxBytes = 4096, maxEntries = 8),
+            )
+            val key = key()
+            var loads = 0
+
+            val emptyAttempt = runCatching {
+                cache.getOrLoad(key) {
+                    loads += 1
+                    ByteArray(0)
+                }
+            }
+            val recovered = cache.getOrLoad(key) {
+                loads += 1
+                byteArrayOf(7, 8, 9)
+            }
+
+            assertTrue(emptyAttempt.isFailure)
+            assertArrayEquals(byteArrayOf(7, 8, 9), recovered)
+            assertEquals(2, loads)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `disk cache survives new artwork cache instance and keeps revision fencing`() = runBlocking {
         val directory = Files.createTempDirectory("mica-remote-artwork").toFile()
         try {

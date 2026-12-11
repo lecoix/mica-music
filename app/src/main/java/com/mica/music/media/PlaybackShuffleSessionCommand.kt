@@ -39,14 +39,29 @@ internal object PlaybackShuffleSessionCommand {
         if (seed != null) putLong(KEY_SEED, seed)
     }
 
+    private val HEX_DIGITS = "0123456789abcdef".toCharArray()
+
     fun fingerprint(ids: List<String>): String {
         val digest = MessageDigest.getInstance("SHA-256")
+        val lengthBytes = ByteArray(4)
         ids.forEach { id ->
             val bytes = id.toByteArray(Charsets.UTF_8)
-            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+            val size = bytes.size
+            lengthBytes[0] = (size ushr 24).toByte()
+            lengthBytes[1] = (size ushr 16).toByte()
+            lengthBytes[2] = (size ushr 8).toByte()
+            lengthBytes[3] = size.toByte()
+            digest.update(lengthBytes)
             digest.update(bytes)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        val hash = digest.digest()
+        val hex = CharArray(hash.size * 2)
+        for (i in hash.indices) {
+            val value = hash[i].toInt() and 0xFF
+            hex[i * 2] = HEX_DIGITS[value ushr 4]
+            hex[i * 2 + 1] = HEX_DIGITS[value and 0x0F]
+        }
+        return String(hex)
     }
 
     fun encodeOrder(

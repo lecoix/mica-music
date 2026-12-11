@@ -126,8 +126,7 @@ internal class LibraryPublicationAuthority(
                         val storeFinishedNs = SystemClock.elapsedRealtimeNanos()
                         val memoryAdoptStartedNs = storeFinishedNs
                         publishBlock(result, changeSet)
-                        backing.libraryChangeRevision = revision
-                        backing.lastLibraryChangeSet = changeSet
+                        backing.adoptCommittedAutoSyncChangeSet(changeSet)
                         val finishedNs = SystemClock.elapsedRealtimeNanos()
                         backing.recordAutoPublicationTiming(
                             MusicLibraryBacking.AutoPublicationTiming(
@@ -347,7 +346,7 @@ internal class LibraryPublicationAuthority(
                 if (expectedCatalogRevision != null && backing.catalogRevision != expectedCatalogRevision) return@withLock null
                 if (expectedPresentationRevision != null && backing.presentationRevision != expectedPresentationRevision) return@withLock null
                 if (expectedSourceIdentity != null && backing.sourceState.active?.sourceIdentity != expectedSourceIdentity) return@withLock null
-                val generation = ++backing.scanGeneration
+                val generation = backing.advanceLibraryGeneration()
                 val storeRevision = nextStoreRevision()
                 storeSyncMutex.withLock {
                     if (!isLatestStoreRevision(storeRevision)) null else {

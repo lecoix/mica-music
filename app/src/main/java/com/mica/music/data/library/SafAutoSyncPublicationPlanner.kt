@@ -71,101 +71,40 @@ internal object SafAutoSyncPublicationPlanner {
             absenceEvidenceRevision = membershipEvidenceRevision,
             independentlyVerifiedMissingKeys = independentlyVerifiedMissingKeys,
         )
-        val membershipChanges = when (membershipPlan) {
+        val initialMembershipChanges = when (membershipPlan) {
             is AutoSyncMembershipPlan.Apply -> membershipPlan.membershipChanges
             is AutoSyncMembershipPlan.Quarantine -> emptyList()
-        }.toMutableList()
+        }
         val quarantineMembershipChanges =
             (membershipPlan as? AutoSyncMembershipPlan.Quarantine)?.membershipChanges.orEmpty()
         val quarantineReason =
             (membershipPlan as? AutoSyncMembershipPlan.Quarantine)?.reason
-        val approvedRemovedKeys = membershipChanges
+        val initialApprovedRemovedKeys = initialMembershipChanges
             .mapTo(linkedSetOf(), MembershipChange::stableObjectKey)
         val quarantinedRemovedKeys = quarantineMembershipChanges
             .mapTo(linkedSetOf(), MembershipChange::stableObjectKey)
         if (discoveryComplete) {
-            require(verifyPlan.removedStableObjectKeys == approvedRemovedKeys + quarantinedRemovedKeys) {
+            require(verifyPlan.removedStableObjectKeys == initialApprovedRemovedKeys + quarantinedRemovedKeys) {
                 "SAF verify removal set and membership evidence diverged"
             }
         }
 
-        val currentById = currentSongs.associateBy(Song::id)
-        val nextById = LinkedHashMap<String, Song>(currentById)
-        approvedRemovedKeys.forEach(nextById::remove)
-
         // If relation work for an audio object is unresolved, hold the whole object update. This
         // avoids publishing fresh tags/fingerprint together with a stale video/MV relation.
-        val relationBlockedKeys = relationValidation.unresolvedStableObjectKeys
-        validation.resolvedSongsByStableObjectKey.forEach { (stableKey, song) ->
-            if (stableKey in approvedRemovedKeys) return@forEach
-            if (stableKey in relationBlockedKeys) return@forEach
-            if (stableKey in excludedStableObjectKeys) return@forEach
-            val preservedArtUri = song.albumArtUri ?: currentById[stableKey]?.albumArtUri
-            nextById[stableKey] = if (preservedArtUri != song.albumArtUri) {
-                song.copy(albumArtUri = preservedArtUri)
-            } else {
-                song
-            }
-        }
-        // A relation rematch can update otherwise-unchanged songs in an affected directory. Its
-        // result was already post-observation validated and therefore may replace the projected row.
-        relationValidation.resolvedSongsByStableObjectKey.forEach { (stableKey, song) ->
-            if (stableKey in approvedRemovedKeys) return@forEach
-            if (stableKey in excludedStableObjectKeys) return@forEach
-            val preservedArtUri = song.albumArtUri
-                ?: nextById[stableKey]?.albumArtUri
-                ?: currentById[stableKey]?.albumArtUri
-            nextById[stableKey] = if (preservedArtUri != song.albumArtUri) {
-                song.copy(albumArtUri = preservedArtUri)
-            } else {
-                song
-            }
-        }
-
-        membershipChanges += applyAutoSyncDurationFilter(nextById, currentById.keys, sourceIdentity, minDurationMs)
-        membershipChanges.mapTo(approvedRemovedKeys, MembershipChange::stableObjectKey)
-
-        val addedIds = nextById.keys
-            .filterTo(linkedSetOf()) { it !in currentById }
-        val updatedIds = nextById.keys
-            .asSequence()
-            .filter { it in currentById }
-            .filter { nextById.getValue(it) != currentById.getValue(it) }
-            .toCollection(linkedSetOf())
-        val visibleDelta = AutoSyncVisibleDelta(
-            addedIds = addedIds,
-            updatedIds = updatedIds,
-            removedStableObjectKeys = approvedRemovedKeys,
+        val merged = CatalogMergePolicy.mergeAutoSyncSnapshot(
+            sourceIdentity = sourceIdentity,
+            currentSongs = currentSongs,
+            initialMembershipChanges = initialMembershipChanges,
+            primaryResolvedSongs = validation.resolvedSongsByStableObjectKey,
+            secondaryResolvedSongs = relationValidation.resolvedSongsByStableObjectKey,
+            resolvedLyricsByStableObjectKey = validation.resolvedLyricsByStableObjectKey,
+            blockedStableObjectKeys = relationValidation.unresolvedStableObjectKeys,
+            excludedStableObjectKeys = excludedStableObjectKeys,
+            minDurationMs = minDurationMs,
+            treatUnknownFingerprintProbeAsAudioChanged = true,
         )
-        val artworkHydrationSongIds = buildSet {
-            addAll(addedIds)
-            updatedIds.forEach { stableKey ->
-                val prev = currentById[stableKey] ?: return@forEach
-                val next = nextById[stableKey] ?: return@forEach
-                val audioChanged = next.sizeBytes != prev.sizeBytes ||
-                    next.dateModifiedMs != prev.dateModifiedMs ||
-                    next.mediaUri != prev.mediaUri ||
-                    (
-                        next.sizeBytes <= 0L &&
-                            next.dateModifiedMs <= 0L &&
-                            stableKey in validation.resolvedSongsByStableObjectKey
-                        )
-                if (next.albumArtUri.isNullOrBlank() || audioChanged) {
-                    add(stableKey)
-                }
-            }
-        }
-        val lyricsToStage = validation.resolvedLyricsByStableObjectKey
-            .asSequence()
-            .filter { (stableKey, _) ->
-                stableKey in nextById &&
-                    stableKey !in approvedRemovedKeys &&
-                    stableKey !in relationBlockedKeys &&
-                    stableKey !in excludedStableObjectKeys
-            }
-            .map { it.value }
+        val lyricsToStage = merged.eligibleLyricsByStableObjectKey.values
             .sortedBy(ScannedSongLyrics::songId)
-            .toList()
 
         val retryUpserts = (retryPlan.retryUpserts + unknownDebtPlan.retryUpserts)
             .associateBy(LibraryRetryItem::retryKey)
@@ -206,9 +145,9 @@ internal object SafAutoSyncPublicationPlanner {
         }
 
         return SafAutoSyncPublicationPlan(
-            nextSnapshot = nextById.values.toList(),
-            visibleDelta = visibleDelta,
-            membershipChanges = membershipChanges,
+            nextSnapshot = merged.nextSnapshot,
+            visibleDelta = merged.visibleDelta,
+            membershipChanges = merged.membershipChanges,
             autoSyncStateMutation = LibraryAutoSyncStateMutation(
                 sourceIdentity = sourceIdentity,
                 checkpoints = checkpoints,
@@ -218,7 +157,7 @@ internal object SafAutoSyncPublicationPlanner {
             lyricsToStage = lyricsToStage,
             checkpointIncluded = checkpointIncluded,
             quarantineReason = quarantineReason,
-            artworkHydrationSongIds = artworkHydrationSongIds,
+            artworkHydrationSongIds = merged.artworkHydrationSongIds,
         )
     }
 

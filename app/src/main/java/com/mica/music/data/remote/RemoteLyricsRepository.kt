@@ -1,7 +1,10 @@
 package com.mica.music.data.remote
 
 import android.content.Context
+import com.mica.music.data.DEFAULT_LYRICS_SLOT_PRIORITY
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsHydrationResult
+import com.mica.music.data.LyricsSlot
 import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
@@ -49,17 +52,58 @@ class RemoteLyricsRepository internal constructor(
         )
     }
 
-    suspend fun songWithLyrics(song: Song, isPrefetch: Boolean = false): Song {
-        if (song.source != SongSource.REMOTE || song.lyricsLoaded) return song
+    suspend fun songWithLyrics(
+        song: Song,
+        isPrefetch: Boolean = false,
+    ): Song = songWithLyrics(
+        song = song,
+        isPrefetch = isPrefetch,
+        priority = DEFAULT_LYRICS_SLOT_PRIORITY,
+    )
+
+    suspend fun songWithLyrics(
+        song: Song,
+        isPrefetch: Boolean,
+        priority: List<LyricsSlot>,
+    ): Song = when (val result = hydrateResult(song, priority, isPrefetch)) {
+        is LyricsHydrationResult.Settled -> song.copy(
+            lyricsDocument = result.document,
+            lyricsLoaded = true,
+        )
+        is LyricsHydrationResult.TransientUnavailable -> song
+    }
+
+    internal suspend fun hydrateResult(
+        song: Song,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+        isPrefetch: Boolean = false,
+    ): LyricsHydrationResult {
+        if (song.lyricsLoaded) return LyricsHydrationResult.Settled(song.lyricsDocument)
         val ref = RemoteMediaIdCodec.decode(song.id)
-            ?: return song.copy(lyricsDocument = LyricsDocument(), lyricsLoaded = true)
-        val status = catalogRepository.sourceStatus(ref.sourceInstanceId)
-            ?: return song.copy(lyricsDocument = LyricsDocument(), lyricsLoaded = true)
-        if (!status.instance.enabled) {
-            return song.copy(lyricsDocument = LyricsDocument(), lyricsLoaded = true)
+        if (song.source != SongSource.REMOTE && ref == null) {
+            return LyricsHydrationResult.TransientUnavailable(null)
         }
-        if (isPrefetch && status.instance.type == RemoteSourceType.SMB) return song
+        if (ref == null) {
+            return LyricsHydrationResult.Settled(LyricsDocument())
+        }
+        val status = catalogRepository.sourceStatus(ref.sourceInstanceId)
+            ?: return LyricsHydrationResult.Settled(LyricsDocument())
+        if (!status.instance.enabled) {
+            return LyricsHydrationResult.Settled(LyricsDocument())
+        }
+        if (isPrefetch && status.instance.type == RemoteSourceType.SMB) {
+            return LyricsHydrationResult.TransientUnavailable(null)
+        }
         val persistedTrack = catalogRepository.find(listOf(ref))[ref]
+        val targetSong = if (
+            persistedTrack != null &&
+            (song.sizeBytes <= 0L || song.fileName.isBlank())
+        ) {
+            persistedTrack.toPlaybackSong()
+        } else {
+            song
+        }
+        val effectivePriority = priority.ifEmpty { DEFAULT_LYRICS_SLOT_PRIORITY }.distinct()
         val payloadRevision = persistedTrack?.lyricsRevision
             ?.takeIf(String::isNotBlank)
             ?: persistedTrack?.contentRevision.orEmpty()
@@ -73,10 +117,14 @@ class RemoteLyricsRepository internal constructor(
             append(':')
             append(status.catalogRevision)
             append(':')
-            append(song.lyricsCacheRevision)
+            append(targetSong.lyricsCacheRevision)
             append(':')
             append(payloadRevision)
             if (status.instance.type == RemoteSourceType.EMBY) append(":emby-native-lyrics-v1")
+            if (effectivePriority != DEFAULT_LYRICS_SLOT_PRIORITY) {
+                append(":slots=")
+                append(effectivePriority.joinToString(",") { it.name })
+            }
         }
         val document = try {
             SharedLyricsMemoryCache.load(
@@ -91,14 +139,14 @@ class RemoteLyricsRepository internal constructor(
                     }
                 }
                 val loaded = when (status.instance.type) {
-                    RemoteSourceType.NAVIDROME -> navidromeLoader.load(song)
-                    RemoteSourceType.EMBY -> embyLoader.load(song)
-                    RemoteSourceType.WEBDAV -> webDavLoader?.load(song) ?: LyricsDocument()
+                    RemoteSourceType.NAVIDROME -> navidromeLoader.load(targetSong)
+                    RemoteSourceType.EMBY -> embyLoader.load(targetSong)
+                    RemoteSourceType.WEBDAV -> webDavLoader?.load(targetSong, effectivePriority) ?: LyricsDocument()
                     RemoteSourceType.SMB -> com.mica.music.data.remote.smb.SmbOptionalIo.runWhenPlaybackReady(
                         sourceId = ref.sourceInstanceId,
                         mediaId = song.id,
                     ) {
-                        smbLoader?.load(song) ?: LyricsDocument()
+                        smbLoader?.load(targetSong, effectivePriority) ?: LyricsDocument()
                     }
                 }
                 if (persistentRevisionReady) {
@@ -114,9 +162,9 @@ class RemoteLyricsRepository internal constructor(
                 "load-failed source=${ref.sourceInstanceId} song=${song.id.takeLast(12)} " +
                     "error=${error.javaClass.simpleName}",
             )
-            return song
+            return LyricsHydrationResult.TransientUnavailable(error)
         }
-        return song.copy(lyricsDocument = document, lyricsLoaded = true)
+        return LyricsHydrationResult.Settled(document)
     }
 
     private companion object {

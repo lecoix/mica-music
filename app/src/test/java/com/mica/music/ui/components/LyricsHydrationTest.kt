@@ -11,6 +11,8 @@ import com.mica.music.data.CURRENT_LYRICS_PARSER_VERSION
 import com.mica.music.data.LibraryScanner
 import com.mica.music.data.LibraryStore
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsHydrationCoordinator
+import com.mica.music.data.LyricsHydrationResult
 import com.mica.music.data.LyricsScanBatch
 import com.mica.music.data.LyricsSlot
 import com.mica.music.data.MusicLibrary
@@ -20,6 +22,7 @@ import com.mica.music.data.ScanSource
 import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
 import com.mica.music.data.SongSortField
+import com.mica.music.data.SongSource
 import com.mica.music.data.SortDirection
 import com.mica.music.data.local.CachedLibrary
 import com.mica.music.data.local.LibrarySyncResult
@@ -198,6 +201,50 @@ class LyricsHydrationTest {
             assertEquals("Backfilled Album", observed?.album)
             assertEquals(96_000, observed?.metadata?.sampleRateHz)
             assertEquals(24, observed?.metadata?.bitsPerSample)
+            assertEquals(loadedLyrics, observed?.lyricsDocument)
+            assertTrue(observed?.lyricsLoaded == true)
+        } finally {
+            library.release()
+        }
+    }
+
+    @Test
+    fun rememberSongWithLyricsRetriesTransientRemoteUnavailableAndRecovers() {
+        val loadedLyrics = SongFixtures.song("recovered-remote-lyrics").lyricsDocument
+        val library = testLibrary(ControlledLyricsStore(document = LyricsDocument()))
+        try {
+            var attempts = 0
+            val hydrator = LyricsHydrationCoordinator(
+                loadLocalLyricsOrNull = { _, _, _ -> null },
+                remoteHydrator = { _, _, _ ->
+                    attempts += 1
+                    if (attempts < 2) {
+                        LyricsHydrationResult.TransientUnavailable(IllegalStateException("SMB buffering"))
+                    } else {
+                        LyricsHydrationResult.Settled(loadedLyrics)
+                    }
+                },
+            )
+            val remoteSong = SongFixtures.song("mica-remote-v1:smb-1:track").copy(
+                source = SongSource.REMOTE,
+                lyricsDocument = LyricsDocument(),
+                lyricsLoaded = false,
+            )
+            var observed: Song? = null
+
+            composeRule.setContent {
+                observed = rememberSongWithLyrics(
+                    library = library,
+                    song = remoteSong,
+                    hydratorOverride = hydrator,
+                    retryDelaysMs = longArrayOf(30L, 60L),
+                )
+            }
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                observed?.lyricsLoaded == true
+            }
+
+            assertEquals(2, attempts)
             assertEquals(loadedLyrics, observed?.lyricsDocument)
             assertTrue(observed?.lyricsLoaded == true)
         } finally {

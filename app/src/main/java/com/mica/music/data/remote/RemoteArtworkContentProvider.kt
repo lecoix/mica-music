@@ -105,12 +105,12 @@ class RemoteArtworkContentProvider : ContentProvider() {
             ParcelFileDescriptor.AutoCloseOutputStream(writeSide).use { output ->
                 runCatching {
                     val bytes = artworkCache.getOrLoad(cacheKey) {
-                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) == catalogRevision)
+                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
                         val loaded = request.load()
-                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) == catalogRevision)
+                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
                         loaded
                     }
-                    check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) == catalogRevision)
+                    check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
                     output.write(bytes)
                     output.flush()
                 }.onFailure { failure ->

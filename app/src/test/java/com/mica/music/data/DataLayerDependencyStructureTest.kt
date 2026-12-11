@@ -130,6 +130,31 @@ class DataLayerDependencyStructureTest {
         )
     }
 
+    @Test
+    fun libraryGenerationsAndAuthorityRevisionsStayEncapsulatedInMusicLibraryBacking() {
+        val dataRoot = File(findMainSourceRoot(), "com/mica/music/data")
+        val ownerPath = "library/MusicLibraryBacking.kt"
+        val forbiddenMutation = Regex(
+            """(\+\+backing\.(scanGeneration|catalogRevision|shadowAuthorityRevision|presentationRevision|queueMetadataRevision|libraryChangeRevision))|""" +
+                """(backing\.(scanGeneration|catalogRevision|shadowAuthorityRevision|presentationRevision|queueMetadataRevision|libraryChangeRevision|lastLibraryChangeSet|songIds)\s*(\+\+|--|[+\-]?=[^=]))""",
+        )
+        val violations = dataRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.relativeTo(dataRoot).invariantSeparatorsPath != ownerPath }
+            .flatMap { file ->
+                file.readLines().asSequence()
+                    .filter(forbiddenMutation::containsMatchIn)
+                    .map { line -> "${file.relativeTo(dataRoot).invariantSeparatorsPath}: $line" }
+            }
+            .toList()
+
+        assertTrue(
+            "MusicLibraryBacking authority generations and revisions must only mutate through explicit transition methods:\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
     private fun findMainSourceRoot(): File {
         val userDir = requireNotNull(System.getProperty("user.dir"))
         var current = File(userDir).absoluteFile

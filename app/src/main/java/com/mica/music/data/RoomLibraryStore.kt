@@ -149,6 +149,12 @@ internal class RoomLibraryStore internal constructor(
         priority: List<LyricsSlot>,
     ): LyricsDocument = repository.lyricsById(songId, priority, revision)
 
+    override suspend fun loadLyricsIfSongExists(
+        songId: String,
+        revision: String,
+        priority: List<LyricsSlot>,
+    ): LyricsDocument? = repository.lyricsByIdIfSongExists(songId, priority, revision)
+
     override suspend fun applyLyricsBatch(batch: List<ScannedSongLyrics>) =
         repository.applyLyricsBatch(batch)
 

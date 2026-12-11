@@ -50,7 +50,7 @@ internal class LibraryCatalogPublisher(
     }
 
     fun updateSort(field: SongSortField, direction: SortDirection) {
-        backing.presentationRevision++
+        backing.recordPresentationMutation()
         if (field == SongSortField.CUSTOM && LibraryBrowseSettings.customSongOrderIds(backing.context).isEmpty()) {
             LibraryBrowseSettings.setCustomSongOrderIds(backing.context, backing.songs.map { it.id })
         }
@@ -68,7 +68,7 @@ internal class LibraryCatalogPublisher(
         if (fromIndex !in reordered.indices || toIndex !in reordered.indices || fromIndex == toIndex) return false
         val moved = reordered.removeAt(fromIndex)
         reordered.add(toIndex, moved)
-        backing.presentationRevision++
+        backing.recordPresentationMutation()
         publishVisibleSongs(reordered)
         LibraryBrowseSettings.setCustomSongOrderIds(backing.context, reordered.map { it.id })
         persistPresentationAsync()
@@ -77,7 +77,7 @@ internal class LibraryCatalogPublisher(
 
     fun updateCustomSongOrderLocked(locked: Boolean) {
         if (backing.customSongOrderLocked == locked) return
-        backing.presentationRevision++
+        backing.recordPresentationMutation()
         backing.customSongOrderLocked = locked
         LibraryBrowseSettings.setCustomSongOrderLocked(backing.context, locked)
     }
@@ -88,19 +88,20 @@ internal class LibraryCatalogPublisher(
         shadowAuthorityMutation: Boolean? = null,
     ) {
         val previous = backing.songs
-        if (previous != list) {
-            backing.catalogRevision++
-            val authorityChanged = shadowAuthorityMutation
-                ?: !previous.hasSameShadowAuthority(list)
-            if (authorityChanged) {
-                backing.shadowAuthorityRevision++
-            }
+        val catalogChanged = previous != list
+        val authorityChanged = if (catalogChanged) {
+            shadowAuthorityMutation ?: !previous.hasSameShadowAuthority(list)
+        } else {
+            false
         }
-        if (!previous.hasSameQueueMetadata(list)) backing.queueMetadataRevision++
-        backing.replaceSongs(list)
-        backing.songIds = list.map { it.id }
-        backing.songFastScrollLabels = fastScrollIndex?.labels
-        backing.songFastScrollSectionTargets = fastScrollIndex?.sectionTargets
+        val queueMetadataChanged = !previous.hasSameQueueMetadata(list)
+        backing.publishVisibleCatalogState(
+            list = list,
+            fastScrollIndex = fastScrollIndex,
+            catalogChanged = catalogChanged,
+            shadowAuthorityChanged = authorityChanged,
+            queueMetadataChanged = queueMetadataChanged,
+        )
     }
 
     private fun List<Song>.hasSameShadowAuthority(other: List<Song>): Boolean =
@@ -172,7 +173,7 @@ internal class LibraryCatalogPublisher(
     fun removeSong(songId: String) {
         val updated = scannedSongs.filterNot { it.id == songId }
         if (updated.size == scannedSongs.size) return
-        backing.catalogRevision++
+        backing.recordCatalogMutation()
         scannedSongs = updated
         applyCurrentSort()
         if (backing.lastScanAtMs != null) {
@@ -200,7 +201,7 @@ internal class LibraryCatalogPublisher(
                 "sort=${backing.sortField}/${backing.sortDirection} " +
                 "visibleIndex=${backing.songs.indexOfFirst { it.id == songId }}",
         )
-        backing.catalogRevision++
+        backing.recordCatalogMutation()
         scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updatedScanned }
         when (backing.sortField) {
             SongSortField.PLAY_COUNT,
@@ -237,7 +238,7 @@ internal class LibraryCatalogPublisher(
         if (current.coverColorArgb == argb) return
         if (!canPersistCoverColor(current, songId, albumArtUri, argb)) return
         val updated = current.copy(coverColorArgb = argb)
-        backing.catalogRevision++
+        backing.recordCatalogMutation()
         scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updated }
         val visibleIndex = backing.songs.indexOfFirst { it.id == songId }
         if (visibleIndex >= 0) {
@@ -255,17 +256,16 @@ internal class LibraryCatalogPublisher(
         val current = scannedSongs[scannedIndex]
         val updated = current.copy(loudnessAnalysis = analysis)
         if (updated == current) return
-        backing.catalogRevision++
-        scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updated }
         val visibleIndex = backing.songs.indexOfFirst { it.id == songId }
+        backing.recordCatalogMutation(notifyQueueMetadata = visibleIndex >= 0 && notifyQueueMetadata)
+        scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updated }
         if (visibleIndex >= 0) {
-            if (notifyQueueMetadata) backing.queueMetadataRevision++
             backing.replaceSongAt(visibleIndex, updated)
         }
     }
 
     fun notifyQueueMetadataChanged() {
-        backing.queueMetadataRevision++
+        backing.recordQueueMetadataMutation()
     }
 
     suspend fun prepareLibrarySongs(

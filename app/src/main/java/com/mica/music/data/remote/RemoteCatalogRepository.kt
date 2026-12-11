@@ -98,16 +98,41 @@ class RemoteCatalogRepository internal constructor(
 
         val owner = ownerForEntityLocked(current)
         val snapshot = owner.replace(instance)
+        val sameRoutingEndpoint = current.endpoint == instance.endpoint
+        val nextCatalogConfigRevision = if (
+            sameRoutingEndpoint &&
+            current.catalogConfigRevision == current.configRevision
+        ) {
+            snapshot.configRevision
+        } else {
+            current.catalogConfigRevision
+        }
         try {
-            val updated = sourceDao.update(
-                instance.toEntity(
-                    configRevision = snapshot.configRevision,
-                    catalogRevision = current.catalogRevision,
-                    catalogConfigRevision = current.catalogConfigRevision,
-                    lastSyncAtMs = current.lastSyncAtMs,
-                ),
-            )
-            check(updated == 1) { "Remote source disappeared during update" }
+            withContext(NonCancellable) {
+                database.withTransaction {
+                    val updated = sourceDao.update(
+                        instance.toEntity(
+                            configRevision = snapshot.configRevision,
+                            catalogRevision = current.catalogRevision,
+                            catalogConfigRevision = nextCatalogConfigRevision,
+                            lastSyncAtMs = current.lastSyncAtMs,
+                        ),
+                    )
+                    check(updated == 1) { "Remote source disappeared during update" }
+                    if (sameRoutingEndpoint) {
+                        smbScopeDao.migrateObservedConfigRevision(
+                            sourceInstanceId = instance.id,
+                            fromRevision = current.configRevision,
+                            toRevision = snapshot.configRevision,
+                        )
+                        selectedDao.migrateObservedConfigRevision(
+                            source = instance.id,
+                            fromRevision = current.configRevision,
+                            toRevision = snapshot.configRevision,
+                        )
+                    }
+                }
+            }
         } catch (failure: Throwable) {
             // Fail closed: restoring the previous public config also advances the in-memory revision,
             // so work from either side of the failed edit cannot later publish as current.
@@ -181,6 +206,29 @@ class RemoteCatalogRepository internal constructor(
         token: RemoteOperationToken,
         tracks: List<RemoteTrackSummary>,
         syncedAtMs: Long = nowMs(),
+    ): Boolean = publishCatalogIfCurrent(
+        token = token,
+        tracks = tracks,
+        syncedAtMs = syncedAtMs,
+        bumpRevisionWhenUnchanged = true,
+    )
+
+    suspend fun publishCatalogIfCurrent(
+        token: RemoteOperationToken,
+        tracks: List<RemoteTrackSummary>,
+        bumpRevisionWhenUnchanged: Boolean,
+    ): Boolean = publishCatalogIfCurrent(
+        token = token,
+        tracks = tracks,
+        syncedAtMs = nowMs(),
+        bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
+    )
+
+    suspend fun publishCatalogIfCurrent(
+        token: RemoteOperationToken,
+        tracks: List<RemoteTrackSummary>,
+        syncedAtMs: Long,
+        bumpRevisionWhenUnchanged: Boolean,
     ): Boolean = mutex.withLock {
         val owner = ownerForLocked(token.sourceInstanceId) ?: return@withLock false
         if (!owner.isCurrent(token)) return@withLock false
@@ -197,8 +245,23 @@ class RemoteCatalogRepository internal constructor(
             if (!owner.isCurrent(token)) return@withTransaction false
 
             val entities = tracks.mapIndexed { index, track -> track.toEntity(index) }
-            trackDao.replaceSourceCatalog(token.sourceInstanceId, entities)
-            val nextCatalogRevision = source.catalogRevision + 1L
+            val existingEntities = if (
+                source.catalogRevision > 0L &&
+                source.catalogConfigRevision == token.configRevision
+            ) {
+                trackDao.getForSource(token.sourceInstanceId)
+            } else {
+                null
+            }
+            val catalogChanged = existingEntities == null || existingEntities != entities
+            if (catalogChanged) {
+                trackDao.replaceSourceCatalog(token.sourceInstanceId, entities)
+            }
+            val nextCatalogRevision = if (catalogChanged || bumpRevisionWhenUnchanged) {
+                source.catalogRevision + 1L
+            } else {
+                source.catalogRevision
+            }
             val updated = sourceDao.updateCatalogRevisionIfConfigCurrent(
                 sourceInstanceId = token.sourceInstanceId,
                 configRevision = token.configRevision,

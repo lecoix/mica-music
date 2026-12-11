@@ -1,6 +1,8 @@
 package com.mica.music.data.remote.smb
 
+import com.mica.music.data.DEFAULT_LYRICS_SLOT_PRIORITY
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsSlot
 import com.mica.music.data.LyricsSlots
 import com.mica.music.data.Song
 import com.mica.music.data.remote.RemoteEmbeddedLyricsLoader
@@ -19,8 +21,12 @@ internal class SmbLyricsLoader(
     private val embeddedLoader: RemoteEmbeddedLyricsLoader,
     private val sessionFactory: SmbSessionFactory = SmbjSessionFactory(),
 ) {
-    suspend fun load(song: Song): LyricsDocument {
+    suspend fun load(
+        song: Song,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+    ): LyricsDocument {
         val request = requestResolver.resolve(song.id) ?: return LyricsDocument()
+        val effectivePriority = priority.ifEmpty { DEFAULT_LYRICS_SLOT_PRIORITY }.distinct()
         return withContext(Dispatchers.IO) {
             var session: SmbSessionHandle? = null
             try {
@@ -30,62 +36,85 @@ internal class SmbLyricsLoader(
                 val baseName = audioName.substringBeforeLast('.').trim()
                 val coroutine = currentCoroutineContext()
                 if (session.supportsDirectOpenLookup) {
-                    // Fast path: probe exact same-stem sidecars directly without enumerating the
-                    // entire parent directory (avoids O(dirSize) stalls on slow routers / flat shares).
-                    tryReadDirectSidecar(session, request.endpoint, parentPath, "$baseName.ttml")
-                        ?.let { return@withContext LyricsSlots(externalTtml = it).selected() }
-                    coroutine.ensureActive()
-                    tryReadDirectSidecar(session, request.endpoint, parentPath, "$baseName.lrc")
-                        ?.let { return@withContext LyricsSlots(externalLrc = it).selected() }
-                    coroutine.ensureActive()
-                } else {
-                    val entries = ArrayList<SmbDirectoryEntry>()
-                    var visited = 0
-                    session.visit(request.endpoint.serverPath(parentPath)) { entry ->
+                    // Fast path: probe same-stem sidecars (lowercase + uppercase extensions for
+                    // case-sensitive Linux Samba shares) in user-configured slot priority order
+                    // without enumerating the entire parent directory.
+                    for (slot in effectivePriority) {
                         coroutine.ensureActive()
-                        if (++visited > SmbDirectoryBrowser.MAX_VISITED_ENTRIES) throw IOException("SMB lyric directory exceeds budget")
-                        if (!entry.isDirectory && (entry.name.equals("$baseName.lrc", true) || entry.name.equals("$baseName.ttml", true))) {
-                            if (entries.size >= 16) throw IOException("Too many ambiguous lyric sidecars")
-                            entries += entry
+                        when (slot) {
+                            LyricsSlot.EXTERNAL_TTML -> if (baseName.isNotEmpty()) {
+                                tryReadDirectSidecarCandidates(
+                                    session = session,
+                                    endpoint = request.endpoint,
+                                    parentPath = parentPath,
+                                    baseName = baseName,
+                                    extensions = TTML_EXTENSIONS,
+                                )?.let { return@withContext LyricsSlots(externalTtml = it).selected( listOf(LyricsSlot.EXTERNAL_TTML) ) }
+                            }
+                            LyricsSlot.EXTERNAL_LRC -> if (baseName.isNotEmpty()) {
+                                tryReadDirectSidecarCandidates(
+                                    session = session,
+                                    endpoint = request.endpoint,
+                                    parentPath = parentPath,
+                                    baseName = baseName,
+                                    extensions = LRC_EXTENSIONS,
+                                )?.let { return@withContext LyricsSlots(externalLrc = it).selected( listOf(LyricsSlot.EXTERNAL_LRC) ) }
+                            }
+                            LyricsSlot.EMBEDDED -> {
+                                readEmbeddedLyrics(session, request, song)
+                                    .takeIf { it.lines.isNotEmpty() }
+                                    ?.let { return@withContext it }
+                            }
                         }
-                        true
                     }
-                    val sidecars = entries
-                        .asSequence()
-                        .filterNot(SmbDirectoryEntry::isDirectory)
-                        .filter { entry ->
-                            entry.name.equals("$baseName.lrc", ignoreCase = true) ||
-                                entry.name.equals("$baseName.ttml", ignoreCase = true)
-                        }
-                        .sortedWith(
-                            compareBy<SmbDirectoryEntry> {
-                                if (it.name.endsWith(".ttml", ignoreCase = true)) 0 else 1
-                            }.thenBy { it.name.lowercase() },
+                    LyricsDocument()
+                } else {
+                    val needSidecars = baseName.isNotEmpty() && effectivePriority.any {
+                        it == LyricsSlot.EXTERNAL_TTML || it == LyricsSlot.EXTERNAL_LRC
+                    }
+                    val sidecars = if (needSidecars) {
+                        enumerateMatchingSidecars(
+                            session = session,
+                            endpoint = request.endpoint,
+                            parentPath = parentPath,
+                            baseName = baseName,
                         )
-                        .toList()
+                    } else {
+                        emptyList()
+                    }
 
-                    val ttml = readSidecars(
-                        session = session,
-                        endpoint = request.endpoint,
-                        parentPath = parentPath,
-                        entries = sidecars.filter { it.name.endsWith(".ttml", ignoreCase = true) },
-                    )
-                    LyricsSanitizer.pickBestDocument(ttml)?.let { return@withContext LyricsSlots(externalTtml = it).selected() }
-                    val lrc = readSidecars(
-                        session = session,
-                        endpoint = request.endpoint,
-                        parentPath = parentPath,
-                        entries = sidecars.filter { it.name.endsWith(".lrc", ignoreCase = true) },
-                    )
-                    LyricsSanitizer.pickBestDocument(lrc)?.let { return@withContext LyricsSlots(externalLrc = it).selected() }
+                    for (slot in effectivePriority) {
+                        coroutine.ensureActive()
+                        when (slot) {
+                            LyricsSlot.EXTERNAL_TTML -> if (sidecars.isNotEmpty()) {
+                                val ttml = readSidecars(
+                                    session = session,
+                                    endpoint = request.endpoint,
+                                    parentPath = parentPath,
+                                    entries = sidecars.filter { it.name.endsWith(".ttml", ignoreCase = true) },
+                                )
+                                LyricsSanitizer.pickBestDocument(ttml)
+                                    ?.let { return@withContext LyricsSlots(externalTtml = it).selected(listOf(LyricsSlot.EXTERNAL_TTML)) }
+                            }
+                            LyricsSlot.EXTERNAL_LRC -> if (sidecars.isNotEmpty()) {
+                                val lrc = readSidecars(
+                                    session = session,
+                                    endpoint = request.endpoint,
+                                    parentPath = parentPath,
+                                    entries = sidecars.filter { it.name.endsWith(".lrc", ignoreCase = true) },
+                                )
+                                LyricsSanitizer.pickBestDocument(lrc)
+                                    ?.let { return@withContext LyricsSlots(externalLrc = it).selected(listOf(LyricsSlot.EXTERNAL_LRC)) }
+                            }
+                            LyricsSlot.EMBEDDED -> {
+                                readEmbeddedLyrics(session, request, song)
+                                    .takeIf { it.lines.isNotEmpty() }
+                                    ?.let { return@withContext it }
+                            }
+                        }
+                    }
+                    LyricsDocument()
                 }
-
-                val embedded = SmbSeekableByteSource(
-                    session.openFile(request.endpoint.serverPath(request.relativePath)),
-                ).use { source ->
-                    embeddedLoader.load(source, song.fileName, song.metadata.playbackMimeType)
-                }
-                LyricsSlots(embedded = embedded).selected()
             } catch (failure: Throwable) {
                 if (failure is CancellationException) throw failure
                 throw if (failure is IOException) failure else IOException("SMB lyrics read failed", failure)
@@ -93,6 +122,54 @@ internal class SmbLyricsLoader(
                 runCatching { session?.close() }
             }
         }
+    }
+
+    private suspend fun enumerateMatchingSidecars(
+        session: SmbSessionHandle,
+        endpoint: SmbEndpoint,
+        parentPath: String,
+        baseName: String,
+    ): List<SmbDirectoryEntry> {
+        val coroutine = currentCoroutineContext()
+        val entries = ArrayList<SmbDirectoryEntry>()
+        var visited = 0
+        session.visit(endpoint.serverPath(parentPath)) { entry ->
+            coroutine.ensureActive()
+            if (++visited > SmbDirectoryBrowser.MAX_VISITED_ENTRIES) {
+                throw IOException("SMB lyric directory exceeds budget")
+            }
+            if (!entry.isDirectory && (entry.name.equals("$baseName.lrc", true) || entry.name.equals("$baseName.ttml", true))) {
+                if (entries.size >= 16) throw IOException("Too many ambiguous lyric sidecars")
+                entries += entry
+            }
+            true
+        }
+        return entries
+            .asSequence()
+            .filterNot(SmbDirectoryEntry::isDirectory)
+            .filter { entry ->
+                entry.name.equals("$baseName.lrc", ignoreCase = true) ||
+                    entry.name.equals("$baseName.ttml", ignoreCase = true)
+            }
+            .sortedWith(
+                compareBy<SmbDirectoryEntry> {
+                    if (it.name.endsWith(".ttml", ignoreCase = true)) 0 else 1
+                }.thenBy { it.name.lowercase() },
+            )
+            .toList()
+    }
+
+    private suspend fun readEmbeddedLyrics(
+        session: SmbSessionHandle,
+        request: SmbPlaybackRequest,
+        song: Song,
+    ): LyricsDocument {
+        val embedded = SmbSeekableByteSource(
+            session.openFile(request.endpoint.serverPath(request.relativePath)),
+        ).use { source ->
+            embeddedLoader.load(source, song.fileName, song.metadata.playbackMimeType)
+        }
+        return LyricsSlots(embedded = embedded).selected(listOf(LyricsSlot.EMBEDDED))
     }
 
     private fun readSidecars(
@@ -105,6 +182,22 @@ internal class SmbLyricsLoader(
             if (parentPath.isBlank()) entry.name else "$parentPath/${entry.name}",
         )
         readSidecar(session, endpoint.serverPath(relativePath))
+    }
+
+    private suspend fun tryReadDirectSidecarCandidates(
+        session: SmbSessionHandle,
+        endpoint: SmbEndpoint,
+        parentPath: String,
+        baseName: String,
+        extensions: List<String>,
+    ): LyricsDocument? {
+        val coroutine = currentCoroutineContext()
+        for (extension in extensions) {
+            coroutine.ensureActive()
+            tryReadDirectSidecar(session, endpoint, parentPath, "$baseName.$extension")
+                ?.let { return it }
+        }
+        return null
     }
 
     private fun tryReadDirectSidecar(
@@ -140,4 +233,9 @@ internal class SmbLyricsLoader(
             }
             ExternalLyricsReader.parseRemoteDocument(bytes)
         }
+
+    private companion object {
+        val TTML_EXTENSIONS = listOf("ttml", "TTML")
+        val LRC_EXTENSIONS = listOf("lrc", "LRC")
+    }
 }

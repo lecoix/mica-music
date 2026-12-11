@@ -1,5 +1,6 @@
 package com.mica.music.data.remote
 
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,7 +51,7 @@ internal class RemoteArtworkByteCache(
         if (!ownsLoad) return pending.await()
 
         return try {
-            diskCache?.get(key.diskKey())?.let { cached ->
+            diskCache?.get(key.diskKey())?.takeIf(ByteArray::isNotEmpty)?.let { cached ->
                 lock.withLock {
                     inFlight.remove(key)
                     cacheLocked(key, cached)
@@ -59,7 +60,10 @@ internal class RemoteArtworkByteCache(
                 return cached
             }
             val loaded = loader()
-            if (loaded.isNotEmpty()) diskCache?.put(key.diskKey(), loaded)
+            if (loaded.isEmpty()) {
+                throw IOException("Remote artwork payload is empty")
+            }
+            diskCache?.put(key.diskKey(), loaded)
             lock.withLock {
                 inFlight.remove(key)
                 cacheLocked(key, loaded)

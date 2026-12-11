@@ -538,7 +538,7 @@ class LibraryOperationExecutorTest {
         val environment = FakeScanEnvironment()
         val harness = scanHarness(scanner, store, environment)
         environment.duringPrune = {
-            harness.backing.scanGeneration++
+            harness.backing.advanceLibraryGeneration()
         }
 
         val scan = async { harness.orchestrator.scanDeviceWide() }
@@ -733,7 +733,7 @@ class LibraryOperationExecutorTest {
             }
         }
         runCurrent()
-        harness.backing.scanGeneration++
+        harness.backing.advanceLibraryGeneration()
         releaseScanLock.complete(Unit)
         heldScanLock.await()
 
@@ -941,7 +941,7 @@ class LibraryOperationExecutorTest {
             )
 
             LibraryBrowseSettings.setCustomSongOrderIds(context, listOf(b.id, a.id))
-            harness.backing.presentationRevision++
+            harness.backing.recordPresentationMutation()
 
             harness.backing.catalog.persistPreparedCustomOrderIfCurrent(prepared)
 
@@ -4386,7 +4386,7 @@ class LibraryOperationExecutorTest {
             updated.lyricsCacheRevision,
             LyricsSlots(externalTtml = updated.lyricsDocument),
         )
-        store.afterStageLyrics = { harness.backing.scanGeneration += 1 }
+        store.afterStageLyrics = { harness.backing.advanceLibraryGeneration() }
         val plan = DeviceAutoSyncPublicationPlan(
             nextSnapshot = listOf(updated),
             visibleDelta = AutoSyncVisibleDelta(updatedIds = setOf(updated.id)),
@@ -4477,7 +4477,7 @@ class LibraryOperationExecutorTest {
         store.afterStageLyrics = {
             // Pause stale operation right after staging lyrics, run newer operation to completion,
             // then release stale operation into commitAutoSyncCheckpointOnlyIfCurrent.
-            harness.backing.scanGeneration += 1
+            harness.backing.advanceLibraryGeneration()
             store.appliedLyrics += newerLyrics
             staleStageRelease.complete(Unit)
         }
@@ -4991,7 +4991,7 @@ class LibraryOperationExecutorTest {
             LyricsSlots(externalTtml = updated.lyricsDocument),
         )
         store.afterStageLyrics = {
-            harness.backing.scanGeneration += 1
+            harness.backing.advanceLibraryGeneration()
         }
         val plan = SafAutoSyncPublicationPlan(
             nextSnapshot = listOf(updated),

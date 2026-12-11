@@ -716,6 +716,7 @@ class MicaMediaService : MediaSessionService() {
             desktopLyrics = micaApp.desktopLyricsOverlayStateStore,
             lyriconLyrics = lyriconLyricsSink,
             transientSongResolver = micaApp.transientPlaybackCatalog::songById,
+            lyricsHydrator = micaApp.lyricsHydrationCoordinator,
         ).also { it.start() }
         if (activeOutputPath.outputMode.allowsSharedPcmDsp) {
             attachEqualizerSessionListener(stack)

@@ -10,6 +10,7 @@ import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
 import com.mica.music.audio.loudness.LoudnessScanPort
 import com.mica.music.imaging.MicaImageLoaders
 import com.mica.music.data.AlphabeticalText
+import com.mica.music.data.LyricsHydrationCoordinator
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaybackStatisticsRepository
 import com.mica.music.data.ProcessPlaybackSongResolver
@@ -91,6 +92,40 @@ class MicaApp : Application() {
     val remoteLyricsRepository: RemoteLyricsRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         RemoteLyricsRepository(remoteCatalogRepository, remoteCredentialStore, context = this)
     }
+
+    /**
+     * Unified process-lifetime lyrics hydration coordinator shared by Now Playing UI, MiniPlayer,
+     * media notifications, desktop/status-bar overlays, and Lyricon projection.
+     */
+    val lyricsHydrationCoordinator: LyricsHydrationCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        createLyricsHydrationCoordinatorFor { musicLibrary }
+    }
+
+    internal fun lyricsHydrationCoordinatorFor(targetLibrary: MusicLibrary): LyricsHydrationCoordinator =
+        if (targetLibrary === musicLibrary) {
+            lyricsHydrationCoordinator
+        } else {
+            createLyricsHydrationCoordinatorFor { targetLibrary }
+        }
+
+    private fun createLyricsHydrationCoordinatorFor(
+        libraryProvider: () -> MusicLibrary,
+    ): LyricsHydrationCoordinator = LyricsHydrationCoordinator(
+        transientSongById = transientPlaybackCatalog::songById,
+        localLyricsDataVersion = { libraryProvider().lyricsDataVersion },
+        loadLocalLyricsOrNull = { songId, revision, priority ->
+            libraryProvider().loadPersistedLyricsOrNull(songId, revision, priority)
+        },
+        remoteHydrator = { song, priority, isPrefetch ->
+            remoteLyricsRepository.hydrateResult(
+                song = song,
+                priority = priority,
+                isPrefetch = isPrefetch,
+            )
+        },
+        ioDispatcher = Dispatchers.IO,
+        prefetchScope = processScope,
+    )
 
     /** Process-lifetime playback lookup; it must not capture a ViewModel or Activity callback. */
     val playbackSongResolver = ProcessPlaybackSongResolver(transientPlaybackCatalog)

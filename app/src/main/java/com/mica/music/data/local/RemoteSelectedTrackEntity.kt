@@ -28,4 +28,14 @@ interface RemoteSelectedTrackDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM remote_selected_tracks WHERE sourceInstanceId = :source AND observedConfigRevision = :revision AND artworkOpaqueId = :artwork)")
     suspend fun hasArtwork(source: String, revision: Long, artwork: String): Boolean
+
+    @Query(
+        "UPDATE remote_selected_tracks SET observedConfigRevision = :toRevision " +
+            "WHERE sourceInstanceId = :source AND observedConfigRevision = :fromRevision",
+    )
+    suspend fun migrateObservedConfigRevision(
+        source: String,
+        fromRevision: Long,
+        toRevision: Long,
+    ): Int
 }

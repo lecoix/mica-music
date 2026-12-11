@@ -12,6 +12,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.mica.music.MicaApp
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsHydrationCoordinator
+import com.mica.music.data.LyricsHydrationResult
 import com.mica.music.data.LyricsSession
 import com.mica.music.data.LyricsSync
 import com.mica.music.data.LyricsTiming
@@ -26,8 +28,6 @@ import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
 import com.mica.music.data.SongLyricsOffsetStore
 import com.mica.music.data.local.LibraryRepository
-import com.mica.music.data.remote.RemoteMediaIdCodec
-import com.mica.music.data.remote.toPlaybackSong
 import com.mica.music.data.preferences.LibraryScanSettings
 import com.mica.music.data.preferences.LyricsPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -53,26 +53,8 @@ internal class NotificationLyricsCoordinator(
     private val desktopLyrics: DesktopLyricsOverlayStateStore? = null,
     private val lyriconLyrics: LyriconLyricsSink? = null,
     private val transientSongResolver: ((String) -> Song?)? = null,
-    private val songLoader: suspend (LyricsLoadSpec) -> Song? = { spec ->
-        transientSongResolver?.invoke(spec.songId) ?: run {
-            val remoteRef = RemoteMediaIdCodec.decode(spec.songId)
-            if (remoteRef != null) {
-                val app = context.applicationContext as? MicaApp
-                    ?: error("Remote lyrics require the Mica application owner")
-                app.remoteCatalogRepository
-                    .find(listOf(remoteRef))
-                    .get(remoteRef)
-                    ?.toPlaybackSong()
-                    ?.let { remoteSong ->
-                        app.remoteLyricsRepository.songWithLyrics(remoteSong).also { hydrated ->
-                            check(hydrated.lyricsLoaded) { "Remote lyrics load did not complete" }
-                        }
-                    }
-            } else {
-                LibraryRepository(context.applicationContext).songById(spec.songId, spec.priority)
-            }
-        }
-    },
+    private val lyricsHydrator: LyricsHydrationCoordinator? = null,
+    private val songLoader: (suspend (LyricsLoadSpec) -> Song?)? = null,
     lyricsDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val appContext = context.applicationContext
@@ -82,11 +64,37 @@ internal class NotificationLyricsCoordinator(
         Handler(player.applicationLooper)
     }
     private val lyricsScope = CoroutineScope(SupervisorJob() + lyricsDispatcher)
-    private val songCache = NotificationLyricsSongCache(
-        scope = lyricsScope,
-        handler = playerHandler,
-        loadSong = songLoader,
-    )
+    private val fallbackLocalRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        LibraryRepository(appContext)
+    }
+    private val resolvedHydrator: LyricsHydrationCoordinator? = when {
+        songLoader != null -> null
+        lyricsHydrator != null -> lyricsHydrator
+        appContext is MicaApp -> appContext.lyricsHydrationCoordinator
+        else -> LyricsHydrationCoordinator(
+            cache = SharedLyricsMemoryCache,
+            transientSongById = { id -> transientSongResolver?.invoke(id) },
+            localLyricsDataVersion = { LibraryScanSettings.lyricsParserVersion(appContext) },
+            loadLocalLyricsOrNull = { songId, revision, priority ->
+                fallbackLocalRepository.lyricsByIdIfSongExists(songId, priority, revision)
+            },
+            remoteHydrator = { _, _, _ -> LyricsHydrationResult.TransientUnavailable(null) },
+            ioDispatcher = lyricsDispatcher,
+        )
+    }
+    private val songCache = if (songLoader != null) {
+        NotificationLyricsSongCache(
+            scope = lyricsScope,
+            handler = playerHandler,
+            loadSong = songLoader,
+        )
+    } else {
+        NotificationLyricsSongCache(
+            scope = lyricsScope,
+            handler = playerHandler,
+            hydrator = checkNotNull(resolvedHydrator),
+        )
+    }
     private val lyricsOffsetStore = SongLyricsOffsetStore.get(appContext)
 
     private var started = false
@@ -289,10 +297,12 @@ internal class NotificationLyricsCoordinator(
         }
 
         val priority = LyricsPreferences.lyricsSlotPriority(appContext).toList()
-        val priorityRevision = priority.joinToString(",") { it.name }
         val spec = LyricsLoadSpec(
             songId = decoded.id,
-            lyricsRevision = "${SongMediaItemCodec.lyricsRevision(item)}:$priorityRevision",
+            lyricsRevision = LyricsHydrationCoordinator.canonicalLocalCacheRevision(
+                rawRevision = SongMediaItemCodec.lyricsRevision(item),
+                priority = priority,
+            ),
             lyricsDataVersion = LibraryScanSettings.lyricsParserVersion(appContext),
             priority = priority,
         )

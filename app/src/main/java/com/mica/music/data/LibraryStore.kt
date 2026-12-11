@@ -197,6 +197,17 @@ internal interface LibraryStore {
         priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
     ): LyricsDocument = LyricsDocument()
 
+    /**
+     * Loads persisted lyrics for [songId], or returns `null` when [songId] is not currently
+     * present in the persisted catalog so uncommitted or cleared songs never poison the shared
+     * in-memory lyrics cache with empty documents.
+     */
+    suspend fun loadLyricsIfSongExists(
+        songId: String,
+        revision: String,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+    ): LyricsDocument? = loadLyrics(songId, revision, priority)
+
     suspend fun applyLyricsBatch(batch: List<ScannedSongLyrics>) = Unit
 
     suspend fun stageLyrics(scanId: String, batch: List<ScannedSongLyrics>) =

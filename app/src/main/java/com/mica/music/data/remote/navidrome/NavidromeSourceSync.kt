@@ -20,6 +20,16 @@ internal class NavidromeSourceSync(
     suspend fun sync(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
+    ): NavidromeSyncResult = sync(
+        sourceInstanceId = sourceInstanceId,
+        limit = limit,
+        bumpRevisionWhenUnchanged = true,
+    )
+
+    suspend fun sync(
+        sourceInstanceId: String,
+        limit: Int,
+        bumpRevisionWhenUnchanged: Boolean,
     ): NavidromeSyncResult {
         val owner = catalogRepository.sourceOwner(sourceInstanceId)
             ?: throw NavidromeException(
@@ -37,6 +47,7 @@ internal class NavidromeSourceSync(
         val published = catalogRepository.publishCatalogIfCurrent(
             token = session.operation.token,
             tracks = summaries,
+            bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
         )
         if (!published) {
             throw NavidromeException(

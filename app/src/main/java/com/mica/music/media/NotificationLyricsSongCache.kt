@@ -1,11 +1,11 @@
 package com.mica.music.media
 
 import android.os.Handler
-import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsHydrationCoordinator
+import com.mica.music.data.LyricsHydrationResult
 import com.mica.music.data.LyricsSlot
 import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
-import com.mica.music.data.remote.RemoteMediaIdCodec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -32,14 +32,72 @@ private data class LyricsLoadKey(
     val lyricsDataVersion: Int,
 )
 
+/**
+ * Handler-affine single-flight bridge from [NotificationLyricsCoordinator] on the player looper
+ * to the process-level [LyricsHydrationCoordinator].
+ *
+ * Owns only looper callback coalescing and per-session job cancellation; all source routing,
+ * existence checks, and [SharedLyricsMemoryCache] permit management live inside
+ * [LyricsHydrationCoordinator].
+ */
 internal class NotificationLyricsSongCache(
     private val scope: CoroutineScope,
     private val handler: Handler,
-    private val loadSong: suspend (LyricsLoadSpec) -> Song?,
-    private val useSharedMemoryCache: (LyricsLoadSpec) -> Boolean = { spec ->
-        RemoteMediaIdCodec.decode(spec.songId) == null
-    },
+    private val hydrator: LyricsHydrationCoordinator,
 ) {
+    constructor(
+        scope: CoroutineScope,
+        handler: Handler,
+        loadSong: suspend (LyricsLoadSpec) -> Song?,
+    ) : this(
+        scope = scope,
+        handler = handler,
+        hydrator = LyricsHydrationCoordinator(
+            cache = SharedLyricsMemoryCache,
+            loadLocalLyricsOrNull = { songId, revision, priority ->
+                loadSong(LyricsLoadSpec(songId, revision, 0, priority))?.lyricsDocument
+            },
+            remoteHydrator = { song, priority, _ ->
+                val loaded = loadSong(
+                    LyricsLoadSpec(song.id, song.lyricsCacheRevision, 0, priority),
+                )
+                if (loaded != null) {
+                    LyricsHydrationResult.Settled(loaded.lyricsDocument)
+                } else {
+                    LyricsHydrationResult.TransientUnavailable(null)
+                }
+            },
+        ),
+    ) {
+        this.legacySpecHydrator = { decoded, spec ->
+            val probeSong = decoded.copy(lyricsLoaded = false)
+            val coordinator = LyricsHydrationCoordinator(
+                cache = SharedLyricsMemoryCache,
+                transientSongById = { null },
+                localLyricsDataVersion = { spec.lyricsDataVersion },
+                loadLocalLyricsOrNull = { _, _, _ ->
+                    loadSong(spec)?.lyricsDocument
+                },
+                remoteHydrator = { _, _, _ ->
+                    val loaded = loadSong(spec)
+                    if (loaded != null) {
+                        LyricsHydrationResult.Settled(loaded.lyricsDocument)
+                    } else {
+                        LyricsHydrationResult.TransientUnavailable(null)
+                    }
+                },
+            )
+            coordinator.hydrate(
+                song = probeSong,
+                priority = emptyList(),
+                localRevisionOverride = spec.lyricsRevision,
+                localDataVersionOverride = spec.lyricsDataVersion,
+                useCallerDispatcher = true,
+            )
+        }
+    }
+
+    private var legacySpecHydrator: (suspend (Song, LyricsLoadSpec) -> LyricsHydrationResult)? = null
     private val lock = Any()
     private val waiters = mutableMapOf<LyricsLoadKey, MutableList<(NotificationLyricsLoadState) -> Unit>>()
     private val jobs = mutableMapOf<LyricsLoadKey, Job>()
@@ -50,16 +108,17 @@ internal class NotificationLyricsSongCache(
         onResult: (NotificationLyricsLoadState) -> Unit,
     ): NotificationLyricsLoadState {
         require(decoded.id == spec.songId)
-        val shouldUseSharedCache = useSharedMemoryCache(spec)
-        if (shouldUseSharedCache) {
-            SharedLyricsMemoryCache.get(spec.songId, spec.lyricsRevision, spec.lyricsDataVersion)?.let { document ->
-                return if (document.lines.isEmpty()) {
-                    NotificationLyricsLoadState.Absent
-                } else {
-                    NotificationLyricsLoadState.Ready(decoded.copy(lyricsDocument = document, lyricsLoaded = true))
-                }
-            }
+        val probeSong = decoded.copy(lyricsLoaded = false)
+        val peekPriority = if (legacySpecHydrator != null) emptyList() else spec.priority
+        hydrator.peekCached(
+            song = probeSong,
+            priority = peekPriority,
+            localRevisionOverride = spec.lyricsRevision,
+            localDataVersionOverride = spec.lyricsDataVersion,
+        )?.let { cached ->
+            return cached.toNotificationState(decoded)
         }
+
         val key = LyricsLoadKey(spec.songId, spec.lyricsRevision, spec.lyricsDataVersion)
         var jobToStart: Job? = null
         synchronized(lock) {
@@ -69,29 +128,24 @@ internal class NotificationLyricsSongCache(
                 var launchedJob: Job? = null
                 val job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
-                        val document = if (shouldUseSharedCache) {
-                            // Never cache an empty document when loadSong returns null (for example
-                            // during clear/source switch or before library commit), or UI and
-                            // notification lyrics will be poisoned under the shared cache key.
-                            SharedLyricsMemoryCache.loadOrNull(
-                                spec.songId,
-                                spec.lyricsRevision,
-                                spec.lyricsDataVersion,
-                            ) {
-                                loadSong(spec)?.lyricsDocument
-                            } ?: LyricsDocument()
-                        } else {
-                            // Remote lyrics repositories own their canonical SharedLyricsMemoryCache
-                            // entry and permit; wrapping them again would re-enter the non-reentrant
-                            // load semaphore and deadlock concurrent remote loads.
-                            loadSong(spec)?.lyricsDocument ?: LyricsDocument()
-                        }
-                        val result = if (document.lines.isEmpty()) {
-                            NotificationLyricsLoadState.Absent
-                        } else {
-                            NotificationLyricsLoadState.Ready(
-                                decoded.copy(lyricsDocument = document, lyricsLoaded = true),
+                        val outcome = legacySpecHydrator?.invoke(decoded, spec)
+                            ?: hydrator.hydrate(
+                                song = probeSong,
+                                priority = spec.priority,
+                                isPrefetch = false,
+                                localRevisionOverride = spec.lyricsRevision,
+                                localDataVersionOverride = spec.lyricsDataVersion,
+                                useCallerDispatcher = true,
                             )
+                        val result = when (outcome) {
+                            is LyricsHydrationResult.Settled -> outcome.toNotificationState(decoded)
+                            is LyricsHydrationResult.TransientUnavailable -> {
+                                if (outcome.error != null) {
+                                    NotificationLyricsLoadState.Failed(outcome.error)
+                                } else {
+                                    NotificationLyricsLoadState.Absent
+                                }
+                            }
                         }
                         dispatch(key, result, launchedJob)
                     } catch (error: CancellationException) {
@@ -139,6 +193,16 @@ internal class NotificationLyricsSongCache(
             jobs.values.toList().also { jobs.clear() }
         }
         activeJobs.forEach(Job::cancel)
+    }
+
+    private fun LyricsHydrationResult.Settled.toNotificationState(
+        decoded: Song,
+    ): NotificationLyricsLoadState = if (!hasLyrics) {
+        NotificationLyricsLoadState.Absent
+    } else {
+        NotificationLyricsLoadState.Ready(
+            decoded.copy(lyricsDocument = document, lyricsLoaded = true),
+        )
     }
 
     private fun dispatch(key: LyricsLoadKey, result: NotificationLyricsLoadState, job: Job?) {

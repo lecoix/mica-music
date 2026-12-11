@@ -207,6 +207,18 @@ class MusicLibrary internal constructor(
         isPrefetch: Boolean = false,
     ): Song = backing.lyricsHydrator.hydrate(song, priority, isPrefetch)
 
+    internal val localLyricsHydrationCoordinator: LyricsHydrationCoordinator
+        get() = backing.lyricsHydrator.coordinator
+
+    internal suspend fun loadPersistedLyricsOrNull(
+        songId: String,
+        revision: String,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+    ): LyricsDocument? {
+        if (backing.released) return null
+        return backing.libraryStore.loadLyricsIfSongExists(songId, revision, priority)
+    }
+
     fun prefetchLyrics(
         song: Song?,
         priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
@@ -338,12 +350,8 @@ class MusicLibrary internal constructor(
                     backing.catalog.adoptPrepared(prepared)
                     backing.catalog.persistPreparedCustomOrderIfCurrent(prepared)
                     backing.totalSizeMb = remainingTotalSizeMb
-                    val revision = ++backing.libraryChangeRevision
-                    backing.lastLibraryChangeSet = com.mica.music.data.library.LibraryChangeSet(
-                        libraryRevision = revision,
+                    backing.publishLibraryChangeSet(
                         cause = com.mica.music.data.library.LibraryOperationCause.LOCAL_USER_DELETE,
-                        addedIds = emptySet(),
-                        updatedIds = emptySet(),
                         membershipChanges = listOf(
                             com.mica.music.data.library.MembershipChange(
                                 stableObjectKey = stableObjectKey,

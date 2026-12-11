@@ -113,12 +113,7 @@ internal class LibraryScanEngine(
                 "activation=${token.activationEpoch} sourceIdentity=${token.sourceIdentity.storageKey()} " +
                 "currentSongs=${backing.songs.size} targetRefresh=${forceRefreshSongIds.size}",
         )
-        backing.isScanning = true
-        backing.isUserVisibleScanning = userVisible
-        if (userVisible) {
-            backing.lastScanError = null
-            backing.scanProgressLabel = "正在读取歌曲列表…"
-        }
+        backing.beginScanProgress(userVisible = userVisible)
         if (sideEffects.clearTransientScanCache) {
             backing.scanEnvironment.clearTransientCache()
         }
@@ -203,13 +198,11 @@ internal class LibraryScanEngine(
                     .mapTo(linkedSetOf()) { it.stableObjectKey }
             }
             if (!backing.isCurrentOperationToken(token)) return
-            val scannerSongsAfterUserExclusions = result.songs.filterNot { song ->
-                userExclusionStableObjectKey(song) in excludedObjectKeys
-            }
-            val songsForPublish = mergeMetadataRefreshIntoSnapshot(
-                scannedSongs = scannerSongsAfterUserExclusions,
+            val songsForPublish = CatalogMergePolicy.mergeFullOrTargetedScan(
+                scannedSongs = result.songs,
                 previousSongs = metadataRefreshLibrarySnapshot,
                 targetSongIds = forceRefreshSongIds,
+                excludedStableObjectKeys = excludedObjectKeys,
             )
             val totalSizeMbForPublish = if (forceRefreshSongIds.isEmpty()) {
                 result.totalSizeMb
@@ -359,9 +352,7 @@ internal class LibraryScanEngine(
             // ownership is the correct guard for resetting this operation's transient scan state:
             // a newer operation/clear has a newer generation and must not be clobbered.
             if (backing.isActiveGeneration(generation)) {
-                backing.isScanning = false
-                backing.isUserVisibleScanning = false
-                if (userVisible) backing.scanProgressLabel = null
+                backing.endScanProgress(userVisible = userVisible)
                 DiagnosticLog.event(
                     "LibraryScan",
                     "performScan end durMs=${SystemClock.elapsedRealtime() - scanStartedMs} " +
@@ -400,26 +391,6 @@ internal class LibraryScanEngine(
         return if (detail != null) "$base（$detail）" else base
     }
 
-    private fun mergeMetadataRefreshIntoSnapshot(
-        scannedSongs: List<Song>,
-        previousSongs: List<Song>,
-        targetSongIds: Set<String>,
-    ): List<Song> {
-        if (targetSongIds.isEmpty() || previousSongs.isEmpty()) return scannedSongs
-        val scannedById = scannedSongs.associateBy(Song::id)
-        return previousSongs.map { previous ->
-            if (previous.id !in targetSongIds) return@map previous
-            val fresh = scannedById[previous.id] ?: return@map previous
-            fresh.copy(
-                mediaUri = previous.mediaUri,
-                fileName = previous.fileName,
-                folderPath = previous.folderPath,
-                filePath = previous.filePath,
-                dateAddedMs = previous.dateAddedMs,
-            )
-        }
-    }
-
     private suspend fun publishSongs(
         raw: List<com.mica.music.data.Song>,
         token: LibraryOperationToken,
@@ -447,7 +418,7 @@ internal class LibraryScanEngine(
             if (!backing.isCurrentOperationToken(token)) return null
             val field = backing.sortField
             val direction = backing.sortDirection
-            val publicationRaw = rebaseScanResultForCurrentCatalog(
+            val publicationRaw = CatalogMergePolicy.rebaseForCurrentCatalog(
                 scanned = raw,
                 scanStartCatalog = scanStartCatalog,
                 currentCatalog = catalog.scannedSongsSnapshot().takeIf { it.isNotEmpty() } ?: backing.songs,
@@ -486,14 +457,9 @@ internal class LibraryScanEngine(
                     catalog.adoptPrepared(prepared)
                     afterStoreCommitAdopt?.invoke()
                     publishChangeSet(previousPublished, prepared.visible, token)
-                    backing.totalSizeMb = totalSizeMb
-                    backing.hasScanned = true
-                    if (sideEffects.publishUserScanMetadata) {
-                        backing.lastScanAtMs = scanAtMs
-                        backing.lastScanSource = source
-                        backing.lastScanError = null
+                    val userScanMeta = if (sideEffects.publishUserScanMetadata) {
                         backing.scanEnvironment.persistLastScanSource(source)
-                        backing.lastScanSyncSummary = if (
+                        val summary = if (
                             source == ScanSource.DEVICE &&
                             !committed.hasChanges &&
                             previousPublished.isNotEmpty() &&
@@ -503,7 +469,18 @@ internal class LibraryScanEngine(
                         } else {
                             committed.toSummary()
                         }
+                        MusicLibraryBacking.UserScanPublicationMetadata(
+                            scanAtMs = scanAtMs,
+                            source = source,
+                            syncSummary = summary,
+                        )
+                    } else {
+                        null
                     }
+                    backing.adoptCommittedScanMetadata(
+                        totalSizeMb = totalSizeMb,
+                        userScanMetadata = userScanMeta,
+                    )
                     catalog.persistPreparedCustomOrderIfCurrent(prepared)
                 },
             )
@@ -549,9 +526,7 @@ internal class LibraryScanEngine(
         if (addedIds.isEmpty() && updatedIds.isEmpty() && previousById.keys == currentById.keys) {
             return
         }
-        val revision = ++backing.libraryChangeRevision
-        backing.lastLibraryChangeSet = LibraryChangeSet(
-            libraryRevision = revision,
+        backing.publishLibraryChangeSet(
             cause = token.cause,
             addedIds = addedIds,
             updatedIds = updatedIds,

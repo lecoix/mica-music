@@ -13,14 +13,15 @@ import com.mica.music.MicaApp
 import com.mica.music.data.DEFAULT_LYRICS_SLOT_PRIORITY
 import com.mica.music.data.LyricDisplayRows
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsHydrationCoordinator
+import com.mica.music.data.LyricsHydrationResult
 import com.mica.music.data.LyricsSlot
 import com.mica.music.data.MusicLibrary
-import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.Song
-import com.mica.music.data.SongSource
 import com.mica.music.data.preferences.LyricsPreferences
 import com.mica.music.util.DiagnosticLog
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -46,54 +47,83 @@ internal fun applyHydratedLyrics(
     )
 }
 
+internal val TRANSIENT_LYRICS_UI_RETRY_DELAYS_MS = longArrayOf(1_500L, 5_000L, 15_000L)
+
 @Composable
 internal fun rememberSongWithLyrics(
     library: MusicLibrary,
     song: Song,
     nextSong: Song? = null,
     priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+    hydratorOverride: LyricsHydrationCoordinator? = null,
+    retryDelaysMs: LongArray = TRANSIENT_LYRICS_UI_RETRY_DELAYS_MS,
 ): Song {
     val lyricsDataVersion = library.lyricsDataVersion
     val context = LocalContext.current.applicationContext
     val app = context as? MicaApp
+    val hydrator = hydratorOverride ?: remember(library, app) {
+        app?.lyricsHydrationCoordinatorFor(library) ?: library.localLyricsHydrationCoordinator
+    }
     val latestSong by rememberUpdatedState(song)
     val latestNextSong by rememberUpdatedState(nextSong)
     var hydratedLyrics by remember(song.id, song.source, song.lyricsCacheRevision, lyricsDataVersion, priority) {
         mutableStateOf<HydratedLyricsPayload?>(null)
     }
     LaunchedEffect(
+        hydrator,
         song.id,
         song.source,
         song.lyricsCacheRevision,
         lyricsDataVersion,
         priority,
     ) {
-        suspend fun hydrate(target: Song): HydratedLyricsPayload {
-            val hydrated = when {
-                target.source == SongSource.REMOTE && app != null ->
-                    app.remoteLyricsRepository.songWithLyrics(target, isPrefetch = false)
-                target.source == SongSource.REMOTE -> target
-                else -> library.songWithLyrics(target, priority, isPrefetch = false)
+        suspend fun hydrateWithRetry(): HydratedLyricsPayload {
+            var attempt = 0
+            while (true) {
+                val target = latestSong
+                when (val outcome = hydrator.hydrate(target, priority, isPrefetch = false)) {
+                    is LyricsHydrationResult.Settled -> {
+                        val hydratedSong = target.copy(
+                            lyricsDocument = outcome.document,
+                            lyricsLoaded = true,
+                        )
+                        if (target.id == song.id) {
+                            logLyricsRenderInput(context, hydratedSong)
+                        }
+                        return HydratedLyricsPayload(
+                            document = outcome.document,
+                            loaded = true,
+                        )
+                    }
+                    is LyricsHydrationResult.TransientUnavailable -> {
+                        if (attempt >= retryDelaysMs.size) {
+                            return HydratedLyricsPayload(
+                                document = LyricsDocument(),
+                                loaded = false,
+                            )
+                        }
+                        hydratedLyrics = HydratedLyricsPayload(
+                            document = LyricsDocument(),
+                            loaded = false,
+                        )
+                        delay(retryDelaysMs[attempt])
+                        attempt += 1
+                    }
+                }
             }
-            if (target.id == song.id) {
-                logLyricsRenderInput(context, hydrated)
-            }
-            return HydratedLyricsPayload(
-                document = hydrated.lyricsDocument,
-                loaded = hydrated.lyricsLoaded,
-            )
         }
 
         coroutineScope {
             launch {
-                SharedLyricsMemoryCache.invalidations.collect { songIds ->
-                    if (song.id in songIds) hydratedLyrics = hydrate(latestSong)
+                hydrator.invalidations.collect { songIds ->
+                    if (song.id in songIds) hydratedLyrics = hydrateWithRetry()
                 }
             }
-            hydratedLyrics = hydrate(latestSong)
+            hydratedLyrics = hydrateWithRetry()
         }
     }
     LaunchedEffect(
+        hydrator,
         nextSong?.id,
         nextSong?.source,
         nextSong?.lyricsCacheRevision,
@@ -101,11 +131,7 @@ internal fun rememberSongWithLyrics(
         priority,
     ) {
         val upcoming = latestNextSong ?: return@LaunchedEffect
-        when {
-            upcoming.source == SongSource.REMOTE && app != null ->
-                app.remoteLyricsRepository.songWithLyrics(upcoming, isPrefetch = true)
-            upcoming.source != SongSource.REMOTE -> library.prefetchLyrics(upcoming, priority)
-        }
+        hydrator.hydrate(upcoming, priority, isPrefetch = true)
     }
     return applyHydratedLyrics(song, hydratedLyrics)
 }

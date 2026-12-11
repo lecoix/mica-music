@@ -52,70 +52,26 @@ internal object DeviceAutoSyncPublicationPlanner {
         require(sourceIdentity.source == ScanSource.DEVICE)
 
         val quarantineReason = (membershipPlan as? AutoSyncMembershipPlan.Quarantine)?.reason
-        val membershipChanges = when (membershipPlan) {
+        val initialMembershipChanges = when (membershipPlan) {
             is AutoSyncMembershipPlan.Apply -> membershipPlan.membershipChanges
             is AutoSyncMembershipPlan.Quarantine -> emptyList()
-        }.toMutableList()
-        val approvedRemovedKeys = membershipChanges
-            .mapTo(linkedSetOf(), MembershipChange::stableObjectKey)
-
-        val currentById = currentSongs.associateBy(Song::id)
-        val nextById = LinkedHashMap<String, Song>(currentById)
-        approvedRemovedKeys.forEach(nextById::remove)
-        execution.resolvedSongsByStableObjectKey.forEach { (stableKey, song) ->
-            if (stableKey in approvedRemovedKeys) return@forEach
-            if (stableKey in excludedStableObjectKeys) return@forEach
-            val preservedArtUri = song.albumArtUri ?: currentById[stableKey]?.albumArtUri
-            nextById[stableKey] = song.copy(
-                albumArtUri = preservedArtUri,
-                lyricsLoaded = false,
-            )
         }
-
-        membershipChanges += applyAutoSyncDurationFilter(nextById, currentById.keys, sourceIdentity, minDurationMs)
-        membershipChanges.mapTo(approvedRemovedKeys, MembershipChange::stableObjectKey)
-
-        val addedIds = nextById.keys
-            .filterTo(linkedSetOf()) { it !in currentById }
-        val updatedIds = nextById.keys
-            .asSequence()
-            .filter { it in currentById }
-            .filter { nextById.getValue(it) != currentById.getValue(it) }
-            .toCollection(linkedSetOf())
-        val visibleDelta = AutoSyncVisibleDelta(
-            addedIds = addedIds,
-            updatedIds = updatedIds,
-            removedStableObjectKeys = approvedRemovedKeys,
+        val merged = CatalogMergePolicy.mergeAutoSyncSnapshot(
+            sourceIdentity = sourceIdentity,
+            currentSongs = currentSongs,
+            initialMembershipChanges = initialMembershipChanges,
+            primaryResolvedSongs = execution.resolvedSongsByStableObjectKey,
+            resolvedLyricsByStableObjectKey = execution.resolvedLyricsByStableObjectKey,
+            excludedStableObjectKeys = excludedStableObjectKeys,
+            minDurationMs = minDurationMs,
         )
-        val artworkHydrationSongIds = buildSet {
-            addAll(addedIds)
-            updatedIds.forEach { stableKey ->
-                val prev = currentById[stableKey] ?: return@forEach
-                val next = nextById[stableKey] ?: return@forEach
-                val audioChanged = next.sizeBytes != prev.sizeBytes ||
-                    next.dateModifiedMs != prev.dateModifiedMs ||
-                    next.mediaUri != prev.mediaUri
-                if (next.albumArtUri.isNullOrBlank() || audioChanged) {
-                    add(stableKey)
-                }
-            }
-        }
-
-        val eligibleLyrics = execution.resolvedLyricsByStableObjectKey
-            .asSequence()
-            .filter { (stableKey, _) ->
-                stableKey in nextById &&
-                    stableKey !in approvedRemovedKeys &&
-                    stableKey !in excludedStableObjectKeys
-            }
-            .associate { it.key to it.value }
         val fullLyricsKeys = execution.fullReplaceLyricsStableObjectKeys
-        val fullLyricsToStage = eligibleLyrics.asSequence()
+        val fullLyricsToStage = merged.eligibleLyricsByStableObjectKey.asSequence()
             .filter { (stableKey, _) -> stableKey in fullLyricsKeys }
             .map { it.value }
             .sortedBy(ScannedSongLyrics::songId)
             .toList()
-        val externalLyricsToStage = eligibleLyrics.asSequence()
+        val externalLyricsToStage = merged.eligibleLyricsByStableObjectKey.asSequence()
             .filterNot { (stableKey, _) -> stableKey in fullLyricsKeys }
             .map { it.value }
             .sortedBy(ScannedSongLyrics::songId)
@@ -159,9 +115,9 @@ internal object DeviceAutoSyncPublicationPlanner {
             .filterNotTo(sortedSetOf()) { it in retryUpsertKeys }
 
         return DeviceAutoSyncPublicationPlan(
-            nextSnapshot = nextById.values.toList(),
-            visibleDelta = visibleDelta,
-            membershipChanges = membershipChanges,
+            nextSnapshot = merged.nextSnapshot,
+            visibleDelta = merged.visibleDelta,
+            membershipChanges = merged.membershipChanges,
             autoSyncStateMutation = LibraryAutoSyncStateMutation(
                 sourceIdentity = sourceIdentity,
                 checkpoints = checkpointMutation.checkpoints,
@@ -173,7 +129,7 @@ internal object DeviceAutoSyncPublicationPlanner {
             externalLyricsToStage = externalLyricsToStage,
             checkpointIncluded = checkpointIncluded,
             quarantineReason = quarantineReason,
-            artworkHydrationSongIds = artworkHydrationSongIds,
+            artworkHydrationSongIds = merged.artworkHydrationSongIds,
         )
     }
 }

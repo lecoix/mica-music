@@ -126,6 +126,16 @@ internal class WebDavSourceSync(
     suspend fun sync(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
+    ): WebDavSyncResult = sync(
+        sourceInstanceId = sourceInstanceId,
+        limit = limit,
+        bumpRevisionWhenUnchanged = true,
+    )
+
+    suspend fun sync(
+        sourceInstanceId: String,
+        limit: Int,
+        bumpRevisionWhenUnchanged: Boolean,
     ): WebDavSyncResult {
         require(limit >= 0) { "limit must not be negative" }
         val session = beginSession(sourceInstanceId, advanceCatalogRefresh = true)
@@ -136,6 +146,7 @@ internal class WebDavSourceSync(
         val published = catalogRepository.publishCatalogIfCurrent(
             token = session.operation.token,
             tracks = scan.tracks,
+            bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
         )
         if (!published) {
             throw WebDavException(

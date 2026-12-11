@@ -184,7 +184,7 @@ internal class AutoSyncPublicationAuthority(
             if (!backing.isCurrentOperationToken(token)) return null
             val field = backing.sortField
             val direction = backing.sortDirection
-            val publicationRaw = rebaseScanResultForCurrentCatalog(
+            val publicationRaw = CatalogMergePolicy.rebaseForCurrentCatalog(
                 scanned = nextSnapshot,
                 scanStartCatalog = scanStartSnapshot,
                 currentCatalog = catalog.scannedSongsSnapshot().takeIf { it.isNotEmpty() } ?: backing.songs,
@@ -247,8 +247,7 @@ internal class AutoSyncPublicationAuthority(
                 publishBlock = { _, _ ->
                     backing.activateOperationSourceAfterFinalCommit(token)
                     catalog.adoptPrepared(prepared)
-                    backing.totalSizeMb = totalSizeMb
-                    backing.hasScanned = true
+                    backing.adoptCommittedScanMetadata(totalSizeMb = totalSizeMb)
                     catalog.persistPreparedCustomOrderIfCurrent(prepared)
                 },
             )
@@ -308,39 +307,11 @@ internal fun rebaseScanResultForCurrentCatalog(
     scanStartCatalog: List<Song>,
     currentCatalog: List<Song>,
     catalogChanged: Boolean,
-): List<Song> {
-    if (!catalogChanged) return scanned
-
-    val startIds = scanStartCatalog.mapTo(HashSet(scanStartCatalog.size), Song::id)
-    val currentById = currentCatalog.associateBy(Song::id)
-    val currentIds = currentById.keys
-    val locallyRemovedIds = startIds - currentIds
-    val scannerIds = scanned.mapTo(HashSet(scanned.size), Song::id)
-
-    val rebased = ArrayList<Song>(scanned.size + currentCatalog.size)
-    scanned.forEach { scannedSong ->
-        if (scannedSong.id in locallyRemovedIds) return@forEach
-        val current = currentById[scannedSong.id]
-        rebased += if (current == null) {
-            scannedSong
-        } else {
-            scannedSong.copy(
-                coverColorArgb = current.coverColorArgb,
-                playbackUri = current.playbackUri,
-                playCount = current.playCount,
-                totalListenSeconds = current.totalListenSeconds,
-                lastPlayedAtMs = current.lastPlayedAtMs,
-                loudnessAnalysis = current.loudnessAnalysis,
-            )
-        }
-    }
-
-    currentCatalog.forEach { current ->
-        if (current.id !in startIds && current.id !in scannerIds) {
-            rebased += current
-        }
-    }
-    return rebased
-}
+): List<Song> = CatalogMergePolicy.rebaseForCurrentCatalog(
+    scanned = scanned,
+    scanStartCatalog = scanStartCatalog,
+    currentCatalog = currentCatalog,
+    catalogChanged = catalogChanged,
+)
 
 internal const val MAX_PUBLICATION_REBASE_ATTEMPTS = 2

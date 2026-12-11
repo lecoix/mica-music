@@ -71,4 +71,13 @@ interface RemoteSmbScopeDao {
         configRevision: Long,
         artworkOpaqueId: String,
     ): Boolean
+    @Query(
+        "UPDATE remote_smb_scopes SET observedConfigRevision = :toRevision " +
+            "WHERE sourceInstanceId = :sourceInstanceId AND observedConfigRevision = :fromRevision",
+    )
+    suspend fun migrateObservedConfigRevision(
+        sourceInstanceId: String,
+        fromRevision: Long,
+        toRevision: Long,
+    ): Int
 }

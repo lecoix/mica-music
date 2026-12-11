@@ -1,6 +1,8 @@
 package com.mica.music.data.remote.webdav
 
+import com.mica.music.data.DEFAULT_LYRICS_SLOT_PRIORITY
 import com.mica.music.data.LyricsDocument
+import com.mica.music.data.LyricsSlot
 import com.mica.music.data.LyricsSlots
 import com.mica.music.data.Song
 import com.mica.music.data.remote.RemoteEmbeddedLyricsLoader
@@ -25,29 +27,47 @@ internal class WebDavLyricsLoader(
         .followSslRedirects(false)
         .build(),
 ) {
-    suspend fun load(song: Song): LyricsDocument {
+    suspend fun load(
+        song: Song,
+        priority: List<LyricsSlot> = DEFAULT_LYRICS_SLOT_PRIORITY,
+    ): LyricsDocument {
         val request = requestResolver.resolve(song.id) ?: return LyricsDocument()
         val audioUrl = request.url.toHttpUrlOrNull() ?: throw IOException("Invalid WebDAV lyrics track URL")
+        val effectivePriority = priority.ifEmpty { DEFAULT_LYRICS_SLOT_PRIORITY }.distinct()
         return withContext(Dispatchers.IO) {
             val client = authenticatedClient(request)
             val audioName = song.fileName.ifBlank { audioUrl.pathSegments.lastOrNull().orEmpty() }
             val baseName = audioName.substringBeforeLast('.').trim()
-            if (baseName.isNotEmpty()) {
-                val externalTtml = firstSidecarDocument(client, audioUrl, baseName, listOf("ttml", "TTML"))
-                if (externalTtml != null) return@withContext LyricsSlots(externalTtml = externalTtml).selected()
-                val externalLrc = firstSidecarDocument(client, audioUrl, baseName, listOf("lrc", "LRC"))
-                if (externalLrc != null) return@withContext LyricsSlots(externalLrc = externalLrc).selected()
+            for (slot in effectivePriority) {
+                when (slot) {
+                    LyricsSlot.EXTERNAL_TTML -> if (baseName.isNotEmpty()) {
+                        val externalTtml = firstSidecarDocument(client, audioUrl, baseName, listOf("ttml", "TTML"))
+                        if (externalTtml != null) {
+                            return@withContext LyricsSlots(externalTtml = externalTtml).selected(listOf(LyricsSlot.EXTERNAL_TTML))
+                        }
+                    }
+                    LyricsSlot.EXTERNAL_LRC -> if (baseName.isNotEmpty()) {
+                        val externalLrc = firstSidecarDocument(client, audioUrl, baseName, listOf("lrc", "LRC"))
+                        if (externalLrc != null) {
+                            return@withContext LyricsSlots(externalLrc = externalLrc).selected(listOf(LyricsSlot.EXTERNAL_LRC))
+                        }
+                    }
+                    LyricsSlot.EMBEDDED -> {
+                        if (song.sizeBytes <= 0L) throw IOException("WebDAV embedded lyrics source size is unavailable")
+                        val embedded = WebDavSeekableByteSource(
+                            client = client,
+                            url = audioUrl,
+                            sizeBytes = song.sizeBytes,
+                        ).use { source ->
+                            embeddedLoader.load(source, song.fileName, song.metadata.playbackMimeType)
+                        }
+                        LyricsSlots(embedded = embedded).selected(listOf(LyricsSlot.EMBEDDED))
+                            .takeIf { it.lines.isNotEmpty() }
+                            ?.let { return@withContext it }
+                    }
+                }
             }
-
-            if (song.sizeBytes <= 0L) throw IOException("WebDAV embedded lyrics source size is unavailable")
-            val embedded = WebDavSeekableByteSource(
-                client = client,
-                url = audioUrl,
-                sizeBytes = song.sizeBytes,
-            ).use { source ->
-                embeddedLoader.load(source, song.fileName, song.metadata.playbackMimeType)
-            }
-            LyricsSlots(embedded = embedded).selected()
+            LyricsDocument()
         }
     }
 

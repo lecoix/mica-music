@@ -37,7 +37,7 @@ internal class LibraryCacheLoader(
             return null
         }
         // Claim a publication generation so a concurrent scan/clear can invalidate this hydrate.
-        val generation = ++backing.scanGeneration
+        val generation = backing.advanceLibraryGeneration()
         backing.isLoadingCachedLibrary = true
         try {
             val (persistedState, cached) = withContext(backing.ioDispatcher) {
@@ -47,9 +47,7 @@ internal class LibraryCacheLoader(
                 backing.withPublicationGenerationIfCurrent(generation) {
                     backing.restorePersistedState(persistedState)
                     backing.catalog.clearCatalog()
-                    backing.hasScanned = false
-                    backing.totalSizeMb = 0
-                    backing.lastScanAtMs = null
+                    backing.adoptClearedCatalogMetadata()
                 }
                 return null
             }
@@ -154,11 +152,11 @@ internal class LibraryCacheLoader(
             val adopted = backing.withPublicationGenerationIfCurrent(generation) {
                 backing.restorePersistedState(effectiveState)
                 catalog.adoptPrepared(prepared)
-                backing.totalSizeMb = cached.totalSizeMb
-                backing.lastScanAtMs = cached.lastScanAtMs
-                backing.lastScanSource = cached.lastScanSource
-                backing.hasScanned = true
-                backing.lastScanError = null
+                backing.adoptCachedCatalogMetadata(
+                    totalSizeMb = cached.totalSizeMb,
+                    lastScanAtMs = cached.lastScanAtMs,
+                    lastScanSource = cached.lastScanSource,
+                )
                 catalog.persistPreparedCustomOrderIfCurrent(prepared)
                 true
             } ?: false

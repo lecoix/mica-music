@@ -293,6 +293,98 @@ class RemoteCatalogRepositoryTest {
         )
     }
 
+    @Test
+    fun backgroundNoOpPublishPreservesCatalogRevisionWhileUpdatingLastSyncTimestamp() = runTest {
+        val source = source("nav-auto")
+        repository.upsertSource(source)
+        val initialToken = repository.beginCatalogRefresh(source.id)!!.token
+        val tracks = listOf(track(source.id, "song-1"), track(source.id, "song-2"))
+
+        assertTrue(
+            repository.publishCatalogIfCurrent(
+                token = initialToken,
+                tracks = tracks,
+                syncedAtMs = 1_000L,
+                bumpRevisionWhenUnchanged = false,
+            ),
+        )
+        val afterFirst = repository.sourceStatus(source.id)!!
+        assertEquals(1L, afterFirst.catalogRevision)
+        assertEquals(1_000L, afterFirst.lastSyncAtMs)
+
+        // Periodic 6h automatic sync observes exact same tracks: must NOT bump catalogRevision.
+        val unchangedToken = repository.beginCatalogRefresh(source.id)!!.token
+        assertTrue(
+            repository.publishCatalogIfCurrent(
+                token = unchangedToken,
+                tracks = tracks,
+                syncedAtMs = 25_000L,
+                bumpRevisionWhenUnchanged = false,
+            ),
+        )
+        val afterNoOp = repository.sourceStatus(source.id)!!
+        assertEquals(1L, afterNoOp.catalogRevision)
+        assertEquals(25_000L, afterNoOp.lastSyncAtMs)
+
+        // Actual track modification bumps catalogRevision even on automatic sync.
+        val changedToken = repository.beginCatalogRefresh(source.id)!!.token
+        assertTrue(
+            repository.publishCatalogIfCurrent(
+                token = changedToken,
+                tracks = listOf(track(source.id, "song-1", title = "Retitled"), track(source.id, "song-2")),
+                syncedAtMs = 50_000L,
+                bumpRevisionWhenUnchanged = false,
+            ),
+        )
+        assertEquals(2L, repository.sourceStatus(source.id)!!.catalogRevision)
+    }
+
+    @Test
+    fun smbRenameToggleAndCredentialRotationPreserveFolderScopeMetadataAndFenceStaleTokens() = runTest {
+        val source = RemoteSourceInstance(
+            id = "smb-nas",
+            type = RemoteSourceType.SMB,
+            displayName = "Living Room NAS",
+            endpoint = "smb://192.168.1.10/Music",
+            credentialRef = "cred-v1",
+        )
+        repository.upsertSource(source)
+        val initialToken = repository.beginOperation(source.id)!!.token
+        val indexedTrack = track(source.id, "Lossless/Track01.flac").copy(contentRevision = "mtime-1")
+
+        assertTrue(
+            repository.replaceSmbFolderScopeIfCurrent(
+                token = initialToken,
+                relativeDirectory = "Lossless",
+                includeSubdirectories = true,
+                tracks = listOf(indexedTrack),
+            ),
+        )
+
+        // Rename + disable/re-enable + rotate credentials on the same SMB endpoint.
+        repository.upsertSource(source.copy(displayName = "Bedroom NAS"))
+        repository.upsertSource(source.copy(displayName = "Bedroom NAS", enabled = false))
+        val finalSnapshot = repository.upsertSource(
+            source.copy(displayName = "Bedroom NAS", enabled = true, credentialRef = "cred-v2"),
+        )
+        assertEquals(4L, finalSnapshot.configRevision)
+
+        // Stale token from before edits must still be fenced.
+        assertEquals(null, repository.reusableSmbTracksIfCurrent(initialToken, listOf(indexedTrack.ref)))
+
+        // Current token on the same endpoint must retain reusable SMB metadata and artwork authorization.
+        val currentToken = repository.beginOperation(source.id)!!.token
+        val reusable = repository.reusableSmbTracksIfCurrent(currentToken, listOf(indexedTrack.ref))
+        assertEquals(indexedTrack, reusable?.get(indexedTrack.ref.opaqueTrackId))
+        assertEquals(
+            0L,
+            repository.artworkCatalogRevisionIfPublishedForConfig(
+                RemoteArtworkRef(source.id, indexedTrack.artworkOpaqueId),
+                sourceConfigRevision = currentToken.configRevision,
+            ),
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun catalogPublicationRejectsMixedSourceTracks() = runTest {
         val source = source("nav-1")

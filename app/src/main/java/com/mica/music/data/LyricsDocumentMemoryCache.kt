@@ -1,6 +1,5 @@
 package com.mica.music.data
 
-import android.util.LruCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,33 +15,57 @@ internal data class LyricsCacheKey(
 )
 
 internal class LyricsDocumentMemoryCache(
-    maxBytes: Int = MAX_BYTES,
+    private val maxBytes: Int = MAX_BYTES,
 ) {
+    private val lock = Any()
     private val minimumEntryBytes = (maxBytes / MAX_ENTRIES).coerceAtLeast(1)
-    private val cache = object : LruCache<LyricsCacheKey, LyricsDocument>(maxBytes) {
-        override fun sizeOf(key: LyricsCacheKey, value: LyricsDocument): Int =
-            value.estimatedRetainedBytes().coerceAtLeast(minimumEntryBytes)
+    private val entries = LinkedHashMap<LyricsCacheKey, LyricsDocument>(16, 0.75f, true)
+    private var currentBytes = 0
+
+    private fun entrySizeBytes(value: LyricsDocument): Int =
+        value.estimatedRetainedBytes().coerceAtLeast(minimumEntryBytes)
+
+    fun get(key: LyricsCacheKey): LyricsDocument? = synchronized(lock) {
+        entries[key]
     }
 
-    fun get(key: LyricsCacheKey): LyricsDocument? = cache.get(key)
-
-    fun put(key: LyricsCacheKey, document: LyricsDocument) {
-        cache.put(key, document)
+    fun put(key: LyricsCacheKey, document: LyricsDocument) = synchronized(lock) {
+        entries.remove(key)?.let { previous ->
+            currentBytes -= entrySizeBytes(previous)
+        }
+        val addedBytes = entrySizeBytes(document)
+        entries[key] = document
+        currentBytes += addedBytes
+        while (currentBytes > maxBytes && entries.isNotEmpty()) {
+            val eldest = entries.entries.iterator().next()
+            entries.remove(eldest.key)
+            currentBytes -= entrySizeBytes(eldest.value)
+        }
     }
 
-    fun removeSongs(songIds: Set<String>) {
-        cache.snapshot().keys
-            .filter { it.songId in songIds }
-            .forEach(cache::remove)
+    fun removeSongs(songIds: Set<String>) = synchronized(lock) {
+        val iterator = entries.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.key.songId in songIds) {
+                currentBytes -= entrySizeBytes(entry.value)
+                iterator.remove()
+            }
+        }
     }
 
-    fun songIds(): Set<String> = cache.snapshot().keys.mapTo(mutableSetOf(), LyricsCacheKey::songId)
+    fun songIds(): Set<String> = synchronized(lock) {
+        entries.keys.mapTo(mutableSetOf(), LyricsCacheKey::songId)
+    }
 
-    fun clear() = cache.evictAll()
+    fun clear() = synchronized(lock) {
+        entries.clear()
+        currentBytes = 0
+    }
 
-    internal fun sizeBytes(): Int = cache.size()
+    internal fun sizeBytes(): Int = synchronized(lock) { currentBytes }
 
-    internal fun entryCount(): Int = cache.snapshot().size
+    internal fun entryCount(): Int = synchronized(lock) { entries.size }
 
     companion object {
         const val MAX_BYTES: Int = 16 * 1024 * 1024

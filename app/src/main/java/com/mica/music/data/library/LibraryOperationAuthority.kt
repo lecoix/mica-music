@@ -60,7 +60,7 @@ internal class LibraryOperationAuthority(
             return@withLock null
         }
         val currentFingerprint = LibraryScanSettings.configFingerprint(backing.context)
-        val generation = ++backing.scanGeneration
+        val generation = backing.advanceLibraryGeneration()
         backing.configFingerprint = currentFingerprint
         LibraryOperationToken(
             libraryGeneration = generation,
@@ -101,7 +101,7 @@ internal class LibraryOperationAuthority(
             pending
         }
 
-        val generation = ++backing.scanGeneration
+        val generation = backing.advanceLibraryGeneration()
         backing.configFingerprint = currentFingerprint
         LibraryOperationToken(
             libraryGeneration = generation,

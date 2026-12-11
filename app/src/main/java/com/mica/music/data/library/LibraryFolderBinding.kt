@@ -262,11 +262,7 @@ internal class LibraryFolderBinding(
                 backing.restorePersistedState(clearedState)
                 backing.catalog.clearCatalog()
                 com.mica.music.data.SharedLyricsMemoryCache.clear()
-                backing.hasScanned = false
-                backing.totalSizeMb = 0
-                backing.lastScanAtMs = null
-                backing.lastScanError = null
-                backing.lastScanSyncSummary = null
+                backing.adoptClearedCatalogMetadata()
             },
         ) ?: return
         if (clearedSongIds.isNotEmpty() && backing.isActiveGeneration(clearedGeneration)) {

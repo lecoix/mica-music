@@ -76,10 +76,13 @@ internal class MusicLibraryBacking(
      */
     @Volatile
     var scanGeneration = 0
+        private set
     @Volatile
     var releaseRequested = false
+        private set
     @Volatile
     var released = false
+        private set
     /** Serializes long-running library operations. Scanner/provider IO is allowed under this lock. */
     val operationExecutionMutex = Mutex()
     private val lifecycleLock = Any()
@@ -98,12 +101,19 @@ internal class MusicLibraryBacking(
     var songs by mutableStateOf<List<Song>>(emptyList())
         private set
     var songIds by mutableStateOf<List<String>>(emptyList())
+        private set
     var catalogRevision by mutableLongStateOf(0L)
+        private set
     var shadowAuthorityRevision by mutableLongStateOf(0L)
+        private set
     var presentationRevision by mutableLongStateOf(0L)
+        private set
     var queueMetadataRevision by mutableLongStateOf(0L)
+        private set
     var libraryChangeRevision by mutableLongStateOf(0L)
+        private set
     var lastLibraryChangeSet by mutableStateOf<LibraryChangeSet?>(null)
+        private set
     var lyricsDataVersion by mutableIntStateOf(scanEnvironment.lyricsParserVersion())
     var sortField by mutableStateOf(SongSortField.TITLE)
     var sortDirection by mutableStateOf(SortDirection.ASC)
@@ -240,9 +250,131 @@ internal class MusicLibraryBacking(
 
     fun replaceSongs(value: List<Song>) {
         songs = value
+        songIds = value.map { it.id }
         songsById.clear()
         value.associateByTo(songsById, Song::id)
     }
+
+    fun advanceLibraryGeneration(): Int = ++scanGeneration
+
+    fun recordPresentationMutation() {
+        presentationRevision++
+    }
+
+    fun recordCatalogMutation(notifyQueueMetadata: Boolean = false) {
+        catalogRevision++
+        if (notifyQueueMetadata) {
+            queueMetadataRevision++
+        }
+    }
+
+    fun recordQueueMetadataMutation() {
+        queueMetadataRevision++
+    }
+
+    fun publishVisibleCatalogState(
+        list: List<Song>,
+        fastScrollIndex: com.mica.music.data.FastScrollIndex?,
+        catalogChanged: Boolean,
+        shadowAuthorityChanged: Boolean,
+        queueMetadataChanged: Boolean,
+    ) {
+        if (catalogChanged) {
+            catalogRevision++
+            if (shadowAuthorityChanged) {
+                shadowAuthorityRevision++
+            }
+        }
+        if (queueMetadataChanged) {
+            queueMetadataRevision++
+        }
+        replaceSongs(list)
+        songFastScrollLabels = fastScrollIndex?.labels
+        songFastScrollSectionTargets = fastScrollIndex?.sectionTargets
+    }
+
+    fun publishLibraryChangeSet(
+        cause: LibraryOperationCause,
+        addedIds: Set<String> = emptySet(),
+        updatedIds: Set<String> = emptySet(),
+        membershipChanges: List<MembershipChange> = emptyList(),
+    ): LibraryChangeSet {
+        val revision = ++libraryChangeRevision
+        return LibraryChangeSet(
+            libraryRevision = revision,
+            cause = cause,
+            addedIds = addedIds,
+            updatedIds = updatedIds,
+            membershipChanges = membershipChanges,
+        ).also { changeSet ->
+            lastLibraryChangeSet = changeSet
+        }
+    }
+
+    fun adoptCommittedAutoSyncChangeSet(changeSet: LibraryChangeSet) {
+        check(changeSet.libraryRevision == libraryChangeRevision + 1L) {
+            "Expected auto-sync change set revision ${libraryChangeRevision + 1L}, got ${changeSet.libraryRevision}"
+        }
+        libraryChangeRevision = changeSet.libraryRevision
+        lastLibraryChangeSet = changeSet
+    }
+
+    fun beginScanProgress(userVisible: Boolean, initialLabel: String = "正在读取歌曲列表…") {
+        isScanning = true
+        isUserVisibleScanning = userVisible
+        if (userVisible) {
+            lastScanError = null
+            scanProgressLabel = initialLabel
+        }
+    }
+
+    fun endScanProgress(userVisible: Boolean) {
+        isScanning = false
+        isUserVisibleScanning = false
+        if (userVisible) {
+            scanProgressLabel = null
+        }
+    }
+
+    fun adoptCommittedScanMetadata(
+        totalSizeMb: Int,
+        userScanMetadata: UserScanPublicationMetadata? = null,
+    ) {
+        this.totalSizeMb = totalSizeMb
+        hasScanned = true
+        if (userScanMetadata != null) {
+            lastScanAtMs = userScanMetadata.scanAtMs
+            lastScanSource = userScanMetadata.source
+            lastScanError = null
+            lastScanSyncSummary = userScanMetadata.syncSummary
+        }
+    }
+
+    fun adoptCachedCatalogMetadata(
+        totalSizeMb: Int,
+        lastScanAtMs: Long,
+        lastScanSource: ScanSource,
+    ) {
+        this.totalSizeMb = totalSizeMb
+        this.lastScanAtMs = lastScanAtMs
+        this.lastScanSource = lastScanSource
+        hasScanned = true
+        lastScanError = null
+    }
+
+    fun adoptClearedCatalogMetadata() {
+        hasScanned = false
+        totalSizeMb = 0
+        lastScanAtMs = null
+        lastScanError = null
+        lastScanSyncSummary = null
+    }
+
+    internal data class UserScanPublicationMetadata(
+        val scanAtMs: Long,
+        val source: ScanSource,
+        val syncSummary: String?,
+    )
 
     fun replaceSongAt(index: Int, value: Song) {
         val previousId = songs[index].id

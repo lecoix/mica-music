@@ -6,6 +6,7 @@ import com.mica.music.data.LyricTextRole
 import com.mica.music.data.LyricsDocument
 import com.mica.music.data.LyricsFormat
 import com.mica.music.data.LyricsOrigin
+import com.mica.music.data.LyricsSlot
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
 import com.mica.music.data.TrackMetadata
@@ -125,11 +126,60 @@ class SmbLyricsTransportTest {
         assertEquals(LyricsOrigin.EMBEDDED, embeddedDoc.origin)
         assertEquals(0, embeddedSession.visitCalls)
         assertEquals(
-            listOf("Library\\Album\\Song.ttml", "Library\\Album\\Song.lrc"),
+            listOf(
+                "Library\\Album\\Song.ttml",
+                "Library\\Album\\Song.TTML",
+                "Library\\Album\\Song.lrc",
+                "Library\\Album\\Song.LRC",
+            ),
             embeddedSession.probedPaths,
         )
         assertTrue(audioFile.closed)
         assertTrue(embeddedSession.closed)
+    }
+
+    @Test
+    fun directOpenLookupFindsUppercaseSidecarExtensionsAndHonorsCustomSlotPriority() = runTest {
+        val upperLrcFile = FakeFile("[00:01.00]Uppercase LRC".encodeToByteArray())
+        val upperTtmlFile = FakeFile(
+            """<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1s" end="2s">Uppercase TTML</p></div></body></tt>"""
+                .encodeToByteArray(),
+        )
+        val audioFile = FakeFile(byteArrayOf(1, 2, 3, 4))
+
+        // Case-sensitive Linux Samba share with uppercase .LRC only
+        val lrcSession = DirectOpenFakeSession(
+            files = mapOf("Library\\Album\\Song.LRC" to upperLrcFile),
+        )
+        val lrcLoader = SmbLyricsLoader(
+            requestResolver = SmbPlaybackRequestResolver { request() },
+            embeddedLoader = RemoteEmbeddedLyricsLoader { _, _, _ -> error("Embedded must not run") },
+            sessionFactory = SmbSessionFactory { _, _ -> lrcSession },
+        )
+        val lrcDoc = lrcLoader.load(song())
+        assertEquals(LyricsFormat.LRC, lrcDoc.format)
+        assertEquals("Uppercase LRC", lrcDoc.lines.single().parts.single().text)
+        assertEquals(0, lrcSession.visitCalls)
+
+        // Custom user priority: EMBEDDED > EXTERNAL_LRC > EXTERNAL_TTML
+        val prioritySession = DirectOpenFakeSession(
+            files = mapOf(
+                "Library\\Album\\Song.TTML" to upperTtmlFile,
+                "Library\\Album\\Song.flac" to audioFile,
+            ),
+        )
+        val priorityLoader = SmbLyricsLoader(
+            requestResolver = SmbPlaybackRequestResolver { request() },
+            embeddedLoader = RemoteEmbeddedLyricsLoader { _, _, _ -> embeddedDocument() },
+            sessionFactory = SmbSessionFactory { _, _ -> prioritySession },
+        )
+        val prioritized = priorityLoader.load(
+            song = song(),
+            priority = listOf(LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_LRC, LyricsSlot.EXTERNAL_TTML),
+        )
+        assertEquals(LyricsOrigin.EMBEDDED, prioritized.origin)
+        assertEquals("Embedded line", prioritized.lines.single().parts.single().text)
+        assertTrue(prioritySession.probedPaths.isEmpty())
     }
 
     private fun request() = SmbPlaybackRequest(

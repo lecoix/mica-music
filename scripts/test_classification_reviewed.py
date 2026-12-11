@@ -735,3 +735,23 @@ REVIEWED_TEST_CATEGORIES.update({
     ('SmbStagedFolderIndexTest', 'removedScopeCannotBeRecreatedByOldProbe'): ARCHITECTURE_CONTRACT,
     ('SmbStagedLoadingRealDeviceTest', 'comparePublicationTimes'): IMPLEMENTATION_VERIFICATION,
 })
+
+# Review pass 10: Backfill unreviewed post-57f3b989 suites + Phase 1 architectural deepening
+REVIEWED_SUITE_CATEGORIES.update({
+    "MultiFolderSafLibraryTest": BEHAVIOR_CONTRACT,
+    "LyricsDisplayProjectionSemanticTest": BEHAVIOR_CONTRACT,
+    "ServiceColdRestoreInterleavingTest": BEHAVIOR_CONTRACT,
+})
+
+REVIEWED_TEST_CATEGORIES.update({
+    ('ProcessLibraryOwnerTest', 'localLibraryContinuesReceivingLivePlayStatsAfterMainViewModelAttachAndClear'): BEHAVIOR_CONTRACT,
+    ('ProcessLibraryOwnerTest', 'manifestDeclaresSingleTaskLaunchModeForMicaMainActivity'): ARCHITECTURE_CONTRACT,
+    ('ProcessLibraryOwnerTest', 'multipleMainViewModelsShareSingleProcessMusicLibraryAndClearDoesNotReleaseIt'): ARCHITECTURE_CONTRACT,
+    ('ProcessLibraryOwnerTest', 'overlappingMainActivityStartStopKeepsForegroundActiveUntilLastActivityStops'): ARCHITECTURE_CONTRACT,
+    ('ProcessLibraryOwnerTest', 'singleFlightBootstrapRunsOnceAcrossCallersAndAllowsRetryOnlyAfterFailure'): ARCHITECTURE_CONTRACT,
+    ('LyricsHydrationCoordinatorTest', 'unifiesTransientLocalAndRemoteRoutingThroughSingleCacheSeam'): ARCHITECTURE_CONTRACT,
+    ('LyricsHydrationCoordinatorTest', 'staleInFlightLoadInvalidatedBeforeReturnCannotPoisonUpdatedLyrics'): BEHAVIOR_CONTRACT,
+    ('LyricsHydrationCoordinatorTest', 'uncommittedNullLocalSongDoesNotPoisonCacheBeforeCommitCompletes'): BEHAVIOR_CONTRACT,
+    ('MicaAppTest', 'compositionRootWiresSingleLyricsCoordinatorAndTransientArtworkRecoveryAcrossSurfaces'): ARCHITECTURE_CONTRACT,
+    ('MicaAppTest', 'shuffleSessionFingerprintPreservesLengthPrefixedBoundaryDeterminism'): BEHAVIOR_CONTRACT,
+})
