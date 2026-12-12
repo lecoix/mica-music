@@ -67,7 +67,6 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistCoverImporter
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
-import com.mica.music.data.SongSorter
 import com.mica.music.data.SongLyricsOffsetStore
 import com.mica.music.data.UserPlaylist
 import com.mica.music.lyrics.LyricsDisplayOptions
@@ -80,7 +79,6 @@ import com.mica.music.ui.components.MiniPlayer
 import com.mica.music.ui.components.MicaSnackbarHost
 import com.mica.music.ui.components.miniPlayerText
 import com.mica.music.ui.components.rememberSongWithLyrics
-import com.mica.music.ui.components.rememberLibrarySearchResults
 import com.mica.music.ui.components.SongMenuAction
 import com.mica.music.ui.components.homeDrawerWidth
 import com.mica.music.ui.components.miniPlayerListClearance
@@ -92,6 +90,7 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.micaAppBackground
 import com.mica.music.util.DiagnosticLog
 import com.mica.music.util.openAppSettings
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -132,8 +131,8 @@ fun HomeScreen(
     }
     var drawerOpen by remember { mutableStateOf(false) }
     var sortSheetOpen by remember { mutableStateOf(false) }
-    var remoteSortField by remember { mutableStateOf(LibraryBrowseSettings.remoteSongSortField(context)) }
-    var remoteSortDirection by remember { mutableStateOf(LibraryBrowseSettings.remoteSongSortDirection(context)) }
+    val preferences = remember(context) { HomeSortPreferences(context) }
+    var remoteSort by remember(preferences) { mutableStateOf(preferences.remoteSort()) }
     var overlay by remember { mutableStateOf(HomeOverlayState()) }
     var coverSongPickerPlaylistId by remember { mutableStateOf<String?>(null) }
     var pendingCoverImportPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -148,34 +147,23 @@ fun HomeScreen(
     var remoteBrowserRefreshRequestKey by remember { mutableIntStateOf(0) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val homeController = rememberHomeScreenController(library, playlistStore)
-    val sortedRemoteSongs = remember(remoteSongs, remoteSortField, remoteSortDirection) {
-        SongSorter.sort(remoteSongs, remoteSortField, remoteSortDirection)
-    }
-    val searchResults = rememberLibrarySearchResults(
-        query = if (uiState.searchOpen) uiState.searchQuery else "",
-        library = library,
-        remoteSongs = remoteSongs,
-    )
-    val remoteSongsById = remember(remoteSongs, selectedRemoteSongs) { (remoteSongs + selectedRemoteSongs).associateBy { it.id } }
-    val availablePlaylistSongs = remember(library.songs, remoteSongs, selectedRemoteSongs) {
-        mergedBrowseSongs(library.songs, remoteSongs + selectedRemoteSongs)
-    }
-    val recentSongs = remember(library.songs, remoteSongs) {
-        recentSongsForPresentation(
-            localSongs = library.songs,
-            remoteSongs = remoteSongs,
+    val locale = Locale.getDefault()
+    val shell = remember(library, library.songs, remoteSongs, selectedRemoteSongs, library.artistSplitRevision, locale) {
+        HomeShellStateHolder(
+            library.songs, remoteSongs, selectedRemoteSongs,
+            library::songById, library::searchSongs, locale,
         )
     }
-    val resolvePlaylistSong: (String) -> Song? = { songId ->
-        library.songById(songId) ?: remoteSongsById[songId] ?: com.mica.music.data.remote.unavailableRemoteSong(songId)
-    }
+    val query = if (uiState.searchOpen) uiState.searchQuery else ""
+    val searchResults = remember(shell, query) { shell.search(query) }
+    val resolvePlaylistSong = remember(shell) { shell::resolvePlaylistSong }
     val activity = context as ComponentActivity
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val appName = stringResource(R.string.app_name)
     val songListState = rememberLazyListState()
     val remoteListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    LaunchedEffect(remoteSortField, remoteSortDirection) {
+    LaunchedEffect(remoteSort) {
         remoteListState.scrollToItem(0)
     }
     var pendingLocateSongId by remember { mutableStateOf<String?>(null) }
@@ -212,7 +200,7 @@ fun HomeScreen(
                 val raw = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 } ?: error("无法读取歌单 JSON")
-                playlistStore.importPlaylistJson(raw, availablePlaylistSongs)
+                playlistStore.importPlaylistJson(raw, shell.playlistSongs)
             }
             result.fold(
                 onSuccess = { imported ->
@@ -339,34 +327,22 @@ fun HomeScreen(
     }
 
     fun handlePlaylistAction(playlist: UserPlaylist, action: PlaylistOverviewAction) {
-        when (action) {
-            PlaylistOverviewAction.OPEN -> {
+        when (val effect = shell.playlistAction(action, playlist, currentNavigationSnapshot(), overlay)) {
+            is PlaylistEffect.Open -> {
                 drawerOpen = false
-                applyNavigationSnapshot(
-                    navigateToPlaylistFromOverview(
-                        snapshot = currentNavigationSnapshot(),
-                        playlistId = playlist.id,
-                    ),
-                )
+                applyNavigationSnapshot(effect.navigation)
             }
-            PlaylistOverviewAction.RENAME -> {
-                overlay = homeController.requestRenamePlaylist(overlay, playlist.id)
-            }
-            PlaylistOverviewAction.CHOOSE_SONG_COVER -> {
-                coverSongPickerPlaylistId = playlist.id
-            }
-            PlaylistOverviewAction.IMPORT_COVER -> {
-                pendingCoverImportPlaylistId = playlist.id
+            is PlaylistEffect.Show -> overlay = effect.overlay
+            is PlaylistEffect.ChooseCover -> coverSongPickerPlaylistId = effect.id
+            is PlaylistEffect.ImportCover -> {
+                pendingCoverImportPlaylistId = effect.id
                 coverImportLauncher.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
             }
-            PlaylistOverviewAction.EXPORT -> {
-                pendingExportPlaylistId = playlist.id
-                playlistExportLauncher.launch("${playlist.name}.json")
-            }
-            PlaylistOverviewAction.DELETE -> {
-                overlay = homeController.requestDeletePlaylist(overlay, playlist.id)
+            is PlaylistEffect.Export -> {
+                pendingExportPlaylistId = effect.id
+                playlistExportLauncher.launch(effect.fileName)
             }
         }
     }
@@ -426,13 +402,9 @@ fun HomeScreen(
     val browseSort = uiState.browseSort
 
     fun updateBrowseSort(updated: HomeBrowseSortState) {
-        val modeChanged = updated.folderBrowseMode != uiState.browseSort.folderBrowseMode
-        uiState = uiState.copy(
-            browseSort = updated,
-            browseDestination = if (modeChanged) BrowseDestination.Root else uiState.browseDestination,
-            folderVisibleDepth = if (modeChanged) 0 else uiState.folderVisibleDepth,
-            folderVisibleScope = if (modeChanged) emptyList() else uiState.folderVisibleScope,
-        )
+        val next = shell.updateBrowseSort(uiState, updated)
+        preferences.saveBrowse(uiState.browseSort, next.browseSort)
+        uiState = next
     }
 
     LaunchedEffect(library.lastScanSyncSummary) {
@@ -672,10 +644,10 @@ fun HomeScreen(
             section = uiState.section,
             browseDestination = visibleBrowseDestination,
             library = library,
-            recentSongCount = recentSongs.size,
-            remoteSongs = sortedRemoteSongs,
-            remoteSortField = remoteSortField,
-            remoteSortDirection = remoteSortDirection,
+            shell = shell,
+            remoteSongs = remoteSongs,
+            remoteSortField = remoteSort.field,
+            remoteSortDirection = remoteSort.direction,
             activePlaylistId = uiState.activePlaylistId,
             playlistSongCount = activePlaylistSongCount,
             playlistSortField = activePlaylist?.sortField,
@@ -1043,7 +1015,6 @@ fun HomeScreen(
 
             HomeSortSheets(
                 visible = sortSheetOpen,
-                context = context,
                 section = uiState.section,
                 isAlbumRootSort = isAlbumRootSort,
                 isArtistRootSort = isArtistRootSort,
@@ -1052,15 +1023,22 @@ fun HomeScreen(
                 browseSort = browseSort,
                 onBrowseSortChange = ::updateBrowseSort,
                 library = library,
-                playlistStore = playlistStore,
-                activePlaylistId = uiState.activePlaylistId,
+                onSongSortChange = { field, direction ->
+                    val id = uiState.activePlaylistId
+                    if (isPlaylistSort && id != null) {
+                        scope.launch { playlistStore.updateSort(id, field, direction) }
+                    } else {
+                        shell.customOrderLock(field, library.sortField, library.customSongOrderLocked)
+                            ?.let { library.updateCustomSongOrderLocked(it) }
+                        library.updateSort(field, direction)
+                    }
+                },
                 playlistSortField = activePlaylist?.sortField,
                 playlistSortDirection = activePlaylist?.sortDirection,
-                remoteSortField = remoteSortField,
-                remoteSortDirection = remoteSortDirection,
+                remoteSortField = remoteSort.field,
+                remoteSortDirection = remoteSort.direction,
                 onRemoteSortChange = { field, direction ->
-                    remoteSortField = field
-                    remoteSortDirection = direction
+                    remoteSort = RemoteSongSort(field, direction).also(preferences::saveRemote)
                 },
                 onDismiss = { sortSheetOpen = false },
                 onMultiSelectClick = ::openSongMultiSelect,
@@ -1134,7 +1112,7 @@ fun HomeScreen(
                     )
                     HomePaneKey.Remote -> RemoteLibraryPane(
                         playerOverlayOpen = playerOverlayOpen,
-                        songs = sortedRemoteSongs,
+                        songs = remember(remoteSongs, remoteSort) { shell.sortedRemoteSongs(remoteSort) },
                         currentSongId = currentSong?.id,
                         isPlaying = playbackState.isPlaying,
                         onQueueSongClick = onQueueSongClick,
@@ -1184,7 +1162,7 @@ fun HomeScreen(
                         playlistId = key.id,
                         playlistStore = playlistStore,
                         library = library,
-                        remoteSongs = remoteSongs,
+                        shell = shell,
                         currentSongId = currentSong?.id,
                         isPlaying = playbackState.isPlaying,
                         onQueueSongs = playbackActions.setQueue,
@@ -1210,6 +1188,7 @@ fun HomeScreen(
                             )
                         },
                         library = library,
+                        shell = shell,
                         currentSongId = currentSong?.id,
                         isPlaying = playbackState.isPlaying,
                         onQueueSongClick = onQueueSongClick,
@@ -1222,29 +1201,10 @@ fun HomeScreen(
                         },
                         onSongOpenMenu = ::openSongActionMenu,
                         onAlbumClick = ::openAlbumBrowse,
-                        albumSortField = uiState.browseSort.albumSortField,
-                        albumSortDirection = uiState.browseSort.albumSortDirection,
-                        albumGridColumns = uiState.browseSort.albumGridColumns,
+                        browseSort = browseSort,
+                        onBrowseSortChange = ::updateBrowseSort,
                         browseListInfoVisibility = uiSettings.browseListInfoVisibility,
                         songListInfoVisibility = uiSettings.songListInfoVisibility,
-                        onAlbumGridColumnsChange = { columns ->
-                            val normalized = columns.coerceIn(1, 4)
-                            uiState = uiState.copy(
-                                browseSort = uiState.browseSort.copy(albumGridColumns = normalized),
-                            )
-                            LibraryBrowseSettings.setAlbumBrowseGridColumns(context, normalized)
-                        },
-                        artistSortField = uiState.browseSort.artistSortField,
-                        artistSortDirection = uiState.browseSort.artistSortDirection,
-                        artistGridColumns = uiState.browseSort.artistGridColumns,
-                        onArtistGridColumnsChange = { columns ->
-                            val normalized = columns.coerceIn(1, 4)
-                            uiState = uiState.copy(
-                                browseSort = uiState.browseSort.copy(artistGridColumns = normalized),
-                            )
-                            LibraryBrowseSettings.setArtistBrowseGridColumns(context, normalized)
-                        },
-                        folderBrowseMode = uiState.browseSort.folderBrowseMode,
                         artistListState = artistListState,
                         artistGridState = artistGridState,
                         albumListState = albumListState,
@@ -1262,8 +1222,7 @@ fun HomeScreen(
                             )
                         },
                         library = library,
-                        remoteSongs = remoteSongs,
-                        recentSongs = recentSongs,
+                        shell = shell,
                         currentSongId = currentSong?.id,
                         isPlaying = playbackState.isPlaying,
                         onQueueSongClick = onQueueSongClick,
@@ -1276,28 +1235,10 @@ fun HomeScreen(
                         },
                         onSongOpenMenu = ::openSongActionMenu,
                         onAlbumClick = ::openAlbumBrowse,
-                        albumSortField = uiState.browseSort.albumSortField,
-                        albumSortDirection = uiState.browseSort.albumSortDirection,
-                        albumGridColumns = uiState.browseSort.albumGridColumns,
+                        browseSort = browseSort,
+                        onBrowseSortChange = ::updateBrowseSort,
                         browseListInfoVisibility = uiSettings.browseListInfoVisibility,
                         songListInfoVisibility = uiSettings.songListInfoVisibility,
-                        onAlbumGridColumnsChange = { columns ->
-                            val normalized = columns.coerceIn(1, 4)
-                            uiState = uiState.copy(
-                                browseSort = uiState.browseSort.copy(albumGridColumns = normalized),
-                            )
-                            LibraryBrowseSettings.setAlbumBrowseGridColumns(context, normalized)
-                        },
-                        artistSortField = uiState.browseSort.artistSortField,
-                        artistSortDirection = uiState.browseSort.artistSortDirection,
-                        artistGridColumns = uiState.browseSort.artistGridColumns,
-                        onArtistGridColumnsChange = { columns ->
-                            val normalized = columns.coerceIn(1, 4)
-                            uiState = uiState.copy(
-                                browseSort = uiState.browseSort.copy(artistGridColumns = normalized),
-                            )
-                            LibraryBrowseSettings.setArtistBrowseGridColumns(context, normalized)
-                        },
                         artistListState = artistListState,
                         artistGridState = artistGridState,
                         albumListState = albumListState,

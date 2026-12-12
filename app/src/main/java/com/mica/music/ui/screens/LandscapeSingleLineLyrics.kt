@@ -35,8 +35,7 @@ internal fun LandscapeSingleLineLyrics(
     modifier: Modifier = Modifier,
 ) {
     val lyrics = renderState.lyrics
-    val displayIndex = renderState.activeLineIndex
-        .coerceIn(0, lyrics.lastIndex.coerceAtLeast(0))
+    val displayIndex = LyricsSurfaceModel(renderState).displayIndex
     val textStyle = rememberLyricUniformStyle().copy(
         fontSize = 15.sp,
         lineHeight = 20.sp,

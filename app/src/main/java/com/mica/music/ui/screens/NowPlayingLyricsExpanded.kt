@@ -29,7 +29,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,7 +61,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.mica.music.data.LyricDisplayRows
-import com.mica.music.data.LyricLine
 import com.mica.music.data.DEFAULT_LYRICS_PAGE_FONT_SIZE_SP
 import com.mica.music.data.DEFAULT_LYRICS_PAGE_LINE_SPACING_DP
 import com.mica.music.data.DEFAULT_LYRICS_CURRENT_LINE_POSITION_PERCENT
@@ -141,16 +139,16 @@ internal fun ExpandedLyricsPanel(
     // Dots finish their own fade before the next lyric starts. Remove their
     // layout slot with that lyric change: retaining an invisible slot would let
     // follow scroll past the final geometry before a second, delayed reflow.
-    val displayItems = remember(lyrics, positionMs) {
-        expandedLyricsDisplayItems(lyrics, playbackPositionMs = positionMs)
+    val surface = LyricsSurfaceModel(renderState)
+    val activeInterlude = surface.interlude
+    val displayItems = remember(lyrics, activeInterlude) {
+        expandedLyricsDisplayItems(lyrics, activeInterlude)
     }
-    val activeInterlude = displayItems.filterIsInstance<ExpandedLyricDisplayItem.Interlude>()
-        .firstOrNull()
-    val timed = renderState.hasTimedLyrics
-    val currentIndex = renderState.activeLineIndex
-    val currentDisplayItemIndex = displayItems.indexOfFirst { item ->
-        item is ExpandedLyricDisplayItem.Line && item.lyricIndex == currentIndex
-    }
+    val timed = surface.canSeek
+    val currentIndex = surface.currentIndex
+    val currentDisplayItemIndex = if (activeInterlude != null && currentIndex >= activeInterlude.nextLyricIndex) {
+        currentIndex + 1
+    } else currentIndex
     val interludeKey = activeInterlude?.key
     val listState = rememberLazyListState()
     val scrollAuthority = remember(lyrics) { LyricsScrollAuthority() }
@@ -397,10 +395,7 @@ internal fun ExpandedLyricsPanel(
         } else if (scrollAuthority.mode == LyricsScrollMode.BROWSING_DRAG) {
             val token = scrollAuthority.handOffToFling()
             snapshotFlow { listState.isScrollInProgress }.first { !it }
-            if (scrollAuthority.settleGesture(token)) {
-                delay(4_000L)
-                scrollAuthority.returnToCurrent(token)
-            }
+            LyricsSurfaceModel.resumeAfterFling(scrollAuthority, token)
         }
     }
 
@@ -869,9 +864,10 @@ internal fun ExpandedLyricsPanel(
                                             interactionSource = interactionSource,
                                             indication = null,
                                         ) {
-                                            scrollAuthority.resetToFollowing()
-                                            ownedMotion.reset()
-                                            onLineClick(line.timeMs)
+                                            surface.seek(index, scrollAuthority) { lyricTimeMs ->
+                                                ownedMotion.reset()
+                                                onLineClick(lyricTimeMs)
+                                            }
                                         }
                                     } else {
                                         Modifier
@@ -944,30 +940,6 @@ internal fun classicLyricsStaggerDelayMs(distance: Int): Long {
 internal fun classicLyricsLagOffset(actualScrollPx: Float, delayedScrollPx: Float): Float =
     (actualScrollPx - delayedScrollPx) * 0.25f
 
-/**
- * Full-screen lyrics render display items rather than raw lyric rows, so later interlude items
- * cannot break the mapping used by scrolling and seek actions.
- */
-internal sealed interface ExpandedLyricDisplayItem {
-    val key: String
-
-    data class Line(
-        val lyricIndex: Int,
-        val line: LyricLine,
-    ) : ExpandedLyricDisplayItem {
-        override val key: String = "line-$lyricIndex-${line.timeMs}-${line.text}"
-    }
-
-    data class Interlude(
-        val nextLyricIndex: Int,
-        val startTimeMs: Int,
-        val endTimeMs: Int,
-    ) : ExpandedLyricDisplayItem {
-        override val key: String = "interlude-$nextLyricIndex"
-    }
-}
-
-private const val MIN_NEXT_LYRIC_DELTA_FOR_INTERLUDE_MS = 7_000
 private const val INTERLUDE_END_LEAD_MS = 500
 private const val INTERLUDE_TAIL_MS = 800
 private const val CLASSIC_LYRICS_FADE_MS = 250
@@ -990,42 +962,6 @@ internal fun classicLyricsMoveStiffness(intervalMs: Int): Float {
 }
 
 private const val CLASSIC_LYRICS_DYNAMIC_DAMPING_RATIO = 1.16f
-
-internal fun expandedLyricsDisplayItems(
-    lyrics: List<LyricLine>,
-    playbackPositionMs: Int? = null,
-): List<ExpandedLyricDisplayItem> {
-    val interlude = playbackPositionMs?.let { yInterludeForPosition(lyrics, it) }
-    return buildList {
-    lyrics.forEachIndexed { index, line ->
-        if (interlude?.nextLyricIndex == index) add(interlude)
-        add(ExpandedLyricDisplayItem.Line(index, line))
-    }
-    }
-}
-
-private fun yInterludeForPosition(
-    lyrics: List<LyricLine>,
-    playbackPositionMs: Int,
-): ExpandedLyricDisplayItem.Interlude? {
-    val activeLineIds = lyrics.mapIndexedNotNull { index, line ->
-        index.takeIf { line.endTimeMs != null && playbackPositionMs in line.timeMs until line.endTimeMs }
-    }
-    if (activeLineIds.isNotEmpty()) return null
-
-    val nextLyricIndex = lyrics.indexOfFirst { it.timeMs > playbackPositionMs }
-    if (nextLyricIndex < 0) return null
-    val previousLineEndMs = lyrics.getOrNull(nextLyricIndex - 1)?.endTimeMs ?: return null
-    if (previousLineEndMs > playbackPositionMs) return null
-    val nextLineTimeMs = lyrics[nextLyricIndex].timeMs
-    if (nextLineTimeMs - previousLineEndMs < MIN_NEXT_LYRIC_DELTA_FOR_INTERLUDE_MS) return null
-
-    return ExpandedLyricDisplayItem.Interlude(
-        nextLyricIndex = nextLyricIndex,
-        startTimeMs = previousLineEndMs,
-        endTimeMs = nextLineTimeMs,
-    )
-}
 
 @Composable
 internal fun InterludeDots(

@@ -31,7 +31,7 @@ internal fun rememberLibraryStatsBarModel(
     section: HomeSection,
     browseDestination: BrowseDestination,
     library: MusicLibrary,
-    recentSongCount: Int? = null,
+    shell: HomeShellStateHolder,
     remoteSongs: List<Song> = emptyList(),
     remoteSortField: SongSortField = SongSortField.TITLE,
     remoteSortDirection: SortDirection = SortDirection.ASC,
@@ -53,7 +53,7 @@ internal fun rememberLibraryStatsBarModel(
     return remember(
         section,
         browseDestination,
-        recentSongCount,
+        shell,
         remoteSongs,
         remoteSortField,
         remoteSortDirection,
@@ -82,7 +82,7 @@ internal fun rememberLibraryStatsBarModel(
             section,
             browseDestination,
             library,
-            recentSongCount,
+            if (section == HomeSection.Recent) shell.recentSongs.size else null,
             remoteSongs,
             remoteSortField,
             remoteSortDirection,
@@ -99,6 +99,7 @@ internal fun rememberLibraryStatsBarModel(
             folderBrowseMode,
             songListInfoVisibility,
             browseListInfoVisibility,
+            browseSongs = { shell.browseSongs },
         )
     }
 }
@@ -127,13 +128,13 @@ internal fun resolveLibraryStatsBarModel(
     folderBrowseMode: FolderBrowseMode = FolderBrowseMode.HIERARCHY,
     songListInfoVisibility: SongListInfoVisibility = SongListInfoVisibility(),
     browseListInfoVisibility: BrowseListInfoVisibility = BrowseListInfoVisibility(),
+    browseSongs: () -> List<Song> = { mergedBrowseSongs(library.songs, remoteSongs) },
 ): LibraryStatsBarModel? {
     if (section == HomeSection.Settings) {
         return null
     }
 
     val scanSegments = libraryScanSegments(library)
-    val browseSongs = mergedBrowseSongs(library.songs, remoteSongs)
 
     return when (section) {
         HomeSection.Songs -> LibraryStatsBarModel(
@@ -191,7 +192,7 @@ internal fun resolveLibraryStatsBarModel(
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
                     if (browseListInfoVisibility.showArtistCount) {
-                        "${artistGroupCount(library, browseSongs, remoteSongs.isEmpty(), artistSortField, artistSortDirection)} 位艺术家"
+                        "${artistGroupCount(library, browseSongs(), remoteSongs.isEmpty(), artistSortField, artistSortDirection)} 位艺术家"
                     } else {
                         null
                     },
@@ -215,7 +216,7 @@ internal fun resolveLibraryStatsBarModel(
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
                     if (browseListInfoVisibility.showAlbumCount) {
-                        "${albumGroupCount(library, browseSongs, remoteSongs.isEmpty(), albumSortField, albumSortDirection)} 张专辑"
+                        "${albumGroupCount(library, browseSongs(), remoteSongs.isEmpty(), albumSortField, albumSortDirection)} 张专辑"
                     } else {
                         null
                     },

@@ -103,10 +103,10 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.coverColor
 import com.mica.music.ui.screens.home.BrowseDestination
+import com.mica.music.ui.screens.home.HomeBrowseSortState
 import com.mica.music.ui.screens.home.HomeSection
+import com.mica.music.ui.screens.home.HomeShellStateHolder
 import com.mica.music.ui.screens.home.browseDestinationDepth
-import com.mica.music.ui.screens.home.hasRemoteBrowseContent
-import com.mica.music.ui.screens.home.mergedBrowseSongs
 import kotlinx.coroutines.flow.collectLatest
 
 private fun folderSongInfoVisibility(showQualityTier: Boolean) = SongListInfoVisibility(
@@ -124,7 +124,7 @@ internal fun HomeBrowseContent(
     onDestinationChange: (BrowseDestination) -> Unit,
     onFolderPageChange: (depth: Int, scopePathSegments: List<String>) -> Unit = { _, _ -> },
     library: MusicLibrary,
-    remoteSongs: List<Song> = emptyList(),
+    shell: HomeShellStateHolder,
     currentSongId: String?,
     isPlaying: Boolean,
     onQueueSongClick: (List<Song>, String) -> Unit,
@@ -132,35 +132,25 @@ internal fun HomeBrowseContent(
     onAddSongsToPlaylist: (List<Song>) -> Unit = {},
     onSongOpenMenu: (Song) -> Unit,
     onAlbumClick: (AlbumBrowseKey) -> Unit = {},
-    albumSortField: AlbumBrowseSortField = AlbumBrowseSortField.TITLE,
-    albumSortDirection: SortDirection = SortDirection.ASC,
-    albumGridColumns: Int = 1,
-    onAlbumGridColumnsChange: (Int) -> Unit = {},
+    browseSort: HomeBrowseSortState,
+    onBrowseSortChange: (HomeBrowseSortState) -> Unit,
     browseListInfoVisibility: BrowseListInfoVisibility = BrowseListInfoVisibility(),
     songListInfoVisibility: SongListInfoVisibility = SongListInfoVisibility(),
-    artistSortField: ArtistBrowseSortField = ArtistBrowseSortField.TITLE,
-    artistSortDirection: SortDirection = SortDirection.ASC,
-    artistGridColumns: Int = 1,
-    onArtistGridColumnsChange: (Int) -> Unit = {},
-    folderBrowseMode: FolderBrowseMode = FolderBrowseMode.HIERARCHY,
     artistListState: LazyListState,
     artistGridState: LazyGridState,
     albumListState: LazyListState,
     albumGridState: LazyGridState,
     listBottomPadding: Dp = 0.dp,
     motionEnabled: Boolean = true,
-    recentSongs: List<Song>? = null,
     modifier: Modifier = Modifier,
 ) {
     val folderListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val folderInfoVisibility = folderSongInfoVisibility(songListInfoVisibility.showSongQualityTier)
     val recentInfoVisibility = recentSongInfoVisibility(songListInfoVisibility.showSongQualityTier)
 
-    val availableSongs = remember(library.songs, remoteSongs) {
-        mergedBrowseSongs(library.songs, remoteSongs)
+    val requiresLocalLibrary = remember(shell, section, destination) {
+        shell.requiresLocalLibrary(section, destination)
     }
-    val remoteBrowseAvailable = hasRemoteBrowseContent(section, destination, remoteSongs)
-    val requiresLocalLibrary = section != HomeSection.Recent && !remoteBrowseAvailable
     if (requiresLocalLibrary && library.isLoadingCachedLibrary && library.songs.isEmpty()) {
         EmptyStatePresets.Scanning(progressLabel = "正在加载本地曲库…")
         return
@@ -189,15 +179,17 @@ internal fun HomeBrowseContent(
                     is BrowseDestination.Root -> {
                         ArtistGroupList(
                             library = library,
-                            songs = availableSongs,
-                            useLibraryPresentationCache = remoteSongs.isEmpty(),
+                            songs = shell.browseSongs,
+                            useLibraryPresentationCache = shell.localOnly,
                             listState = artistListState,
                             gridState = artistGridState,
                             onSelect = { onDestinationChange(BrowseDestination.Artist(it)) },
-                            sortField = artistSortField,
-                            sortDirection = artistSortDirection,
-                            gridColumns = artistGridColumns,
-                            onGridColumnsChange = onArtistGridColumnsChange,
+                            sortField = browseSort.artistSortField,
+                            sortDirection = browseSort.artistSortDirection,
+                            gridColumns = browseSort.artistGridColumns,
+                            onGridColumnsChange = { columns ->
+                                onBrowseSortChange(browseSort.copy(artistGridColumns = columns))
+                            },
                             motionEnabled = motionEnabled,
                             listBottomPadding = listBottomPadding,
                             modifier = Modifier.fillMaxSize(),
@@ -205,7 +197,9 @@ internal fun HomeBrowseContent(
                     }
                     is BrowseDestination.Artist -> {
                         val songListState = rememberBrowseDetailSongListState("artist:${dest.name}")
-                        val songs = LibraryBrowse.songsForArtist(availableSongs, dest.name)
+                        val songs = remember(shell, dest) {
+                            LibraryBrowse.songsForArtist(shell.browseSongs, dest.name)
+                        }
                         ArtistDetailPanel(
                             artistName = dest.name,
                             songs = songs,
@@ -237,15 +231,17 @@ internal fun HomeBrowseContent(
                     is BrowseDestination.Root -> {
                         AlbumGroupList(
                             library = library,
-                            songs = availableSongs,
-                            useLibraryPresentationCache = remoteSongs.isEmpty(),
+                            songs = shell.browseSongs,
+                            useLibraryPresentationCache = shell.localOnly,
                             listState = albumListState,
                             gridState = albumGridState,
                             onSelect = { onDestinationChange(BrowseDestination.Album(it)) },
-                            sortField = albumSortField,
-                            sortDirection = albumSortDirection,
-                            gridColumns = albumGridColumns,
-                            onGridColumnsChange = onAlbumGridColumnsChange,
+                            sortField = browseSort.albumSortField,
+                            sortDirection = browseSort.albumSortDirection,
+                            gridColumns = browseSort.albumGridColumns,
+                            onGridColumnsChange = { columns ->
+                                onBrowseSortChange(browseSort.copy(albumGridColumns = columns))
+                            },
                             infoVisibility = browseListInfoVisibility,
                             motionEnabled = motionEnabled,
                             listBottomPadding = listBottomPadding,
@@ -254,7 +250,9 @@ internal fun HomeBrowseContent(
                     }
                     is BrowseDestination.Album -> {
                         val songListState = rememberBrowseDetailSongListState("album:${dest.key.storageKey}")
-                        val songs = LibraryBrowse.songsForAlbum(availableSongs, dest.key)
+                        val songs = remember(shell, dest) {
+                            LibraryBrowse.songsForAlbum(shell.browseSongs, dest.key)
+                        }
                         AlbumDetailPanel(
                             albumTitle = dest.key.title,
                             songs = songs,
@@ -275,7 +273,7 @@ internal fun HomeBrowseContent(
             }
         }
         HomeSection.Recent -> {
-            val songs = recentSongs ?: library.recentSongs()
+            val songs = shell.recentSongs
             SongListPanel(
                 songs = songs,
                 library = library,
@@ -292,7 +290,7 @@ internal fun HomeBrowseContent(
             )
         }
         HomeSection.Folders -> {
-            when (folderBrowseMode) {
+            when (browseSort.folderBrowseMode) {
                 FolderBrowseMode.MUSIC_FOLDERS -> MusicFoldersBrowse(
                     destination = destination,
                     library = library,

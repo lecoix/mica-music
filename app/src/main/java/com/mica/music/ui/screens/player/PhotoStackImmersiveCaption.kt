@@ -6,6 +6,7 @@ import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricTextRole
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsRenderState
+import com.mica.music.ui.screens.LyricsSurfaceModel
 import com.mica.music.data.Song
 import com.mica.music.lyrics.LyricsDisplayOptions
 import com.mica.music.lyrics.LyricsDisplayProjection
@@ -36,7 +37,7 @@ internal fun photoStackImmersiveCaption(
 ): PhotoStackImmersiveCaption {
     val fallback = photoStackSongCaption(song)
     if (!lyricsInTitleEnabled || !isPlaying) return fallback
-    val index = renderState.activeLineIndex
+    val index = LyricsSurfaceModel(renderState).currentIndex
     if (index < 0) return fallback
     val line = renderState.lyrics.getOrNull(index) ?: return fallback
     val (original, translation) = lyricOriginalAndTranslation(renderState, index, splitEnabled)

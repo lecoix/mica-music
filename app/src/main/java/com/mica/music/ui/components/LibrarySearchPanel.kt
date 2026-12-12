@@ -2,17 +2,13 @@ package com.mica.music.ui.components
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.mica.music.data.LibraryBrowse
-import com.mica.music.data.LibrarySearchIndex
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
 import com.mica.music.data.preferences.LibraryZoomPage
-import java.util.Locale
 
 @Composable
 fun LibrarySearchPanel(
@@ -55,46 +51,3 @@ fun LibrarySearchPanel(
         modifier = modifier.fillMaxSize(),
     )
 }
-
-@Composable
-internal fun rememberLibrarySearchResults(
-    query: String,
-    library: MusicLibrary,
-    remoteSongs: List<Song>,
-): List<Song> {
-    if (query.isBlank()) return emptyList()
-
-    val locale = Locale.getDefault()
-    val localeTag = locale.toLanguageTag()
-    val remoteSearchIndex = remember(remoteSongs, localeTag) {
-        RemoteSongSearchIndex(remoteSongs, locale)
-    }
-    val localResults = library.searchSongs(query)
-    val remoteResults = remember(remoteSearchIndex, query) {
-        remoteSearchIndex.search(query)
-    }
-    return remember(localResults, remoteResults) {
-        mergeLibrarySearchResults(localResults, remoteResults)
-    }
-}
-
-internal class RemoteSongSearchIndex(
-    songs: List<Song>,
-    private val locale: Locale,
-) {
-    private val index: LibrarySearchIndex = LibraryBrowse.searchIndex(songs, locale)
-
-    fun search(query: String): List<Song> {
-        val queryLower = query.trim().lowercase(locale)
-        if (queryLower.isEmpty()) return emptyList()
-        return LibraryBrowse.search(index, queryLower)
-    }
-}
-
-internal fun mergeLibrarySearchResults(
-    localResults: List<Song>,
-    remoteResults: List<Song>,
-): List<Song> = buildList {
-    addAll(localResults)
-    addAll(remoteResults)
-}.distinctBy { it.id }

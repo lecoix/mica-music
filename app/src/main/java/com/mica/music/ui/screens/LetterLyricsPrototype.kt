@@ -74,7 +74,6 @@ import com.mica.music.data.LyricRuby
 import com.mica.music.data.LyricTextRole
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsRenderState
-import com.mica.music.data.LyricsTimelinePhase
 import com.mica.music.ui.components.rememberLyricUniformStyle
 import com.mica.music.ui.components.rubyReadingStyle
 import com.mica.music.ui.motion.MicaMotion
@@ -230,7 +229,7 @@ internal fun LetterLyricsPrototype(
             LetterGlyphInkFloors.resetSession(revealLogSessionKey)
         }
 
-        val activeLineIndex = letterActiveLineIndex(renderState)
+        val activeLineIndex = LyricsSurfaceModel(renderState).revealedIndex
         val activeLine = renderState.document.lines.getOrNull(activeLineIndex)
         val activeLineFallbackEndMs = renderState.document.lines
             .getOrNull(activeLineIndex + 1)
@@ -1346,15 +1345,6 @@ private fun String.isLatinLineBreakOpportunity(): Boolean {
         -> true
         else -> false
     }
-}
-
-private fun letterActiveLineIndex(renderState: LyricsRenderState): Int = when (
-    val phase = renderState.timeline.phase
-) {
-    is LyricsTimelinePhase.Line -> phase.index
-    is LyricsTimelinePhase.Gap -> phase.previousIndex
-    LyricsTimelinePhase.BeforeFirstLine -> -1
-    LyricsTimelinePhase.AfterLastLine -> renderState.document.lines.lastIndex
 }
 
 private fun letterPageIndex(

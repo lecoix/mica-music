@@ -16,6 +16,7 @@ import com.mica.music.data.SongListInfoVisibility
 import com.mica.music.data.SongSortField
 import com.mica.music.ui.components.PlaylistSongListPanel
 import com.mica.music.ui.components.EmptyStatePresets
+import com.mica.music.ui.screens.home.HomeShellStateHolder
 import com.mica.music.ui.theme.MicaTheme
 
 @Composable
@@ -23,7 +24,7 @@ internal fun HomePlaylistContent(
     playlistId: String,
     playlistStore: PlaylistStore,
     library: MusicLibrary,
-    remoteSongs: List<Song>,
+    shell: HomeShellStateHolder,
     currentSongId: String?,
     isPlaying: Boolean,
     onQueueSongs: (List<Song>) -> Unit,
@@ -46,27 +47,17 @@ internal fun HomePlaylistContent(
         return
     }
 
-    val remoteSongsById = remember(remoteSongs) { remoteSongs.associateBy { it.id } }
     if (
         library.isLoadingCachedLibrary &&
         library.songs.isEmpty() &&
-        playlist.songIds.none(remoteSongsById::containsKey)
+        playlist.songIds.none(shell::hasRemoteSong)
     ) {
         EmptyStatePresets.Scanning(progressLabel = "正在加载本地曲库…")
         return
     }
 
-    val songs = remember(
-        playlist,
-        library.songs,
-        remoteSongsById,
-        playlistStore.revision,
-        playlist.sortField,
-        playlist.sortDirection,
-    ) {
-        playlistStore.songsForPlaylist(playlistId) { songId ->
-            library.songById(songId) ?: remoteSongsById[songId]
-        }
+    val songs = remember(playlist, shell, playlistStore.revision) {
+        playlistStore.songsForPlaylist(playlistId, shell::resolvePlaylistSong)
     }
 
     if (songs.isEmpty()) {
