@@ -68,9 +68,6 @@ import kotlinx.coroutines.delay
 
 internal data class LyricsCloudSize(val width: Float, val height: Float)
 internal data class LyricsCloudNode(val x: Float, val y: Float, val width: Float, val height: Float)
-internal data class LyricsCloudInterlude(val previousIndex: Int, val nextIndex: Int, val progress: Float)
-
-private const val MIN_CLOUD_INTERLUDE_DURATION_MS = 7_000
 /** Fallback packing unit before the cloud viewport is measured (matches prior scale). */
 private const val CLOUD_PACKING_UNIT_FALLBACK = 400f
 
@@ -93,9 +90,8 @@ internal fun LyricsCloudPanel(
     val forceWordEffectEnabled = LocalLyricLineFillEnabled.current
     val uniformStyle = rememberLyricUniformStyle()
     val lyrics = renderState.lyrics
-    val currentIndex = remember(renderState.activeLineIndex, lyrics.size) {
-        renderState.activeLineIndex.coerceIn(0, (lyrics.size - 1).coerceAtLeast(0))
-    }
+    val surface = LyricsSurfaceModel(renderState)
+    val currentIndex = surface.displayIndex
     val seed = remember(renderState.document) { lyricsCloudDocumentSeed(renderState.document) }
     val fontSizes = remember(seed, lyrics.size) { lyricsCloudFontSizes(seed, lyrics.size) }
     val lineStyles = remember(fontSizes, uniformStyle) {
@@ -274,7 +270,8 @@ internal fun LyricsCloudPanel(
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
-                        ) { onLineClick(line.timeMs) },
+                            enabled = surface.canSeek,
+                        ) { surface.seek(index, onLineClick = onLineClick) },
                 )
             }
         }
@@ -282,19 +279,6 @@ internal fun LyricsCloudPanel(
             CloudInterludeGlow(colors = colors, animate = isPlaying && motionEnabled)
         }
     }
-}
-
-internal fun lyricsCloudInterlude(
-    renderState: LyricsRenderState,
-    positionMs: Int = renderState.positionMs,
-): LyricsCloudInterlude? {
-    val gap = renderState.timeline.phase as? com.mica.music.data.LyricsTimelinePhase.Gap ?: return null
-    if (gap.durationMs < MIN_CLOUD_INTERLUDE_DURATION_MS) return null
-    val previousEndMs = renderState.lyrics.getOrNull(gap.previousIndex)?.endTimeMs ?: return null
-    val nextStartMs = renderState.lyrics.getOrNull(gap.nextIndex)?.timeMs ?: return null
-    val progress = ((positionMs - previousEndMs).toFloat() / (nextStartMs - previousEndMs))
-        .coerceIn(0f, 1f)
-    return LyricsCloudInterlude(gap.previousIndex, gap.nextIndex, progress)
 }
 
 internal fun cloudInterludeCameraNode(

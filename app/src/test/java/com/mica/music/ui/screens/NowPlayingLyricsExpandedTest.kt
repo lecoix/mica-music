@@ -1,12 +1,16 @@
 package com.mica.music.ui.screens
 
 import com.mica.music.data.LyricLine
+import com.mica.music.data.renderStateAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NowPlayingLyricsExpandedTest {
+    private fun expandedLyricsDisplayItems(lyrics: List<LyricLine>, playbackPositionMs: Int = 0) =
+        expandedLyricsDisplayItems(lyrics, LyricsSurfaceModel(lyrics.renderStateAt(playbackPositionMs)).interlude)
+
 
     @Test
     fun expandedDisplayItems_keepOriginalLyricIndexAndOrder() {

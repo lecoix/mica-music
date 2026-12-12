@@ -53,7 +53,7 @@ internal fun LyricsSection(
 ) {
     val lyrics = renderState.lyrics
     val positionMs = renderState.positionMs
-    val index = renderState.activeLineIndex
+    val index = LyricsSurfaceModel(renderState).displayIndex
     val compact = lineSlots <= 1
     val textStyle = rememberPlayerPanelLyricStyle().let { style ->
         style.copy(
@@ -144,9 +144,8 @@ private fun CompactLyricsRows(
     bilingualDisplayMode: LyricsBilingualDisplayMode,
     textAlign: TextAlign,
 ) {
-    val safeTargetIndex = targetIndex.coerceIn(0, lyrics.lastIndex.coerceAtLeast(0))
     PlayerLyricsIndexRoll(
-        targetIndex = safeTargetIndex,
+        targetIndex = targetIndex,
         lineStepPx = lineStepPx,
         modifier = Modifier
             .fillMaxWidth()

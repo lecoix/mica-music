@@ -1,6 +1,8 @@
 package com.mica.music.ui.components
 
 import com.mica.music.testutil.SongFixtures
+import com.mica.music.ui.screens.home.RemoteSongSearchIndex
+import com.mica.music.ui.screens.home.mergeLibrarySearchResults
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

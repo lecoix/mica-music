@@ -47,6 +47,7 @@ import com.mica.music.ui.screens.home.HomeNavigationIntent
 import com.mica.music.ui.screens.home.HomePlaybackActions
 import com.mica.music.ui.screens.home.HomePlaybackState
 import com.mica.music.ui.screens.home.HomeScreen
+import com.mica.music.ui.screens.home.HomeShellStateHolder
 import com.mica.music.ui.screens.home.SmbBrowserPane
 import com.mica.music.ui.screens.home.HomeSection
 import com.mica.music.ui.screens.MetadataDebugScreen
@@ -62,7 +63,7 @@ import kotlinx.coroutines.CancellationException
 object Routes {
     const val Home = "home"
     const val Settings = "settings"
-    const val SmbBrowser = "smb_browser/{sourceId}"
+    const val SmbBrowser = HomeShellStateHolder.SMB_BROWSER_ROUTE
     const val Equalizer = "equalizer"
     const val SoundFx = "sound_fx"
     const val About = "about"
@@ -242,7 +243,7 @@ fun AppNavigationMain(
                 loudnessScanPort = loudnessScanPort,
                 usbHybridDiagnosticsPort = usbHybridDiagnosticsPort,
                 canOpenCustomPlayerLayoutEditor = playerController.playbackSurfaceState.currentSong != null,
-                onBrowseSmb = { sourceId -> coordinator.navigate("smb_browser/${Uri.encode(sourceId)}") },
+                onBrowseSmb = { sourceId -> HomeShellStateHolder.smbRoute(sourceId)?.let { coordinator.navigate(it) } },
                 onOpenCustomPlayerLayoutEditor = {
                     coordinator.customLayoutEditRequested = true
                     coordinator.playerExpanded = true

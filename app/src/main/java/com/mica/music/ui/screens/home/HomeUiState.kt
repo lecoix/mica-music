@@ -9,6 +9,33 @@ import com.mica.music.data.FolderBrowseMode
 import com.mica.music.data.preferences.LibraryBrowseSettings
 import com.mica.music.data.SortDirection
 
+internal class HomeSortPreferences(private val context: Context) {
+    fun remoteSort() = RemoteSongSort(
+        LibraryBrowseSettings.remoteSongSortField(context),
+        LibraryBrowseSettings.remoteSongSortDirection(context),
+    )
+
+    fun saveRemote(sort: RemoteSongSort) = LibraryBrowseSettings.setRemoteSongSort(context, sort.field, sort.direction)
+
+    fun saveBrowse(old: HomeBrowseSortState, new: HomeBrowseSortState) {
+        if (old.albumSortField != new.albumSortField || old.albumSortDirection != new.albumSortDirection) {
+            LibraryBrowseSettings.setAlbumBrowseSort(context, new.albumSortField, new.albumSortDirection)
+        }
+        if (old.artistSortField != new.artistSortField || old.artistSortDirection != new.artistSortDirection) {
+            LibraryBrowseSettings.setArtistBrowseSort(context, new.artistSortField, new.artistSortDirection)
+        }
+        if (old.albumGridColumns != new.albumGridColumns) {
+            LibraryBrowseSettings.setAlbumBrowseGridColumns(context, new.albumGridColumns)
+        }
+        if (old.artistGridColumns != new.artistGridColumns) {
+            LibraryBrowseSettings.setArtistBrowseGridColumns(context, new.artistGridColumns)
+        }
+        if (old.folderBrowseMode != new.folderBrowseMode) {
+            LibraryBrowseSettings.setFolderBrowseMode(context, new.folderBrowseMode)
+        }
+    }
+}
+
 data class HomeUiState(
     val section: HomeSection = HomeSection.Songs,
     val activePlaylistId: String? = null,
