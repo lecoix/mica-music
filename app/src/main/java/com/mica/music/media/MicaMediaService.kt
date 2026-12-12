@@ -340,6 +340,8 @@ class MicaMediaService : MediaSessionService() {
         libraryRepository: LibraryRepository,
         micaApp: MicaApp,
     ): ServicePlaybackBootstrap? {
+        // A restored external item must be eligible for persistence before the first queue save.
+        if (snapshot.externalSongs.isNotEmpty()) micaApp.awaitExternalRestore()
         val libraryIds = snapshot.queueSongIds
             .filterNot(TransientPlaybackCatalog::isTransientId)
             .filterNot(RemoteMediaIdCodec::isRemoteId)

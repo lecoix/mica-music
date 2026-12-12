@@ -43,9 +43,12 @@ import com.mica.music.data.preferences.DetailedDiagnosticsPreferences
 import com.mica.music.util.AudioEnvironmentDiagnostics
 import com.mica.music.util.SpatialAudioMonitor
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.compose.runtime.snapshotFlow
 import com.mica.music.data.remote.RemoteMediaIdCodec
@@ -72,6 +75,11 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner {
 
     /** Process-lifetime catalog for the current external queue. */
     val transientPlaybackCatalog = TransientPlaybackCatalog()
+    private var externalRestore: Job? = null
+
+    internal suspend fun awaitExternalRestore() {
+        externalRestore?.join()
+    }
 
     /** Persistent public remote-source/catalog state. No credential material is stored here. */
     val remoteCatalogRepository: RemoteCatalogRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -342,12 +350,17 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner {
         com.mica.music.data.scanner.ManagedArtworkRecovery.transientSongLookup =
             transientPlaybackCatalog::songById
         RemoteAutoSyncScheduler.install(this)
-        ServicePlaybackStateStore(this).load()?.externalSongs
-            ?.mapNotNull { snapshot ->
-                val uri = runCatching { Uri.parse(snapshot.mediaUri) }.getOrNull() ?: return@mapNotNull null
-                snapshot.toSong().takeIf { isExternalAudioUriRestorableNow(this, uri) }
+        externalRestore = processScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            transientPlaybackCatalog.restoreAtStartup {
+                withContext(Dispatchers.IO) {
+                    ServicePlaybackStateStore(this@MicaApp).loadExternalSongs().mapNotNull { snapshot ->
+                        val uri = runCatching { Uri.parse(snapshot.mediaUri) }.getOrNull()
+                            ?: return@mapNotNull null
+                        if (isExternalAudioUriRestorableNow(this@MicaApp, uri)) snapshot.toSong() else null
+                    }
+                }
             }
-            ?.let { transientPlaybackCatalog.replaceAll(it, restorable = true) }
+        }
         // Bind stats persistence before any MediaSession playback can publish sessions.
         playbackStatistics
         observeSmbPlayback()

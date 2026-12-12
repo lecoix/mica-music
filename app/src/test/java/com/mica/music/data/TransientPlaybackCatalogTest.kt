@@ -1,11 +1,56 @@
 package com.mica.music.data
 
 import com.mica.music.testutil.SongFixtures
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TransientPlaybackCatalogTest {
+    @Test
+    fun lateStartupRestoreCannotReplaceNewExternalSongOrResurrectClearedCatalog() = runTest {
+        for (clear in listOf(false, true)) {
+            val catalog = TransientPlaybackCatalog()
+            val loaded = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val old = SongFixtures.song("external_old")
+            val restore = launch {
+                catalog.restoreAtStartup {
+                    loaded.complete(Unit)
+                    release.await()
+                    listOf(old)
+                }
+            }
+            loaded.await()
+            val current = SongFixtures.song("external_new")
+            val expected = if (clear) {
+                catalog.clear()
+                null
+            } else {
+                catalog.replace(current).also { catalog.markRestorable(it.id) }
+            }
+            release.complete(Unit)
+            restore.join()
+
+            assertNull(catalog.songById(old.id))
+            assertNull(catalog.songForPersistence(old.id))
+            assertEquals(expected, catalog.songById(current.id))
+            assertEquals(expected, catalog.songForPersistence(current.id))
+        }
+    }
+
+    @Test
+    fun startupRestorePublishesRestorableExternalSongs() = runTest {
+        val catalog = TransientPlaybackCatalog()
+        val saved = SongFixtures.song("external_saved")
+        catalog.restoreAtStartup { listOf(saved) }
+
+        assertEquals(SongSource.TRANSIENT_EXTERNAL, catalog.songById(saved.id)?.source)
+        assertEquals(catalog.songById(saved.id), catalog.songForPersistence(saved.id))
+    }
+
     @Test
     fun replacementKeepsOnlyCurrentExternalSong() {
         val catalog = TransientPlaybackCatalog()

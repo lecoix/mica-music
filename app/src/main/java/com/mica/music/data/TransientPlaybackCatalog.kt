@@ -15,6 +15,16 @@ class TransientPlaybackCatalog {
 
     private val songs = LinkedHashMap<String, Song>()
     private val restorableIds = HashSet<String>()
+    private var generation = 0L
+
+    /** Reserve the restore before dispatching IO. A later external open or clear always wins. */
+    internal suspend fun restoreAtStartup(load: suspend () -> List<Song>) {
+        val request = synchronized(this) { ++generation }
+        val restored = load()
+        synchronized(this) {
+            if (generation == request) replaceAll(restored, restorable = true)
+        }
+    }
 
     @Synchronized
     fun replace(song: Song): Song {
@@ -25,6 +35,7 @@ class TransientPlaybackCatalog {
 
     @Synchronized
     fun replaceAll(newSongs: List<Song>, restorable: Boolean = false): List<Song> {
+        generation++
         songs.clear()
         restorableIds.clear()
         newSongs
@@ -39,6 +50,7 @@ class TransientPlaybackCatalog {
 
     @Synchronized
     fun markRestorable(id: String, restorable: Boolean = true) {
+        generation++
         if (restorable && songs.containsKey(id)) restorableIds += id else restorableIds -= id
     }
 
@@ -51,6 +63,7 @@ class TransientPlaybackCatalog {
 
     @Synchronized
     fun clear() {
+        generation++
         songs.clear()
         restorableIds.clear()
     }
