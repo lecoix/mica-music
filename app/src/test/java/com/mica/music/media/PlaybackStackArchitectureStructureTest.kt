@@ -79,6 +79,34 @@ class PlaybackStackArchitectureStructureTest {
         assertTrue("lifecycle must own the final player publication", publish > attach)
     }
 
+    @Test
+    fun playbackAndServiceCoordinatorsUseInjectedInProcessBridgeInsteadOfStaticSingletons() {
+        val targets = listOf(
+            "com/mica/music/playback/PlayerController.kt",
+            "com/mica/music/playback/PlaybackRuntime.kt",
+            "com/mica/music/media/MicaMediaService.kt",
+            "com/mica/music/media/ServicePlaybackEngineCoordinator.kt",
+            "com/mica/music/media/ServicePlaybackOrderOwner.kt",
+            "com/mica/music/media/UsbOutputCoordinator.kt",
+        )
+        val forbiddenStaticCalls = Regex(
+            """(PendingPlaybackNavigation\.(prepare|clear|consumeNavigationOverride))|""" +
+                """(PlaybackOutputStatusMonitor\.(status|openPublisher))|""" +
+                """(PlaybackShuffleSessionCommand\.(invalidateRequests|isCurrent))""",
+        )
+        val violations = targets.flatMap { path ->
+            File(findMainSourceRoot(), path).readLines().asSequence()
+                .filter(forbiddenStaticCalls::containsMatchIn)
+                .map { line -> "$path: $line" }
+        }
+
+        assertTrue(
+            "In-process playback/service coordination must flow through injected InProcessPlaybackBridge channels:\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
     private fun source(relativePath: String): String = File(findMainSourceRoot(), relativePath).readText()
 
     private fun findMainSourceRoot(): File {

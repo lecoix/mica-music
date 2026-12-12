@@ -3,7 +3,6 @@ package com.mica.music.media
 import android.os.Bundle
 import androidx.media3.session.SessionCommand
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicLong
 
 internal data class PlaybackShuffleRequest(
     val enabled: Boolean,
@@ -24,11 +23,10 @@ internal object PlaybackShuffleSessionCommand {
     private const val KEY_FINGERPRINT = "physical_fingerprint"
     private const val KEY_REQUEST = "request"
     const val KEY_QUERY = "query"
-    // App and service run in the same process. A queue intent invalidates already posted commands,
-    // including A -> B -> A where physical membership alone cannot prove request validity.
-    private val requests = AtomicLong()
-    fun invalidateRequests(): Long = requests.incrementAndGet()
-    fun isCurrent(requestId: Long): Boolean = requestId == requests.get()
+    // Production callers inject InProcessPlaybackBridge.orderRequests; these methods delegate to the
+    // process default gate for standalone unit tests.
+    fun invalidateRequests(): Long = InProcessPlaybackBridge.processDefault.orderRequests.invalidateRequests()
+    fun isCurrent(requestId: Long): Boolean = InProcessPlaybackBridge.processDefault.orderRequests.isCurrent(requestId)
 
     val command: SessionCommand
         get() = SessionCommand(ACTION, Bundle.EMPTY)

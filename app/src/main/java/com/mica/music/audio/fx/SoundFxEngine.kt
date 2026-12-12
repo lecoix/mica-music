@@ -1,6 +1,5 @@
-package com.mica.music.media.fx
+package com.mica.music.audio.fx
 
-import com.mica.music.audio.fx.SoundFxSettings
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos

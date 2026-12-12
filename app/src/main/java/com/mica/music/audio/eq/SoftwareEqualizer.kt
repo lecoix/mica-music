@@ -3,8 +3,8 @@ package com.mica.music.audio.eq
 import android.media.AudioFormat
 import androidx.media3.common.util.UnstableApi
 import com.mica.music.audio.eq.EqBandConstants
+import com.mica.music.audio.fx.SoundFxEngine
 import com.mica.music.audio.fx.SoundFxSettings
-import com.mica.music.media.fx.SoundFxEngine
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI

@@ -27,7 +27,7 @@ class DataLayerDependencyStructureTest {
     @Test
     fun mediaLayerDoesNotImportPlaybackOrUiPackages() {
         val mediaRoot = File(findMainSourceRoot(), "com/mica/music/media")
-        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(playback|ui)\\.")
+        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(playback|ui|widget)\\.")
         val violations = mediaRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file ->
@@ -38,7 +38,45 @@ class DataLayerDependencyStructureTest {
             .toList()
 
         assertTrue(
-            "media layer must not depend upward on playback application code:\n${violations.joinToString("\n")}",
+            "media layer must not depend upward on playback/ui/widget application code:\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun audioLayerDoesNotImportMediaPlaybackUiOrWidgetPackages() {
+        val audioRoot = File(findMainSourceRoot(), "com/mica/music/audio")
+        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(media|playback|ui|widget)\\.")
+        val violations = audioRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { file ->
+                file.readLines().asSequence()
+                    .filter(forbiddenImport::containsMatchIn)
+                    .map { line -> "${file.relativeTo(audioRoot).invariantSeparatorsPath}: $line" }
+            }
+            .toList()
+
+        assertTrue(
+            "audio DSP/model layer must not depend upward on media/playback/ui/widget:\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun utilLayerDoesNotImportUiPlaybackMediaOrWidgetPackages() {
+        val utilRoot = File(findMainSourceRoot(), "com/mica/music/util")
+        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(ui|playback|media|widget)\\.")
+        val violations = utilRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { file ->
+                file.readLines().asSequence()
+                    .filter(forbiddenImport::containsMatchIn)
+                    .map { line -> "${file.relativeTo(utilRoot).invariantSeparatorsPath}: $line" }
+            }
+            .toList()
+
+        assertTrue(
+            "util layer must not depend upward on ui/playback/media/widget:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

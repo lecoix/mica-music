@@ -69,6 +69,28 @@ class ServicePlaybackStateStoreTest {
         store.save(snapshot, sync = true)
 
         assertEquals(snapshot, store.load())
+        assertEquals(listOf(externalSong), store.loadExternalSongs())
+    }
+
+    @Test
+    fun libraryQueueHasNoStartupExternalSongs() {
+        val ids = List(10_000) { "song-$it" }
+        store.save(
+            ServicePlaybackSnapshot(
+                queueSongIds = ids,
+                currentIndex = 0,
+                positionMs = 0L,
+                repeatMode = Player.REPEAT_MODE_OFF,
+                shuffleEnabled = true,
+                playWhenReady = false,
+                qualityMode = AudioQualityMode.HIFI,
+                playbackOrderIds = ids.reversed(),
+                sourceOrderIds = ids,
+            ),
+            sync = true,
+        )
+
+        assertTrue(store.loadExternalSongs().isEmpty())
     }
 
     @Test

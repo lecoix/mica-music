@@ -10,7 +10,9 @@ internal data class AcceptedPlaybackOrder(
 )
 
 /** Main-looper owner. Only accepted permutations are installed, persisted or returned to clients. */
-internal class ServicePlaybackOrderOwner {
+internal class ServicePlaybackOrderOwner(
+    private val orderRequests: PlaybackOrderRequestGate = InProcessPlaybackBridge.processDefault.orderRequests,
+) {
     private var accepted: AcceptedPlaybackOrder? = null
 
     fun project(physicalIds: List<String>): AcceptedPlaybackOrder? {
@@ -28,7 +30,7 @@ internal class ServicePlaybackOrderOwner {
 
     fun accept(request: PlaybackShuffleRequest, physicalIds: List<String>, currentId: String?): AcceptedPlaybackOrder? {
         if (request.playbackIndices != null) {
-            if (!PlaybackShuffleSessionCommand.isCurrent(request.requestId) ||
+            if (!orderRequests.isCurrent(request.requestId) ||
                 request.physicalFingerprint != PlaybackShuffleSessionCommand.fingerprint(physicalIds) ||
                 request.playbackIndices.size != physicalIds.size) return null
             return AcceptedPlaybackOrder(request.playbackIndices.map(physicalIds::get),
@@ -36,7 +38,7 @@ internal class ServicePlaybackOrderOwner {
                 .also { accepted = it }
         }
         // Compatibility for old clients; seed is consumed once, never replayed on a new cursor.
-        if (!PlaybackShuffleSessionCommand.isCurrent(0L)) return null
+        if (!orderRequests.isCurrent(0L)) return null
         val playback = if (request.enabled) PlaybackShuffleOrder.orderedIds(physicalIds, currentId,
             request.seed ?: return null) else physicalIds
         return AcceptedPlaybackOrder(playback, physicalIds, request.enabled).also { accepted = it }

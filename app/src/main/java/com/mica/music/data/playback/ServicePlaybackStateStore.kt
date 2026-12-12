@@ -430,8 +430,21 @@ class ServicePlaybackStateStore(context: Context) {
         clearLegacy()
     }
 
-    fun load(): ServicePlaybackSnapshot? {
+    internal fun loadExternalSongs(): List<ServiceExternalSongSnapshot> {
         val persisted = prefs.all
+        val queue = if (persisted[KEY_CURSOR_SNAPSHOT] is String) {
+            persisted[KEY_QUEUE_SNAPSHOT] as? String
+        } else null
+        val raw = queue ?: persisted[KEY_SNAPSHOT] as? String ?: return emptyList()
+        // saveQueue writes a compact empty array for library-only queues. Avoid decoding
+        // thousands of IDs and both permutations just to discover that there is nothing to restore.
+        if (raw.contains("\"$KEY_EXTERNAL_SONGS\":[]")) return emptyList()
+        return load(persisted)?.externalSongs.orEmpty()
+    }
+
+    fun load(): ServicePlaybackSnapshot? = load(prefs.all)
+
+    private fun load(persisted: Map<String, *>): ServicePlaybackSnapshot? {
         val queueRaw = persisted[KEY_QUEUE_SNAPSHOT] as? String
         val cursorRaw = persisted[KEY_CURSOR_SNAPSHOT] as? String
         if (queueRaw == null || cursorRaw == null) {

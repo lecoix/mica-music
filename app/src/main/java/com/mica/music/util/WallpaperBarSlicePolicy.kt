@@ -1,6 +1,18 @@
 package com.mica.music.util
 
-import com.mica.music.ui.theme.isWallpaperBarAnchorValid
+internal fun isWallpaperBarAnchorValid(
+    sliceTopPx: Float,
+    sliceHeightPx: Float,
+    viewportTopPx: Float,
+    viewportHeightPx: Float,
+): Boolean {
+    if (sliceTopPx.isNaN() || sliceHeightPx <= 0f || viewportHeightPx <= 0f) return false
+    val sliceBottomPx = sliceTopPx + sliceHeightPx
+    val viewportBottomPx = viewportTopPx + viewportHeightPx
+    val barCenterPx = (sliceTopPx + sliceBottomPx) / 2f
+    return barCenterPx >= viewportTopPx + viewportHeightPx * 0.6f &&
+        sliceBottomPx <= viewportBottomPx + 1f
+}
 
 /** Uses the last valid bar anchor while a wrap-content overlay is between layout frames. */
 internal fun effectiveWallpaperBarSliceAnchor(

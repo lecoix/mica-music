@@ -13,6 +13,7 @@ internal class ServicePlaybackEngineCoordinator(
     private val context: android.content.Context,
     private val requestState: ServicePlaybackRequestState = ServicePlaybackRequestState(),
     private val musicVideoFailures: MusicVideoFailureRegistry = MusicVideoFailureRegistry(),
+    private val pendingNavigation: PendingPlaybackNavigationChannel = InProcessPlaybackBridge.from(context).pendingNavigation,
 ) : AlacSessionCommandHandler, Player.Listener {
 
     var onPlaybackFailure: ((PlaybackFailure) -> Unit)? = null
@@ -72,7 +73,7 @@ internal class ServicePlaybackEngineCoordinator(
     }
 
     override fun onSelectMediaItem(index: Int, positionMs: Long) {
-        val override = PendingPlaybackNavigation.consumeNavigationOverride()
+        val override = pendingNavigation.consumeNavigationOverride()
         if (override == null) {
             startExistingAt(index, positionMs.coerceAtLeast(0L), player.playWhenReady)
             return

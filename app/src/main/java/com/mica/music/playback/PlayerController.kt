@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mica.music.data.*
+import com.mica.music.media.InProcessPlaybackBridge
 import com.mica.music.media.PlaybackOutputStatus
-import com.mica.music.media.PlaybackOutputStatusMonitor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -57,17 +57,23 @@ class PlayerController internal constructor(
     mediaControllerConnector: MediaControllerConnector,
     sessionStorage: PlaybackSessionStorage,
     songResolver: PlaybackSongResolver,
-    outputStatusFlow: StateFlow<PlaybackOutputStatus> = PlaybackOutputStatusMonitor.status,
+    inProcessBridge: InProcessPlaybackBridge = InProcessPlaybackBridge.from(context),
+    outputStatusFlow: StateFlow<PlaybackOutputStatus> = inProcessBridge.outputStatus.status,
     dispatcher: CoroutineDispatcher,
     queueMirrorDispatcher: CoroutineDispatcher = Dispatchers.Default,
     restoreDispatcher: CoroutineDispatcher = Dispatchers.IO,
     monotonicNowMs: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
-    constructor(context: Context, songResolver: PlaybackSongResolver) : this(
+    constructor(
+        context: Context,
+        songResolver: PlaybackSongResolver,
+        inProcessBridge: InProcessPlaybackBridge = InProcessPlaybackBridge.from(context),
+    ) : this(
         context = context,
         mediaControllerConnector = AndroidMediaControllerConnector(context.applicationContext),
         sessionStorage = PreferencesPlaybackSessionStorage(context.applicationContext),
         songResolver = songResolver,
+        inProcessBridge = inProcessBridge,
         dispatcher = Dispatchers.Main.immediate,
     )
 
@@ -109,6 +115,7 @@ class PlayerController internal constructor(
         mediaControllerConnector = mediaControllerConnector,
         sessionStorage = sessionStorage,
         songResolver = songResolver,
+        inProcessBridge = inProcessBridge,
         outputStatusFlow = outputStatusFlow,
         dispatcher = dispatcher,
         queueMirrorDispatcher = queueMirrorDispatcher,

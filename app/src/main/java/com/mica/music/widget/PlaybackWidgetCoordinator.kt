@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 internal class PlaybackWidgetCoordinator(
     context: Context,
     private val player: Player,
-) {
+) : AutoCloseable {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -58,6 +58,10 @@ internal class PlaybackWidgetCoordinator(
         player.removeListener(listener)
         artworkGeneration.incrementAndGet()
         ioScope.cancel()
+    }
+
+    override fun close() {
+        release()
     }
 
     private fun schedulePublish() {
