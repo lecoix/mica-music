@@ -30,10 +30,13 @@ import com.mica.music.media.PlaybackShuffleSessionCommand
 import com.mica.music.media.SongMediaItemCodec
 import com.mica.music.testutil.SongFixtures
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,6 +75,25 @@ class MicaAppTest {
                 field.isAccessible = true
                 field.set(null, null)
             }
+    }
+
+    @After
+    fun tearDown() {
+        // Cancel and drain MicaApp.processScope before Robolectric discards this test's PAUSED
+        // MainLooper; otherwise an in-flight ensureLibraryInitialized() -> playlistStore.reloadFromStorage()
+        // coroutine can remain suspended waiting to resume on the dead MainLooper while holding
+        // PlaylistStore's process-global mutationMutex, deadlocking every later PlaylistStore test.
+        val scopeField = MicaApp::class.java.getDeclaredField("processScope")
+        scopeField.isAccessible = true
+        val scope = scopeField.get(app) as CoroutineScope
+        val job = scope.coroutineContext[Job]
+        job?.cancel()
+        if (job != null) {
+            awaitMain { job.isCompleted }
+        }
+        app.transientPlaybackCatalog.clear()
+        SharedLyricsMemoryCache.clear()
+        MicaDatabase.resetForTests()
     }
 
     @Test
