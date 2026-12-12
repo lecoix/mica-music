@@ -134,7 +134,7 @@ class ExternalRubyLyricsRenderingTest {
         compose.waitForIdle()
         val output = File("build/reports/external-ruby-preview.png")
         output.parentFile?.mkdirs()
-        compose.onRoot().captureRoboImage(output.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onRoot().captureRoboImage(output, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
     private fun countRed(pixels: PixelMap, from: Int = 0, to: Int = pixels.height): Int = countPixels(pixels, from, to) {
@@ -160,7 +160,7 @@ class ExternalRubyLyricsRenderingTest {
     private fun pixelsOf(tag: String): PixelMap {
         val output = File("build/reports/external-ruby/$tag-${captureIndex++}.png")
         output.parentFile?.mkdirs()
-        compose.onNodeWithTag(tag).captureRoboImage(output.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onNodeWithTag(tag).captureRoboImage(output, RoborazziOptions(taskType = RoborazziTaskType.Record))
         return android.graphics.BitmapFactory.decodeFile(output.absolutePath).asImageBitmap().toPixelMap()
     }
 }

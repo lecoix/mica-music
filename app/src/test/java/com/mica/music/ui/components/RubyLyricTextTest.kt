@@ -110,7 +110,7 @@ class RubyLyricTextTest {
         compose.waitForIdle()
         val output = File("build/reports/lyrics-ruby-preview.png")
         output.parentFile?.mkdirs()
-        compose.onRoot().captureRoboImage(output.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onRoot().captureRoboImage(output, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
     @Test fun captureCloudAndVerticalSourceRuby() {
@@ -134,6 +134,6 @@ class RubyLyricTextTest {
         compose.waitForIdle()
         val output = File("build/reports/lyrics-ruby-themes.png")
         output.parentFile?.mkdirs()
-        compose.onRoot().captureRoboImage(output.absolutePath, RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onRoot().captureRoboImage(output, RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 }

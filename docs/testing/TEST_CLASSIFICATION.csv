@@ -1,6 +1,14 @@
 category,file,suite,test,rationale,confidence
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,activityRecreationKeepsProcessPlayStartedSinkAndRecordsBothPlays,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,coldBootstrapRestoresPersistedSongAndPositionWithoutUserIntent,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,compositionRootWiresSingleLyricsCoordinatorAndTransientArtworkRecoveryAcrossSurfaces,manual-review:mixed-suite semantic boundary,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,externalEmbeddedCoverIsWrittenAndMediaItemLyricsRecoverFromCatalog,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,externalResidentCoverIsRekeyedAndLoadedLyricsWinOverCatalog,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,externalUnreadableCoverAndEvictedLyricsStayRetryableWithoutBorrowingNextSong,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,playlistStoreIsSharedAcrossConsumers,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,replacingActivityAndClearingOldViewModelPreservesBackgroundListenSeconds,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,replacingQueueDuringColdBootstrapRejectsStaleQueueAndFallback,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,selectingSecondSongDuringColdBootstrapRejectsOldCursorInSameQueue,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/ProcessLibraryOwnerTest.kt,ProcessLibraryOwnerTest,manifestDeclaresSingleTaskLaunchModeForMicaMainActivity,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/ProcessLibraryOwnerTest.kt,ProcessLibraryOwnerTest,multipleMainViewModelsShareSingleProcessMusicLibraryAndClearDoesNotReleaseIt,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/ProcessLibraryOwnerTest.kt,ProcessLibraryOwnerTest,overlappingMainActivityStartStopKeepsForegroundActiveUntilLastActivityStops,manual-review:mixed-suite semantic boundary,reviewed

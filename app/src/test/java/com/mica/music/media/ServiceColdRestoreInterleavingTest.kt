@@ -21,10 +21,12 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@LooperMode(LooperMode.Mode.PAUSED)
 class ServiceColdRestoreInterleavingTest {
 
     @Test
@@ -98,9 +100,9 @@ class ServiceColdRestoreInterleavingTest {
         )
 
         val controller = Robolectric.buildService(MicaMediaService::class.java)
-        val service = controller.create().get()
+        val service = controller.get()
         try {
-            val player = service.compositePlayerForTest()
+            val player = service.startWithPendingRestore()
             // While Room cold-restore bootstrap is still pending / queued on mainHandler,
             // simulate the user starting a new queue and then clearing it back to empty.
             player.setMediaItems(listOf(SongMediaItemCodec.encode(newSong)), 0, 0L)
@@ -108,29 +110,15 @@ class ServiceColdRestoreInterleavingTest {
             player.clearMediaItems()
             assertEquals(0, player.mediaItemCount)
 
-            // Wait for the background Room bootstrap coroutine and drain mainHandler callbacks.
-            val deadline = System.nanoTime() + 5_000L * 1_000_000L
-            while (System.nanoTime() < deadline) {
-                shadowOf(Looper.getMainLooper()).idle()
-                if (!service.coldRestoreGateForTest().inFlight &&
-                    service.coldRestoreGateForTest().finished
-                ) {
-                    break
-                }
-                Thread.sleep(10L)
-            }
-            repeat(5) {
-                shadowOf(Looper.getMainLooper()).idle()
-            }
+            service.awaitRestoreCompletion()
 
             assertEquals(0, player.mediaItemCount)
-            val persistedIds = stateStore.load()?.queueSongIds.orEmpty()
-            assertFalse(oldSongA.id in persistedIds)
-            assertFalse(oldSongB.id in persistedIds)
         } finally {
             controller.destroy()
             shadowOf(Looper.getMainLooper()).idle()
         }
+        // Service destruction joins the persistence executor. A main looper drain alone does not.
+        assertTrue(stateStore.load()?.queueSongIds.isNullOrEmpty())
     }
 
     @Test
@@ -164,9 +152,9 @@ class ServiceColdRestoreInterleavingTest {
         )
 
         val controller = Robolectric.buildService(MicaMediaService::class.java)
-        val service = controller.create().get()
+        val service = controller.get()
         try {
-            val player = service.compositePlayerForTest()
+            val player = service.startWithPendingRestore()
             player.repeatMode = Player.REPEAT_MODE_OFF
             // User explicitly submits the same [A, B] queue starting from B at 0ms while cold
             // restore is still pending. Neither Room bootstrap nor ServicePlaybackStateCoordinator
@@ -177,19 +165,7 @@ class ServiceColdRestoreInterleavingTest {
                 0L,
             )
 
-            val deadline = System.nanoTime() + 5_000L * 1_000_000L
-            while (System.nanoTime() < deadline) {
-                shadowOf(Looper.getMainLooper()).idle()
-                if (!service.coldRestoreGateForTest().inFlight &&
-                    service.coldRestoreGateForTest().finished
-                ) {
-                    break
-                }
-                Thread.sleep(10L)
-            }
-            repeat(5) {
-                shadowOf(Looper.getMainLooper()).idle()
-            }
+            service.awaitRestoreCompletion()
 
             assertEquals(2, player.mediaItemCount)
             assertEquals(1, player.currentMediaItemIndex)
@@ -233,39 +209,45 @@ class ServiceColdRestoreInterleavingTest {
         )
 
         val controller = Robolectric.buildService(MicaMediaService::class.java)
-        val service = controller.create().get()
-        val player = service.compositePlayerForTest()
-        assertEquals(0, player.mediaItemCount)
-
-        // Directly clear while the player is still empty (no intermediate non-empty queue).
-        player.clearMediaItems()
-
-        val deadline = System.nanoTime() + 5_000L * 1_000_000L
-        while (System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            if (!service.coldRestoreGateForTest().inFlight &&
-                service.coldRestoreGateForTest().finished
-            ) {
-                break
-            }
-            Thread.sleep(10L)
-        }
-        repeat(5) {
+        val service = controller.get()
+        try {
+            val player = service.startWithPendingRestore()
+            // Clear directly, without an intermediate non-empty queue.
+            player.clearMediaItems()
+            service.awaitRestoreCompletion()
+            assertEquals(0, player.mediaItemCount)
+        } finally {
+            controller.destroy()
             shadowOf(Looper.getMainLooper()).idle()
         }
-
-        controller.destroy()
-        shadowOf(Looper.getMainLooper()).idle()
 
         val persistedIds = stateStore.load()?.queueSongIds.orEmpty()
         assertTrue("Expected persisted snapshot to be cleared, got $persistedIds", persistedIds.isEmpty())
     }
 
-    private fun MicaMediaService.compositePlayerForTest(): MicaCompositePlayer {
+    private fun MicaMediaService.startWithPendingRestore(): MicaCompositePlayer {
+        // buildService has attached the service. ServiceController.create() also calls
+        // idleIfPaused(), which can publish a fast Room result before the user command.
+        onCreate()
+        assertTrue("Expected a pending cold restore", coldRestoreGateForTest().inFlight)
+
         val lifecycleField = MicaMediaService::class.java.getDeclaredField("playbackStackLifecycle")
         lifecycleField.isAccessible = true
         val lifecycle = lifecycleField.get(this) as PlaybackStackLifecycleOwner
-        return requireNotNull(lifecycle.player)
+        return requireNotNull(lifecycle.player).also { assertEquals(0, it.mediaItemCount) }
+    }
+
+    private fun MicaMediaService.awaitRestoreCompletion() {
+        val gate = coldRestoreGateForTest()
+        val main = shadowOf(Looper.getMainLooper())
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (gate.inFlight && System.nanoTime() < deadline) {
+            main.idle()
+            if (gate.inFlight) Thread.sleep(5)
+        }
+        assertFalse("Room restore never returned to the service", gate.inFlight)
+        assertTrue(gate.finished)
+        main.idle()
     }
 
     private fun MicaMediaService.coldRestoreGateForTest(): ServiceColdRestoreGate {
