@@ -1,8 +1,6 @@
 package com.mica.music.media
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 enum class PlaybackOutputAvailability {
     INACTIVE,
@@ -24,66 +22,19 @@ data class PlaybackOutputStatus(
 /**
  * Process-local, read-only projection of output switching state.
  *
- * Each coordinator receives a unique publisher identity. Opening a newer publisher supersedes every
- * older one, so delayed callbacks from a retired service/coordinator cannot overwrite current UI
- * state. [revision] is monitor-owned and monotonically increases across coordinator generations.
+ * Production components inject [InProcessPlaybackBridge.outputStatus] via `MicaApp`; this object
+ * delegates to [InProcessPlaybackBridge.processDefault] for standalone callers and contract tests.
  */
 object PlaybackOutputStatusMonitor {
-    private val lock = Any()
-    private val mutableStatus = MutableStateFlow(PlaybackOutputStatus())
-    val status: StateFlow<PlaybackOutputStatus> = mutableStatus.asStateFlow()
+    val status: StateFlow<PlaybackOutputStatus>
+        get() = InProcessPlaybackBridge.processDefault.outputStatus.status
 
-    private var nextPublisherId: Long = 0L
-    private var activePublisherId: Long? = null
-    private var revision: Long = 0L
-
-    internal fun openPublisher(): PlaybackOutputStatusPublisher = synchronized(lock) {
-        val publisherId = ++nextPublisherId
-        activePublisherId = publisherId
-        publishLocked(
-            availability = PlaybackOutputAvailability.INACTIVE,
-            pendingPlayIntent = false,
-            failureMessage = null,
-        )
-        PlaybackOutputStatusPublisher(publisherId)
-    }
-
-    internal fun publish(
-        publisherId: Long,
-        availability: PlaybackOutputAvailability,
-        pendingPlayIntent: Boolean,
-        failureMessage: String?,
-    ) = synchronized(lock) {
-        if (activePublisherId != publisherId) return@synchronized
-        publishLocked(availability, pendingPlayIntent, failureMessage)
-    }
-
-    internal fun close(publisherId: Long) = synchronized(lock) {
-        if (activePublisherId != publisherId) return@synchronized
-        activePublisherId = null
-        publishLocked(
-            availability = PlaybackOutputAvailability.INACTIVE,
-            pendingPlayIntent = false,
-            failureMessage = null,
-        )
-    }
-
-    private fun publishLocked(
-        availability: PlaybackOutputAvailability,
-        pendingPlayIntent: Boolean,
-        failureMessage: String?,
-    ) {
-        revision += 1L
-        mutableStatus.value = PlaybackOutputStatus(
-            revision = revision,
-            availability = availability,
-            pendingPlayIntent = pendingPlayIntent,
-            failureMessage = failureMessage,
-        )
-    }
+    internal fun openPublisher(): PlaybackOutputStatusPublisher =
+        InProcessPlaybackBridge.processDefault.outputStatus.openPublisher()
 }
 
 internal class PlaybackOutputStatusPublisher(
+    private val channel: PlaybackOutputStatusChannel,
     private val publisherId: Long,
 ) : AutoCloseable {
     fun publish(
@@ -91,7 +42,7 @@ internal class PlaybackOutputStatusPublisher(
         pendingPlayIntent: Boolean,
         failureMessage: String? = null,
     ) {
-        PlaybackOutputStatusMonitor.publish(
+        channel.publish(
             publisherId = publisherId,
             availability = availability,
             pendingPlayIntent = pendingPlayIntent,
@@ -100,6 +51,6 @@ internal class PlaybackOutputStatusPublisher(
     }
 
     override fun close() {
-        PlaybackOutputStatusMonitor.close(publisherId)
+        channel.close(publisherId)
     }
 }

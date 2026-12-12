@@ -31,8 +31,12 @@ import com.mica.music.data.remote.RemoteSourceManager
 import com.mica.music.data.scanner.ScanCacheManager
 import com.mica.music.externallyrics.ExternalLyricsOverlayControl
 import com.mica.music.media.DesktopLyricsOverlayStateStore
+import com.mica.music.media.InProcessPlaybackBridge
+import com.mica.music.media.InProcessPlaybackBridgeOwner
+import com.mica.music.media.PlaybackWidgetBridgeFactory
 import com.mica.music.data.playback.ServicePlaybackStateStore
 import com.mica.music.ui.overlay.AndroidExternalLyricsOverlayControl
+import com.mica.music.widget.PlaybackWidgetCoordinator
 import com.mica.music.util.BluetoothAudioDiagnostics
 import com.mica.music.util.DiagnosticLog
 import com.mica.music.data.preferences.DetailedDiagnosticsPreferences
@@ -53,9 +57,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.collectLatest
 
-class MicaApp : Application() {
+class MicaApp : Application(), InProcessPlaybackBridgeOwner {
     /** Process-lifetime scope for playback behavior that must outlive Activity/ViewModel owners. */
     private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Explicit in-process coordination bridge shared between PlayerController/PlaybackRuntime and MicaMediaService. */
+    override val inProcessPlaybackBridge: InProcessPlaybackBridge = InProcessPlaybackBridge.processDefault
+
+    /** Composition-root widget observer factory so `media` never imports `widget`. */
+    override val playbackWidgetBridgeFactory: PlaybackWidgetBridgeFactory =
+        PlaybackWidgetBridgeFactory { context, player ->
+            PlaybackWidgetCoordinator(context, player).also { it.start() }
+        }
 
     /** Process-lifetime catalog for the current external queue. */
     val transientPlaybackCatalog = TransientPlaybackCatalog()
@@ -157,7 +170,7 @@ class MicaApp : Application() {
      * the service-backed playback session.
      */
     val playerController: PlayerController by lazy(LazyThreadSafetyMode.NONE) {
-        PlayerController(this, playbackSongResolver)
+        PlayerController(this, playbackSongResolver, inProcessPlaybackBridge)
     }
 
     /** Process-lifetime sleep timer; Activity/ViewModel teardown must not cancel active playback policy. */

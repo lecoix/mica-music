@@ -1,6 +1,5 @@
-package com.mica.music.media.fx
+package com.mica.music.audio.fx
 
-import com.mica.music.audio.fx.SoundFxSettings
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

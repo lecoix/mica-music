@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.mica.music.data.CustomWallpaperCrop
 import com.mica.music.ui.motion.rememberMicaMotionEnabled
 import com.mica.music.util.effectiveWallpaperBarSliceAnchor
+import com.mica.music.util.isWallpaperBarAnchorValid
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -245,20 +246,6 @@ internal fun rememberCustomWallpaperImage(path: String?): CustomWallpaperImageSt
             }
         }
     }.value
-}
-
-internal fun isWallpaperBarAnchorValid(
-    sliceTopPx: Float,
-    sliceHeightPx: Float,
-    viewportTopPx: Float,
-    viewportHeightPx: Float,
-): Boolean {
-    if (sliceTopPx.isNaN() || sliceHeightPx <= 0f || viewportHeightPx <= 0f) return false
-    val sliceBottomPx = sliceTopPx + sliceHeightPx
-    val viewportBottomPx = viewportTopPx + viewportHeightPx
-    val barCenterPx = (sliceTopPx + sliceBottomPx) / 2f
-    return barCenterPx >= viewportTopPx + viewportHeightPx * 0.6f &&
-        sliceBottomPx <= viewportBottomPx + 1f
 }
 
 /** 底栏壁纸切片可绘制：仅依赖共享 [viewportFrame]，不等 overlay 侧重载原图。 */

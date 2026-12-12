@@ -16,7 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import com.mica.music.data.*
 import com.mica.music.media.ConfirmedPlaybackBoundary
-import com.mica.music.media.PendingPlaybackNavigation
+import com.mica.music.media.InProcessPlaybackBridge
 import com.mica.music.media.PlaybackRouter
 import com.mica.music.media.PlaybackOutputStatus
 import com.mica.music.media.PlaybackShuffleSessionCommand
@@ -100,7 +100,8 @@ internal class PlaybackRuntime(
     private val mediaControllerConnector: MediaControllerConnector,
     private val sessionStorage: PlaybackSessionStorage,
     private val songResolver: PlaybackSongResolver,
-    outputStatusFlow: StateFlow<PlaybackOutputStatus>,
+    inProcessBridge: InProcessPlaybackBridge = InProcessPlaybackBridge.from(context),
+    outputStatusFlow: StateFlow<PlaybackOutputStatus> = inProcessBridge.outputStatus.status,
     private val dispatcher: CoroutineDispatcher,
     private val queueMirrorDispatcher: CoroutineDispatcher,
     private val restoreDispatcher: CoroutineDispatcher,
@@ -113,6 +114,9 @@ internal class PlaybackRuntime(
     internal companion object {
         const val QUEUE_MIRROR_DEBOUNCE_MS = 100L
     }
+
+    private val pendingNavigation = inProcessBridge.pendingNavigation
+    private val orderRequests = inProcessBridge.orderRequests
 
     private val appCtx = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -149,7 +153,7 @@ internal class PlaybackRuntime(
     private fun invalidateQueueIntent(invalidateOrderCommand: Boolean = true) {
         queueIntentRevision++
         queueCoordinator.clearMirror()
-        if (invalidateOrderCommand) PlaybackShuffleSessionCommand.invalidateRequests()
+        if (invalidateOrderCommand) orderRequests.invalidateRequests()
     }
 
     private fun clearPendingQueueIntent() {
@@ -158,7 +162,7 @@ internal class PlaybackRuntime(
         pendingQueuePlaySongId = null
         pendingSingleSongId = null
         clearPendingMediaSelection()
-        PendingPlaybackNavigation.clear()
+        pendingNavigation.clear()
         timelineCoordinator.resetForQueueClear()
         sessionStorage.clear()
     }
@@ -876,7 +880,7 @@ internal class PlaybackRuntime(
         queueCoordinator.clearMirror()
         pendingMediaSelection.clear()
         playbackStatistics.reset(null)
-        PendingPlaybackNavigation.clear()
+        pendingNavigation.clear()
         publishPlaybackStates()
     }
 
@@ -1607,12 +1611,12 @@ internal class PlaybackRuntime(
     ) {
         if (controller !== expectedController || currentIndex != index || songQueue.getOrNull(index)?.id != songId) {
             clearPendingMediaSelection()
-            PendingPlaybackNavigation.clear()
+            pendingNavigation.clear()
             return
         }
         if (forceQueuePayload) {
             val queueItems = songQueue.map { it.toMediaItem(appCtx) }
-            PendingPlaybackNavigation.prepare(songId, queueItems)
+            pendingNavigation.prepare(songId, queueItems)
             syncQueueToService(
                 expectedController,
                 index,
@@ -1640,17 +1644,17 @@ internal class PlaybackRuntime(
         )
         if (navigationPlan == null) {
             clearPendingMediaSelection()
-            PendingPlaybackNavigation.clear()
+            pendingNavigation.clear()
             return
         }
         val serviceIndex = when (navigationPlan) {
             is PlaybackQueueNavigationPlan.SeekAligned -> {
-                PendingPlaybackNavigation.clear()
+                pendingNavigation.clear()
                 navigationPlan.serviceIndex
             }
             is PlaybackQueueNavigationPlan.CarryQueuePayload -> {
                 val queueItems = songQueue.map { it.toMediaItem(appCtx) }
-                PendingPlaybackNavigation.prepare(songId, queueItems)
+                pendingNavigation.prepare(songId, queueItems)
                 navigationPlan.serviceIndex
             }
             is PlaybackQueueNavigationPlan.SyncQueue -> {
@@ -1840,7 +1844,7 @@ internal class PlaybackRuntime(
 
     private fun sendPlaybackOrder(c: MediaController, enabled: Boolean, attempt: Int = 0) {
         val physical = List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }
-        val requestId = PlaybackShuffleSessionCommand.invalidateRequests()
+        val requestId = orderRequests.invalidateRequests()
         val args = PlaybackShuffleSessionCommand.encodeOrder(physical, playbackOrderState.playbackIds,
             playbackOrderState.sourceIds, enabled, requestId) ?: return
         val future = c.sendCustomCommand(PlaybackShuffleSessionCommand.command, args) ?: return
@@ -1848,7 +1852,7 @@ internal class PlaybackRuntime(
         future.addListener({
             if (pendingOrderRequestId == requestId) pendingOrderRequestId = null
             if (released || controller !== c) return@addListener
-            if (!PlaybackShuffleSessionCommand.isCurrent(requestId)) return@addListener
+            if (!orderRequests.isCurrent(requestId)) return@addListener
             val result = runCatching { future.get() }.getOrNull() ?: return@addListener
             if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) {
                 DiagnosticLog.important("QueueSync", "service rejected stale/mismatched order")

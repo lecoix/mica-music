@@ -99,8 +99,9 @@ internal class DefaultUsbOutputCoordinator(
     private val context: Context,
     private val mainHandler: Handler,
     private val playback: UsbOutputPlaybackPort,
+    outputStatusChannel: PlaybackOutputStatusChannel = InProcessPlaybackBridge.from(context).outputStatus,
 ) : UsbOutputCoordinator {
-    private val outputStatusPublisher = PlaybackOutputStatusMonitor.openPublisher()
+    private val outputStatusPublisher = outputStatusChannel.openPublisher()
     private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var effects: AndroidUsbHybridControlEffects
     private lateinit var owner: UsbHybridSessionOwner

@@ -50,7 +50,6 @@ import com.mica.music.media.usbhybrid.DesiredUsbOutput
 import com.mica.music.media.usbhybrid.UsbHybridPlaybackBinding
 import com.mica.music.queue.PlaybackShuffleOrder
 import com.mica.music.util.DiagnosticLog
-import com.mica.music.widget.PlaybackWidgetCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,12 +85,17 @@ class MicaMediaService : MediaSessionService() {
     private var replayGainStateOwner: ReplayGainStateOwner? = null
     private var spectrumAnalyzerStateOwner: SpectrumAnalyzerStateOwner? = null
     private var activeOutputPath: AudioOutputPathConfig = AudioOutputPathConfig.PRODUCTION
+    private val inProcessBridge: InProcessPlaybackBridge by lazy(LazyThreadSafetyMode.NONE) {
+        InProcessPlaybackBridge.from(this)
+    }
     private var playbackStateCoordinator: ServicePlaybackStateCoordinator? = null
-    private var playbackWidgetCoordinator: PlaybackWidgetCoordinator? = null
+    private var playbackWidgetSession: AutoCloseable? = null
     private var notificationLyricsCoordinator: NotificationLyricsCoordinator? = null
     private var lyriconLyricsSink: LyriconLyricsSink? = null
     private var playbackEngineCoordinator: ServicePlaybackEngineCoordinator? = null
-    private val playbackOrderOwner = ServicePlaybackOrderOwner()
+    private val playbackOrderOwner: ServicePlaybackOrderOwner by lazy(LazyThreadSafetyMode.NONE) {
+        ServicePlaybackOrderOwner(inProcessBridge.orderRequests)
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sessionScope: CoroutineScope? = null
     private var trustedMediaItemResolver: TrustedMediaItemResolver? = null
@@ -378,6 +382,7 @@ class MicaMediaService : MediaSessionService() {
         usbOutputCoordinator = DefaultUsbOutputCoordinator(
             context = this,
             mainHandler = mainHandler,
+            outputStatusChannel = inProcessBridge.outputStatus,
             playback = object : UsbOutputPlaybackPort {
                 override fun captureHandoff(): PlaybackStackHandoff? = captureUsbPlaybackHandoff()
 
@@ -617,6 +622,7 @@ class MicaMediaService : MediaSessionService() {
             player = stack.compositePlayer,
             context = this,
             musicVideoFailures = musicVideoFailureRegistry,
+            pendingNavigation = inProcessBridge.pendingNavigation,
         ).also { coordinator ->
             coordinator.start()
             coordinator.onPlaybackBoundary = { boundary ->
@@ -676,10 +682,10 @@ class MicaMediaService : MediaSessionService() {
             }
             coordinator.start()
         }
-        playbackWidgetCoordinator = PlaybackWidgetCoordinator(
+        playbackWidgetSession = micaApp.playbackWidgetBridgeFactory.attach(
             context = this,
             player = stack.compositePlayer,
-        ).also { it.start() }
+        )
 
         if (handoff != null && !restoredFromStore) {
             stack.compositePlayer.seekTo(handoff.currentIndex, handoff.positionMs)
@@ -762,8 +768,8 @@ class MicaMediaService : MediaSessionService() {
         replayGainStateOwner = null
         playbackStateCoordinator?.release()
         playbackStateCoordinator = null
-        playbackWidgetCoordinator?.release()
-        playbackWidgetCoordinator = null
+        playbackWidgetSession?.close()
+        playbackWidgetSession = null
         notificationLyricsCoordinator?.release()
         notificationLyricsCoordinator = null
         lyriconLyricsSink?.release()
