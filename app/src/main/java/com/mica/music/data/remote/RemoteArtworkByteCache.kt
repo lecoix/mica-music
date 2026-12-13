@@ -3,6 +3,13 @@ package com.mica.music.data.remote
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 
+internal class StaleRemoteArtworkPublicationException(
+    val expectedCatalogRevision: Long,
+    val actualCatalogRevision: Long,
+) : IllegalStateException(
+    "Remote artwork catalogRevision advanced from $expectedCatalogRevision to $actualCatalogRevision",
+)
+
 internal data class RemoteArtworkCacheKey(
     val sourceInstanceId: String,
     val sourceConfigRevision: Long,
@@ -13,7 +20,13 @@ internal data class RemoteArtworkCacheKey(
     val opaqueArtworkId: String,
 ) {
     fun requirePublished(current: Long?) {
-        check(current != null && (catalogRevision == null || current == catalogRevision))
+        check(current != null) { "Remote artwork is no longer published for sourceConfigRevision=$sourceConfigRevision" }
+        if (catalogRevision != null && current != catalogRevision) {
+            throw StaleRemoteArtworkPublicationException(
+                expectedCatalogRevision = catalogRevision,
+                actualCatalogRevision = current,
+            )
+        }
     }
 }
 
@@ -73,12 +86,15 @@ internal class RemoteArtworkByteCache(
                 diskCache?.putGuarded(key.diskKey(), loaded, guard)
                 loaded
             }
+            var published = false
             guard {
+                published = true
                 synchronized(lock) {
                     cacheLocked(key, bytes)
                     inFlight.remove(key)
                 }
             }
+            check(published) { "Remote artwork publication guard skipped publish callback" }
             pending.complete(bytes)
             bytes
         } catch (failure: Throwable) {

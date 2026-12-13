@@ -58,7 +58,7 @@ import com.mica.music.util.WindowInteractionDiagnostics
 import com.mica.music.ui.theme.LocalMicaBlurTarget
 import com.mica.music.ui.theme.MicaAppRoot
 import com.mica.music.ui.theme.WallpaperViewportState
-import com.mica.music.util.LyricoTagEditorHost
+import com.mica.music.actions.LyricoTagEditorHost
 import com.mica.music.ui.screens.tutorial.UsageTutorialScanInvitation
 import com.mica.music.widget.isWidgetPlayerLaunch
 import eightbitlab.com.blurview.BlurTarget

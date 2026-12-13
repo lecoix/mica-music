@@ -148,10 +148,28 @@ fun HomeScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val homeController = rememberHomeScreenController(library, playlistStore)
     val locale = Locale.getDefault()
-    val shell = remember(library, library.songs, remoteSongs, selectedRemoteSongs, library.artistSplitRevision, locale) {
+    val remoteMetadataKey: Any =
+        (remoteSongs as? com.mica.music.data.remote.RemoteSongList)?.metadataRevision ?: remoteSongs
+    val remoteSearchIndex = remember(remoteMetadataKey, locale) {
+        RemoteSongSearchIndex(remoteSongs, locale)
+    }
+    val shell = remember(
+        library,
+        library.songs,
+        remoteSongs,
+        selectedRemoteSongs,
+        library.artistSplitRevision,
+        locale,
+        remoteSearchIndex,
+    ) {
         HomeShellStateHolder(
-            library.songs, remoteSongs, selectedRemoteSongs,
-            library::songById, library::searchSongs, locale,
+            library.songs,
+            remoteSongs,
+            selectedRemoteSongs,
+            library::songById,
+            library::searchSongs,
+            locale,
+            remoteSearchIndex,
         )
     }
     val query = if (uiState.searchOpen) uiState.searchQuery else ""

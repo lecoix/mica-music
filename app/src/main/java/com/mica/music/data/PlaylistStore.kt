@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicLong
+import java.lang.ref.WeakReference
 import com.mica.music.data.remote.RemoteCatalogRepository
 import com.mica.music.data.remote.RemoteMediaIdCodec
 import com.mica.music.data.remote.selectedDescriptions
@@ -60,7 +60,8 @@ class PlaylistStore(
 ) {
 
     private val appContext = context.applicationContext
-    private val repository = PlaylistRepository(MicaDatabase.get(appContext))
+    private val database = MicaDatabase.get(appContext)
+    private val repository = PlaylistRepository(database)
 
     private val initialized = CompletableDeferred<Unit>()
 
@@ -74,6 +75,7 @@ class PlaylistStore(
     internal var beforeMutationAdoptForTest: suspend () -> Unit = {}
 
     init {
+        registerLiveStore(this)
         ownerScope.launch(Dispatchers.IO) {
             runCatching { initializeFromStorage() }
                 .onSuccess { initialized.complete(Unit) }
@@ -325,7 +327,6 @@ class PlaylistStore(
     internal suspend fun reloadFromStorage(beforePublish: suspend () -> Unit = {}) {
         awaitReady()
         val snapshot = mutationMutex.withLock {
-            mutationGeneration.incrementAndGet()
             withContext(Dispatchers.IO) { repository.loadSnapshot() }
         }
         beforePublish()
@@ -443,7 +444,6 @@ class PlaylistStore(
         if (requests.isEmpty()) return 0
         awaitReady()
         return mutationMutex.withLock {
-            mutationGeneration.incrementAndGet()
             withContext(NonCancellable) {
                 val outcome = withContext(Dispatchers.IO) {
                     repository.consumeConfirmedMissingFollowups(requests)
@@ -463,7 +463,6 @@ class PlaylistStore(
 
     private suspend fun initializeFromStorage() {
         val publication = mutationMutex.withLock {
-            mutationGeneration.incrementAndGet()
             withContext(Dispatchers.IO) {
                 val preferences = prefs()
                 if (!preferences.getBoolean(KEY_ROOM_MIGRATION_COMPLETE, false)) {
@@ -495,7 +494,6 @@ class PlaylistStore(
     ): T {
         awaitReady()
         return mutationMutex.withLock {
-            mutationGeneration.incrementAndGet()
             withContext(NonCancellable) {
                 val current = withContext(Dispatchers.IO) { repository.loadSnapshot() }
                 val result = block(current.playlists)
@@ -616,7 +614,30 @@ class PlaylistStore(
         private const val PLAYLIST_JSON_FORMAT = "mica-playlist"
         private const val PLAYLIST_JSON_VERSION = 1
         private val mutationMutex = Mutex()
-        private val mutationGeneration = AtomicLong()
+        private val liveStoresLock = Any()
+        private val liveStores = mutableListOf<WeakReference<PlaylistStore>>()
+
+        private fun registerLiveStore(store: PlaylistStore) {
+            synchronized(liveStoresLock) {
+                liveStores.removeAll { it.get() == null }
+                liveStores.add(WeakReference(store))
+            }
+        }
+
+        private fun liveStoresForDatabase(database: MicaDatabase): List<PlaylistStore> =
+            synchronized(liveStoresLock) {
+                val active = mutableListOf<PlaylistStore>()
+                val iterator = liveStores.iterator()
+                while (iterator.hasNext()) {
+                    val store = iterator.next().get()
+                    if (store == null) {
+                        iterator.remove()
+                    } else if (store.database === database) {
+                        active += store
+                    }
+                }
+                active
+            }
 
         internal suspend fun migrateSongIds(
             context: Context,
@@ -625,34 +646,39 @@ class PlaylistStore(
         ) {
             if (mapping.isEmpty()) return
             mutationMutex.withLock {
-                mutationGeneration.incrementAndGet()
-                val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                val raw = prefs.getString(KEY_PLAYLISTS_JSON, null)
-                val rewritten = raw?.let { legacyRaw -> runCatching {
-                    val array = JSONArray(legacyRaw)
-                    var changed = false
-                    for (i in 0 until array.length()) {
-                        val playlist = array.getJSONObject(i)
-                        val songs = playlist.getJSONArray("songs")
-                        for (j in 0 until songs.length()) {
-                            val newId = mapping[songs.getString(j)] ?: continue
-                            songs.put(j, newId)
-                            changed = true
+                withContext(NonCancellable) {
+                    val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val raw = prefs.getString(KEY_PLAYLISTS_JSON, null)
+                    val rewritten = raw?.let { legacyRaw -> runCatching {
+                        val array = JSONArray(legacyRaw)
+                        var changed = false
+                        for (i in 0 until array.length()) {
+                            val playlist = array.getJSONObject(i)
+                            val songs = playlist.getJSONArray("songs")
+                            for (j in 0 until songs.length()) {
+                                val newId = mapping[songs.getString(j)] ?: continue
+                                songs.put(j, newId)
+                                changed = true
+                            }
+                            val oldCoverSongId = playlist.optString("coverSongId")
+                            val newCoverSongId = mapping[oldCoverSongId]
+                            if (!newCoverSongId.isNullOrBlank()) {
+                                playlist.put("coverSongId", newCoverSongId)
+                                changed = true
+                            }
                         }
-                        val oldCoverSongId = playlist.optString("coverSongId")
-                        val newCoverSongId = mapping[oldCoverSongId]
-                        if (!newCoverSongId.isNullOrBlank()) {
-                            playlist.put("coverSongId", newCoverSongId)
-                            changed = true
-                        }
+                        changed to array.toString()
+                    }.getOrNull() }
+                    if (rewritten?.first == true) {
+                        prefs.edit().putString(KEY_PLAYLISTS_JSON, rewritten.second).commit()
                     }
-                    changed to array.toString()
-                }.getOrNull() }
-                if (rewritten?.first == true) {
-                    prefs.edit().putString(KEY_PLAYLISTS_JSON, rewritten.second).commit()
-                }
-                withContext(Dispatchers.IO) {
-                    PlaylistRepository(database).migrateSongIds(mapping)
+                    val snapshot = withContext(Dispatchers.IO) {
+                        PlaylistRepository(database).migrateSongIds(mapping)
+                    }
+                    val publication = PlaylistPublication(snapshot.playlists, snapshot.revision)
+                    liveStoresForDatabase(database).forEach { store ->
+                        store.adoptCommittedPublicationLocked(publication)
+                    }
                 }
             }
         }

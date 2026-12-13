@@ -174,6 +174,20 @@ class MusicLibrary internal constructor(
         backing.catalog.applyLoudnessAnalysis(songId, analysis, notifyQueueMetadata)
     }
 
+    suspend fun commitLoudnessAnalyses(
+        updates: Map<String, LoudnessAnalysis>,
+        notifyQueueMetadata: Boolean = true,
+    ): Set<String> {
+        if (backing.released || updates.isEmpty()) return emptySet()
+        return backing.commitLoudnessAnalyses(updates, notifyQueueMetadata)
+    }
+
+    suspend fun commitLoudnessAnalysis(
+        songId: String,
+        analysis: LoudnessAnalysis,
+        notifyQueueMetadata: Boolean = true,
+    ): Boolean = songId in commitLoudnessAnalyses(mapOf(songId to analysis), notifyQueueMetadata)
+
     fun applyCoverColorArgb(songId: String, albumArtUri: String?, argb: Int) {
         if (backing.released) return
         backing.catalog.applyCoverColorArgb(songId, albumArtUri, argb)

@@ -1,4 +1,4 @@
-package com.mica.music.audio.eq
+package com.mica.music.audiofx.eq
 
 import com.mica.music.data.EqCustomProfile
 import com.mica.music.data.EqSelection

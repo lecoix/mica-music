@@ -7,6 +7,7 @@ import com.mica.music.util.DiagnosticLog
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /** Process facade. Stream time/PCM/publication ownership lives in [SpectrumAnalysisEngine]. */
@@ -22,19 +23,45 @@ object MicaSpectrumAnalyzer {
     private val analysisOwnerLock = Any()
     private val analysisOwners = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
     private val legacyAnalysisOwner = Any()
+    private val schedulerLock = Any()
+    private val executor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "mica-spectrum-analyze").apply { isDaemon = true }
+    }
+    private var scheduledTick: ScheduledFuture<*>? = null
     var onEnabledChanged: ((Boolean) -> Unit)? = null
 
-    init {
-        Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "mica-spectrum-analyze").apply { isDaemon = true }
-        }.scheduleAtFixedRate({
-            try { engine.tick() } catch (failure: Exception) {
-                // A malformed frame must not permanently cancel the scheduled task.
-                engine.reset()
-                DiagnosticLog.event("Spectrum", "analysis-failed", failure)
-            }
-        }, 0L, 1_000_000_000L / 60, TimeUnit.NANOSECONDS)
+    private fun runScheduledTick() {
+        try {
+            engine.tick()
+        } catch (failure: Exception) {
+            // A malformed frame must not permanently cancel the scheduled task.
+            engine.reset()
+            DiagnosticLog.event("Spectrum", "analysis-failed", failure)
+        }
     }
+
+    private fun syncScheduledTicker() {
+        val shouldRun = engine.isAnalysisActive() && engine.isAdvancing()
+        synchronized(schedulerLock) {
+            if (shouldRun) {
+                if (scheduledTick?.isDone != false) {
+                    scheduledTick = executor.scheduleAtFixedRate(
+                        ::runScheduledTick,
+                        0L,
+                        1_000_000_000L / 60,
+                        TimeUnit.NANOSECONDS,
+                    )
+                }
+            } else {
+                scheduledTick?.cancel(false)
+                scheduledTick = null
+            }
+        }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun isTickerScheduledForTest(): Boolean =
+        synchronized(schedulerLock) { scheduledTick?.isDone == false }
 
     fun isEnabledForProcessing() = engine.isEnabled()
     fun isAnalysisActive() = engine.isAnalysisActive()
@@ -45,8 +72,12 @@ object MicaSpectrumAnalyzer {
     internal fun analyzeTickForTest() = engine.tick()
 
     fun setEnabled(value: Boolean, notifyPipeline: Boolean = true) {
-        if (engine.isEnabled() == value) return
+        if (engine.isEnabled() == value) {
+            syncScheduledTicker()
+            return
+        }
         engine.setEnabled(value)
+        syncScheduledTicker()
         if (notifyPipeline) onEnabledChanged?.invoke(value)
     }
     fun setAnalysisActive(value: Boolean) = setAnalysisActive(legacyAnalysisOwner, value)
@@ -57,6 +88,7 @@ object MicaSpectrumAnalyzer {
             analysisOwners.clear()
             engine.setAnalysisActive(false)
         }
+        syncScheduledTicker()
     }
 
     fun setAnalysisActive(owner: Any, value: Boolean) {
@@ -66,6 +98,7 @@ object MicaSpectrumAnalyzer {
             engine.setAnalysisActive(active)
             active to analysisOwners.size
         }
+        syncScheduledTicker()
         DiagnosticLog.event(
             "Spectrum",
             "analysis-active=${state.first} requested=$value owners=${state.second} enabled=${engine.isEnabled()}",
@@ -73,6 +106,7 @@ object MicaSpectrumAnalyzer {
     }
     fun setPlaybackAdvancing(value: Boolean) {
         engine.setPlaybackAdvancing(value)
+        syncScheduledTicker()
     }
     fun resetBufferedPcm() {
         engine.reset()

@@ -127,4 +127,34 @@ class HomeShellStateHolderTest {
         assertSame(songs.last(), holder.sortedRemoteSongs(RemoteSongSort(SongSortField.DURATION, SortDirection.DESC)).first())
         assertSame(songs.last(), holder.resolvePlaylistSong("s9999"))
     }
+
+    @Test fun prebuiltRemoteSearchIndexSurvivesPlayStatsTicksAndProjectsLatestStats() {
+        val initialRemote = com.mica.music.data.remote.RemoteSongList.from(
+            listOf(
+                song("remote://nav/1", "Starlight").copy(playCount = 1, totalListenSeconds = 10),
+                song("remote://nav/2", "Moonbeam").copy(playCount = 0, totalListenSeconds = 0),
+            ),
+        )
+        val sharedIndex = RemoteSongSearchIndex(initialRemote, Locale.ROOT)
+        val updatedRemote = initialRemote.withStats(
+            mapOf("remote://nav/1" to com.mica.music.data.PlayStats(count = 5, lastPlayedAtMs = 999L, totalListenSeconds = 180L)),
+        )
+        assertEquals(initialRemote.metadataRevision, updatedRemote.metadataRevision)
+        assertSame(updatedRemote, mergedBrowseSongs(emptyList(), updatedRemote))
+
+        val holderAfterStatTick = HomeShellStateHolder(
+            localSongs = emptyList(),
+            remoteSongs = updatedRemote,
+            selectedRemoteSongs = emptyList(),
+            localById = { null },
+            searchLocal = { emptyList() },
+            locale = Locale.ROOT,
+            prebuiltRemoteIndex = sharedIndex,
+        )
+
+        val matched = holderAfterStatTick.search("starlight").single()
+        assertEquals(5, matched.playCount)
+        assertEquals(180L, matched.totalListenSeconds)
+        assertEquals(999L, matched.lastPlayedAtMs)
+    }
 }

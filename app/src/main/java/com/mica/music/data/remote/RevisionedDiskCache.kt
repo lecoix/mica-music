@@ -2,6 +2,8 @@ package com.mica.music.data.remote
 
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /** Small revision-keyed disk LRU for rematerializable remote payloads. */
@@ -55,8 +57,7 @@ internal class RevisionedDiskCache(
             guard {
                 synchronized(lock) {
                     runCatching {
-                        // Same directory on Android. A failed atomic replacement leaves the old entry intact.
-                        if (temp.renameTo(target)) {
+                        if (replaceTargetFile(temp, target)) {
                             touchLocked(target)
                             trimLocked()
                         }
@@ -66,6 +67,27 @@ internal class RevisionedDiskCache(
         } finally {
             temp.delete()
         }
+    }
+
+    private fun replaceTargetFile(temp: File, target: File): Boolean {
+        val sourcePath = temp.toPath()
+        val targetPath = target.toPath()
+        return runCatching {
+            Files.move(
+                sourcePath,
+                targetPath,
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+            true
+        }.recoverCatching {
+            Files.move(
+                sourcePath,
+                targetPath,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            true
+        }.getOrDefault(false)
     }
 
     private fun touchLocked(file: File) {

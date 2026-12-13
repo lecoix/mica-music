@@ -25,7 +25,7 @@ import androidx.navigation.navArgument
 import com.mica.music.data.AppUiSettings
 import com.mica.music.usb.UsbHybridDiagnosticsPort
 import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
-import com.mica.music.audio.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanPort
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.remote.RemoteSongList

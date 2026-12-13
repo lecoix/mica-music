@@ -100,7 +100,7 @@ android {
         unitTests.isReturnDefaultValues = true
         // Allow headroom for the full Robolectric suite, including API 36 sandboxes.
         unitTests.all {
-            it.maxHeapSize = "2g"
+            it.maxHeapSize = "3g"
         }
     }
 
@@ -329,13 +329,20 @@ tasks.register("micaRecordScreenshotFull") {
     dependsOn("recordRoborazziDebug")
 }
 
-val nightlyRequested = gradle.startParameter.taskNames.any {
+val nightlyPropertyRequested = providers.gradleProperty("mica.nightly")
+    .map(String::toBoolean)
+    .getOrElse(false) ||
+    providers.systemProperty("mica.nightly")
+        .map(String::toBoolean)
+        .getOrElse(false)
+val nightlyTaskRequested = gradle.startParameter.taskNames.any {
     it.substringAfterLast(':') == "micaNightlyCheck"
 }
+val nightlyRequested = nightlyPropertyRequested || nightlyTaskRequested
 val directFullScreenshotsRequested = gradle.startParameter.taskNames.any {
     it.substringAfterLast(':') in setOf("micaScreenshotFull", "micaRecordScreenshotFull")
 }
-val fullScreenshotsRequested = nightlyRequested || directFullScreenshotsRequested
+val fullScreenshotsRequested = nightlyTaskRequested || directFullScreenshotsRequested
 val screenshotRegressionTestClasses = listOf(
     "com.mica.music.MainAppSurfaceScreenshotTest",
     "com.mica.music.ui.components.MiniPlayerScreenshotTest",
@@ -348,9 +355,15 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("mica.fullScreenshots", fullScreenshotsRequested.toString())
     systemProperty("mica.screenshotGolden", fullScreenshotsRequested.toString())
 
+    if (nightlyTaskRequested && org.gradle.internal.os.OperatingSystem.current().isWindows) {
+        // Rotate Windows worker JVMs across all-in-one local nightly runs to prevent Robolectric
+        // API 34/36 ZipFileSystemProvider & RenderNodeNatives native sandbox collisions.
+        forkEvery = 200
+    }
+
     // The dedicated screenshot gate has a separate JVM-test job. Keep Windows Roborazzi runs
     // focused on screenshot-bearing classes so unrelated Room/stress tests cannot fail this gate.
-    if (directFullScreenshotsRequested && !nightlyRequested && name == "testDebugUnitTest") {
+    if (directFullScreenshotsRequested && !nightlyTaskRequested && name == "testDebugUnitTest") {
         filter {
             screenshotRegressionTestClasses.forEach { className ->
                 includeTestsMatching("$className.*")

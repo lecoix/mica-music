@@ -14,8 +14,8 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.mica.music.audio.loudness.LoudnessScanPort
-import com.mica.music.audio.loudness.LoudnessScanState
+import com.mica.music.audiofx.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanState
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.ExternalLyricsMode
 import com.mica.music.data.MusicLibrary

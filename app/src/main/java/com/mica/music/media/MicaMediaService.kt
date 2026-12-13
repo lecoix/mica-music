@@ -1,6 +1,6 @@
 package com.mica.music.media
 
-import com.mica.music.audio.eq.MicaEqualizerManager
+import com.mica.music.audiofx.eq.MicaEqualizerManager
 import com.mica.music.data.playback.ServicePlaybackSnapshot
 import com.mica.music.data.playback.ServicePlaybackStateStore
 
@@ -850,6 +850,7 @@ class MicaMediaService : MediaSessionService() {
                 mediaSessionCallback = null
             },
         )
+        PlaybackPersistence.awaitDrain()
         activeUsbEpoch = null
         usbOutputCoordinator = null
         clearListener()

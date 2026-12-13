@@ -1,4 +1,4 @@
-package com.mica.music.util
+package com.mica.music.actions
 
 import android.app.Activity
 import android.content.ClipData
@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.mica.music.data.DsdSupport
 import com.mica.music.data.Song
+import com.mica.music.util.DiagnosticLog
 
 internal const val LYRICO_PACKAGE_NAME = "com.lonx.lyrico"
 internal const val LYRICO_EDIT_TAG_ACTION = "com.lonx.lyrico.action.EDIT_TAG"

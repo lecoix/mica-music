@@ -343,6 +343,9 @@ internal class RoomLibraryStore internal constructor(
     override suspend fun updateCoverColorArgb(songId: String, coverColorArgb: Int) =
         repository.updateCoverColorArgb(songId, coverColorArgb)
 
+    override suspend fun updateLoudnessAnalyses(updates: Map<String, LoudnessAnalysis>) =
+        repository.updateLoudnessAnalyses(updates)
+
     override suspend fun updateBrowseGroups(
         artistGroups: List<BrowseGroup>,
         albumGroups: List<BrowseGroup>,

@@ -7,9 +7,9 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
 import com.mica.music.ui.components.SongMenuAction
-import com.mica.music.util.deleteSongEverywhere
-import com.mica.music.util.openSongInTagEditor
-import com.mica.music.util.shareSong
+import com.mica.music.actions.deleteSongEverywhere
+import com.mica.music.actions.openSongInTagEditor
+import com.mica.music.actions.shareSong
 
 data class HomeOverlayState(
     val actionMenuSong: Song? = null,

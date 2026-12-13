@@ -774,4 +774,5 @@ REVIEWED_SUITE_CATEGORIES.update({
     "SessionArtworkCallbackTest": ARCHITECTURE_CONTRACT,
     "SessionArtworkGrantsTest": BEHAVIOR_CONTRACT,
     "RemoteCatalogProjectionTest": BEHAVIOR_CONTRACT,
+    "LoudnessScanFencingTest": ARCHITECTURE_CONTRACT,
 })

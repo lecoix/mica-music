@@ -33,9 +33,9 @@ import com.mica.music.ui.components.SongActionMenuSheet
 import com.mica.music.ui.components.SongMenuAction
 import com.mica.music.ui.components.formatPlaybackTuningMenuLabel
 import com.mica.music.ui.theme.PlayerContentColors
-import com.mica.music.util.deleteSongEverywhere
-import com.mica.music.util.openSongInTagEditor
-import com.mica.music.util.shareSong
+import com.mica.music.actions.deleteSongEverywhere
+import com.mica.music.actions.openSongInTagEditor
+import com.mica.music.actions.shareSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

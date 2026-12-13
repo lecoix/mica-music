@@ -46,7 +46,7 @@ class DataLayerDependencyStructureTest {
     @Test
     fun audioLayerDoesNotImportMediaPlaybackUiOrWidgetPackages() {
         val audioRoot = File(findMainSourceRoot(), "com/mica/music/audio")
-        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(media|playback|ui|widget)\\.")
+        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(data|audiofx|actions|media|playback|ui|widget)\\.")
         val violations = audioRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file ->
@@ -57,7 +57,7 @@ class DataLayerDependencyStructureTest {
             .toList()
 
         assertTrue(
-            "audio DSP/model layer must not depend upward on media/playback/ui/widget:\n${violations.joinToString("\n")}",
+            "audio DSP/model layer must remain a leaf package without importing data/audiofx/media/playback/ui/widget:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }
@@ -65,7 +65,7 @@ class DataLayerDependencyStructureTest {
     @Test
     fun utilLayerDoesNotImportUiPlaybackMediaOrWidgetPackages() {
         val utilRoot = File(findMainSourceRoot(), "com/mica/music/util")
-        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(ui|playback|media|widget)\\.")
+        val forbiddenImport = Regex("^import com\\.mica\\.music\\.(data|actions|audiofx|ui|playback|media|widget)\\.")
         val violations = utilRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file ->
@@ -76,7 +76,7 @@ class DataLayerDependencyStructureTest {
             .toList()
 
         assertTrue(
-            "util layer must not depend upward on ui/playback/media/widget:\n${violations.joinToString("\n")}",
+            "util layer must remain a foundation leaf package without importing data/actions/audiofx/ui/playback/media/widget:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }
@@ -190,6 +190,87 @@ class DataLayerDependencyStructureTest {
             "MusicLibraryBacking authority generations and revisions must only mutate through explicit transition methods:\n" +
                 violations.joinToString("\n"),
             violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun nonDataPackagesDoNotImportMicaDatabaseOrDaosDirectly() {
+        val mainRoot = File(findMainSourceRoot(), "com/mica/music")
+        val dataRoot = File(mainRoot, "data")
+        val forbidden = Regex("""\b(MicaDatabase|\w+Dao)\b""")
+        val violations = mainRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filterNot { it.toPath().startsWith(dataRoot.toPath()) }
+            .flatMap { file ->
+                file.readLines().asSequence()
+                    .filter(forbidden::containsMatchIn)
+                    .map { line -> "${file.relativeTo(mainRoot).invariantSeparatorsPath}: $line" }
+            }
+            .toList()
+
+        assertTrue(
+            "Only com.mica.music.data may access MicaDatabase or Room DAOs directly:\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun topLevelPackagesFormStrictAcyclicDependencyGraph() {
+        val mainRoot = File(findMainSourceRoot(), "com/mica/music")
+        val packageDirs = mainRoot.listFiles()
+            .orEmpty()
+            .filter { it.isDirectory }
+            .associateBy { it.name }
+        val importPattern = Regex("""^import\s+com\.mica\.music\.([a-zA-Z0-9_]+)\.""")
+
+        val adjacency = LinkedHashMap<String, Set<String>>()
+        packageDirs.toSortedMap().forEach { (pkg, dir) ->
+            val deps = linkedSetOf<String>()
+            dir.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .forEach { file ->
+                    file.readLines().forEach { line ->
+                        val target = importPattern.find(line)?.groupValues?.get(1)
+                        if (target != null && target != pkg && target in packageDirs) {
+                            deps += target
+                        }
+                    }
+                }
+            adjacency[pkg] = deps
+        }
+
+        // Kahn's topological sort: remaining nodes with non-zero in-degree form or depend on a cycle.
+        val inDegree = adjacency.keys.associateWithTo(LinkedHashMap()) { 0 }
+        val reverseEdges = adjacency.keys.associateWithTo(LinkedHashMap()) { mutableListOf<String>() }
+        adjacency.forEach { (from, targets) ->
+            targets.forEach { to ->
+                inDegree[from] = inDegree.getValue(from) + 1
+                reverseEdges.getValue(to) += from
+            }
+        }
+        val queue = ArrayDeque(inDegree.filterValues { it == 0 }.keys)
+        val ordered = mutableListOf<String>()
+        while (queue.isNotEmpty()) {
+            val leaf = queue.removeFirst()
+            ordered += leaf
+            reverseEdges.getValue(leaf).forEach { dependent ->
+                val remaining = inDegree.getValue(dependent) - 1
+                inDegree[dependent] = remaining
+                if (remaining == 0) {
+                    queue.addLast(dependent)
+                }
+            }
+        }
+
+        val cyclicPackages = inDegree.filterValues { it > 0 }.keys.sorted()
+        val cyclicDetails = cyclicPackages.joinToString("\n") { pkg ->
+            val cycleTargets = adjacency.getValue(pkg).filter { it in cyclicPackages }.sorted()
+            "  $pkg -> ${cycleTargets.joinToString(", ")}"
+        }
+        assertTrue(
+            "Top-level com.mica.music packages must form a strict acyclic DAG, but cycles remain:\n$cyclicDetails",
+            cyclicPackages.isEmpty() && ordered.size == adjacency.size,
         )
     }
 

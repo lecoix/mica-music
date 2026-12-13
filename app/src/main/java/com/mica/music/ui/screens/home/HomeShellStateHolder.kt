@@ -26,6 +26,7 @@ internal class HomeShellStateHolder(
     private val localById: (String) -> Song?,
     private val searchLocal: (String) -> List<Song>,
     private val locale: Locale,
+    private val prebuiltRemoteIndex: RemoteSongSearchIndex? = null,
 ) {
     val localOnly: Boolean get() = remoteSongs.isEmpty()
     val browseSongs by lazy { mergedBrowseSongs(localSongs, remoteSongs) }
@@ -46,13 +47,17 @@ internal class HomeShellStateHolder(
     fun requiresLocalLibrary(section: HomeSection, destination: BrowseDestination): Boolean =
         section != HomeSection.Recent && !hasRemoteBrowseContent(section, destination, remoteSongs)
 
-    private val remoteIndex by lazy { RemoteSongSearchIndex(remoteSongs, locale) }
+    private val remoteIndex by lazy { prebuiltRemoteIndex ?: RemoteSongSearchIndex(remoteSongs, locale) }
 
     fun search(query: String): List<Song> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
         val local = searchLocal(trimmed)
-        return if (localOnly) local else mergeLibrarySearchResults(local, remoteIndex.search(trimmed))
+        if (localOnly) return local
+        val remoteMatches = remoteIndex.search(trimmed).map { matched ->
+            remoteSongs.lookup(matched.id) ?: matched
+        }
+        return mergeLibrarySearchResults(local, remoteMatches)
     }
 
     fun sortedRemoteSongs(sort: RemoteSongSort): List<Song> =

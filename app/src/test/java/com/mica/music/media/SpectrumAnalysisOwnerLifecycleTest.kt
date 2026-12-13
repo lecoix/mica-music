@@ -17,6 +17,7 @@ class SpectrumAnalysisOwnerLifecycleTest {
 
     @After
     fun tearDown() {
+        MicaSpectrumAnalyzer.setPlaybackAdvancing(false)
         MicaSpectrumAnalyzer.resetAnalysisOwnersForTest()
         MicaSpectrumAnalyzer.setEnabled(false, notifyPipeline = false)
     }
@@ -33,5 +34,29 @@ class SpectrumAnalysisOwnerLifecycleTest {
 
         MicaSpectrumAnalyzer.setAnalysisActive(second, false)
         assertFalse(MicaSpectrumAnalyzer.isAnalysisActive())
+    }
+
+    @Test
+    fun scheduledTickerRunsOnlyWhileEnabledVisibleAndAdvancing() {
+        MicaSpectrumAnalyzer.setPlaybackAdvancing(false)
+        assertFalse(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setEnabled(true, notifyPipeline = false)
+        assertFalse(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setAnalysisActive(first, true)
+        assertFalse(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setPlaybackAdvancing(true)
+        assertTrue(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setPlaybackAdvancing(false)
+        assertFalse(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setPlaybackAdvancing(true)
+        assertTrue(MicaSpectrumAnalyzer.isTickerScheduledForTest())
+
+        MicaSpectrumAnalyzer.setAnalysisActive(first, false)
+        assertFalse(MicaSpectrumAnalyzer.isTickerScheduledForTest())
     }
 }

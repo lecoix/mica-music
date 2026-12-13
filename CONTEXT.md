@@ -124,7 +124,7 @@ _Avoid_: 在 executor / UI 直接读写 `scannedSongs`；绕过 catalog 改可�
 _Avoid_: 在 Composable 文件里继续散落专辑排序、disc section、artist album section 计算
 
 **SongActions（歌曲操作流程）**：
-主页、播放页等 UI 共享的歌曲动作流程。删除使用 `deleteSongEverywhere(...)`：物理文件删除 → 曲库原子移除并同事务落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` outbox → 即时 `removeSongFromAllPlaylists`（成功即 ack outbox，失败/中断由消费端补偿）→ owner 侧 `removeSongById` / `removeFromQueue(songId)` 修正 live 队列；结果含 `playlistCleanupSucceeded`、`playlistCleanupQueued` 与 `queueChanged`，供 snackbar。不得在入口捕获队列快照、跨 await 后再 `setQueue(filterNot)`。
+`actions/SongActions` 承载主页、播放页等 UI 共享的歌曲动作流程（保持 `util/` 为零 `data/` 依赖的基础工具包）。删除使用 `deleteSongEverywhere(...)`：物理文件删除 → 曲库原子移除并同事务落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` outbox → 即时 `removeSongFromAllPlaylists`（成功即 ack outbox，失败/中断由消费端补偿）→ owner 侧 `removeSongById` / `removeFromQueue(songId)` 修正 live 队列；结果含 `playlistCleanupSucceeded`、`playlistCleanupQueued` 与 `queueChanged`，供 snackbar。不得在入口捕获队列快照、跨 await 后再 `setQueue(filterNot)`。
 _Avoid_: 在多个 Composable 内复制删除链路；跨 suspend 持有 `currentQueue` 整表回写
 
 ## 播放队列与控制
@@ -160,7 +160,7 @@ App 侧非 Compose 的播放 application runtime，也是 `PlayerController` 背
 _Avoid_: 让 Compose state 进入 runtime；为了缩短 runtime 再拆一组只转发 lambda 的 shallow coordinator
 
 **Playback package ownership（播放包依赖方向）**：
-`data/` 保留曲库、Room、偏好和跨层 domain/value；播放恢复快照持久化归 `data/playback/ServicePlaybackStateStore`。`media/` 持有 Media3 service、音频管线与 transport implementation；`playback/` 持有 App 侧播放 application coordination。跨层都需要的 `AudioQualityMode` / `EqBandConstants` 与 `UsbStableIdentity` 下沉到 neutral `audio/` / `usb/`。`data/` 禁止反向 import 顶层 `media/` 或 `playback/`，由 `DataLayerDependencyStructureTest` 持续守卫。
+顶层包形成严格无环有向图（DAG）：`audio/`、`util/`、`usb/`、`queue/`、`diagnostics/`、`externallyrics/` 为零上层依赖的叶节点包；`data/` 保留曲库、Room、偏好和跨层 domain/value（播放恢复快照持久化归 `data/playback/ServicePlaybackStateStore`）；`audiofx/` 承载跨 `audio/` 与 `data/` 的应用音效/响度端口协调（`MicaEqualizerManager`、`EqualizerSnapshot`、`LoudnessScanPort`），`actions/` 承载歌曲跨层动作流程（`SongActions`）；`media/` 持有 Media3 service、音频管线与 transport implementation；`playback/` 持有 App 侧播放 application coordination。`data/` 禁止反向 import 顶层 `media/` 或 `playback/`，非 `data/` 包禁止直接访问 `MicaDatabase` 或 Room `*Dao`，且全部顶层包零循环依赖均由 `DataLayerDependencyStructureTest` 持续守卫。
 _Avoid_: 为消除依赖而造只转发接口；把 transport/runtime 类型重新塞进 data；把真正的共享值对象留在 implementation package
 
 **SleepTimerController（睡眠定时器控制器）**：

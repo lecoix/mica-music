@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mica.music.data.AppUiSettings
 import com.mica.music.usb.UsbHybridDiagnosticsPort
-import com.mica.music.audio.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanPort
 import com.mica.music.data.ArtistNames
 import com.mica.music.data.ArtistSplitConfig
 import com.mica.music.data.MusicLibrary

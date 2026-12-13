@@ -2,16 +2,23 @@ package com.mica.music.ui.screens.home
 
 import com.mica.music.data.LibraryBrowse
 import com.mica.music.data.Song
+import com.mica.music.data.remote.RemoteSongList
 
 internal fun mergedBrowseSongs(
     localSongs: List<Song>,
     remoteSongs: List<Song>,
 ): List<Song> {
     if (remoteSongs.isEmpty()) return localSongs
-    return sequenceOf(localSongs.asSequence(), remoteSongs.asSequence())
-        .flatten()
-        .distinctBy { it.id }
-        .toList()
+    if (localSongs.isEmpty() && remoteSongs is RemoteSongList) return remoteSongs
+    val seen = HashSet<String>(localSongs.size + remoteSongs.size)
+    val merged = ArrayList<Song>(localSongs.size + remoteSongs.size)
+    for (song in localSongs) {
+        if (seen.add(song.id)) merged.add(song)
+    }
+    for (song in remoteSongs) {
+        if (seen.add(song.id)) merged.add(song)
+    }
+    return merged
 }
 
 internal fun hasRemoteBrowseContent(

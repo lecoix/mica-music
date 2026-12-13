@@ -3,6 +3,7 @@ package com.mica.music.data.remote
 import com.mica.music.data.PlayStats
 import com.mica.music.data.PlayStatsSnapshot
 import com.mica.music.data.Song
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -15,6 +16,7 @@ class RemoteSongList private constructor(
     private val pages: List<List<Song>>,
     private val positions: Map<String, Int>,
     override val size: Int,
+    val metadataRevision: Long,
 ) : AbstractList<Song>(), RandomAccess {
     override fun get(index: Int): Song = pages[index / PAGE][index % PAGE]
     internal fun positionOf(id: String): Int? = positions[id]
@@ -27,12 +29,16 @@ class RemoteSongList private constructor(
     override fun hashCode(): Int = super.hashCode()
 
     internal fun withStats(updates: Map<String, PlayStats>) =
-        patch(updates) { old, stats -> old.withStats(stats) }
+        patch(updates, advanceMetadataRevision = false) { old, stats -> old.withStats(stats) }
 
     internal fun withMetadata(updates: Map<String, Song>) =
-        patch(updates) { old, song -> song.withStats(old.stats()) }
+        patch(updates, advanceMetadataRevision = true) { old, song -> song.withStats(old.stats()) }
 
-    private inline fun <T> patch(updates: Map<String, T>, transform: (Song, T) -> Song): RemoteSongList {
+    private inline fun <T> patch(
+        updates: Map<String, T>,
+        advanceMetadataRevision: Boolean,
+        transform: (Song, T) -> Song,
+    ): RemoteSongList {
         if (updates.isEmpty()) return this
         var copy: MutableList<List<Song>>? = null
         val edited = mutableMapOf<Int, MutableList<Song>>()
@@ -45,18 +51,30 @@ class RemoteSongList private constructor(
             val target = copy ?: pages.toMutableList().also { copy = it }
             edited.getOrPut(page) { pages[page].toMutableList().also { target[page] = it } }[index % PAGE] = next
         }
-        return copy?.let { RemoteSongList(it, positions, size) } ?: this
+        val nextPages = copy ?: return this
+        val nextMetadataRevision = if (advanceMetadataRevision) {
+            nextMetadataRevisionCounter.incrementAndGet()
+        } else {
+            metadataRevision
+        }
+        return RemoteSongList(nextPages, positions, size, nextMetadataRevision)
     }
 
     companion object {
         private const val PAGE = 128
-        internal val Empty = RemoteSongList(emptyList(), emptyMap(), 0)
+        private val nextMetadataRevisionCounter = AtomicLong(0L)
+        internal val Empty = RemoteSongList(emptyList(), emptyMap(), 0, metadataRevision = 0L)
 
         internal fun from(songs: List<Song>): RemoteSongList {
             if (songs.isEmpty()) return Empty
             val positions = HashMap<String, Int>(songs.size)
             songs.forEachIndexed { index, song -> positions[song.id] = index }
-            return RemoteSongList(songs.chunked(PAGE), positions, songs.size)
+            return RemoteSongList(
+                pages = songs.chunked(PAGE),
+                positions = positions,
+                size = songs.size,
+                metadataRevision = nextMetadataRevisionCounter.incrementAndGet(),
+            )
         }
     }
 }

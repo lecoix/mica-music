@@ -6,14 +6,13 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.OfflineFfmpegPcmDecoder
-import com.mica.music.audio.loudness.LoudnessScanPort
-import com.mica.music.audio.loudness.LoudnessScanState
+import com.mica.music.audiofx.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanState
 import com.mica.music.data.DsdSupport
 import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
-import com.mica.music.data.local.MicaDatabase
 import com.mica.music.media.DsdDecimationAudioProcessor
 import com.mica.music.media.DsdDecimationOutputMode
 import com.mica.music.media.ape.ApeExtractor
@@ -59,28 +58,42 @@ internal object LoudnessScanManager {
             var skipped = 0
             var failed = 0
             var completed = 0
+            var anyCommitted = false
+            val pendingBatch = LinkedHashMap<String, LoudnessAnalysis>(LOUDNESS_COMMIT_BATCH_SIZE)
+            suspend fun flushPendingBatch() {
+                if (pendingBatch.isEmpty()) return
+                val snapshot = LinkedHashMap(pendingBatch)
+                pendingBatch.clear()
+                if (library.commitLoudnessAnalyses(snapshot, notifyQueueMetadata = false).isNotEmpty()) {
+                    anyCommitted = true
+                }
+            }
             _state.value = LoudnessScanState(running = true, total = songs.size)
             for (song in songs) {
-                _state.value = _state.value.copy(
-                    currentSongId = song.id,
-                    currentTitle = song.title,
-                    lastError = null,
-                )
-                if (missingOnly && song.loudnessAnalysis.matches(song)) {
+                val liveSong = library.songById(song.id)
+                if (liveSong == null) {
                     skipped++
                     completed++
                     _state.value = _state.value.copy(completed = completed, skipped = skipped)
                     continue
                 }
-                val result = analyzeAndPersist(appContext, song)
+                _state.value = _state.value.copy(
+                    currentSongId = liveSong.id,
+                    currentTitle = liveSong.title,
+                    lastError = null,
+                )
+                if (missingOnly && liveSong.loudnessAnalysis.matches(liveSong)) {
+                    skipped++
+                    completed++
+                    _state.value = _state.value.copy(completed = completed, skipped = skipped)
+                    continue
+                }
+                val result = analyzeSong(appContext, liveSong)
                 result.onSuccess { analysis ->
                     succeeded++
-                    withContext(Dispatchers.Main.immediate) {
-                        library.applyLoudnessAnalysis(
-                            songId = song.id,
-                            analysis = analysis,
-                            notifyQueueMetadata = false,
-                        )
+                    pendingBatch[liveSong.id] = analysis
+                    if (pendingBatch.size >= LOUDNESS_COMMIT_BATCH_SIZE) {
+                        flushPendingBatch()
                     }
                 }.onFailure { error ->
                     failed++
@@ -94,7 +107,8 @@ internal object LoudnessScanManager {
                     failed = failed,
                 )
             }
-            if (succeeded > 0) {
+            flushPendingBatch()
+            if (anyCommitted) {
                 withContext(Dispatchers.Main.immediate) {
                     library.notifyLoudnessScanCompleted()
                 }
@@ -117,14 +131,15 @@ internal object LoudnessScanManager {
         song: Song,
         library: MusicLibrary,
     ): Result<LoudnessAnalysis> = withContext(Dispatchers.IO) {
-        analyzeAndPersist(context.applicationContext, song).onSuccess { analysis ->
-            withContext(Dispatchers.Main.immediate) {
-                library.applyLoudnessAnalysis(song.id, analysis, notifyQueueMetadata = true)
+        analyzeSong(context.applicationContext, song).mapCatching { analysis ->
+            check(library.commitLoudnessAnalysis(song.id, analysis, notifyQueueMetadata = true)) {
+                "歌曲已变更或曲库已刷新，响度结果未写入"
             }
+            analysis
         }
     }
 
-    private suspend fun analyzeAndPersist(
+    private suspend fun analyzeSong(
         context: Context,
         song: Song,
     ): Result<LoudnessAnalysis> = decodeMutex.withLock {
@@ -148,15 +163,6 @@ internal object LoudnessScanManager {
                 .finish(song.sizeBytes, song.dateModifiedMs)
                 ?.takeIf(LoudnessAnalysis::isValid)
                 ?: error("有效音频不足，无法计算响度")
-            MicaDatabase.get(context).songDao().updateLoudnessAnalysis(
-                songId = song.id,
-                integratedLufs = analysis.integratedLufs,
-                samplePeak = analysis.samplePeak,
-                trackGainDb = analysis.trackGainDb,
-                sourceSizeBytes = analysis.sourceSizeBytes,
-                sourceModifiedMs = analysis.sourceModifiedMs,
-                analyzerRevision = analysis.analyzerRevision,
-            )
             DiagnosticLog.event(
                 "LoudnessScan",
                 "song=${song.id.takeLast(12)} decoder=${decoder.decoderName} " +
@@ -269,6 +275,7 @@ internal object LoudnessScanManager {
     }
 
     private const val DSD_ANALYSIS_SAMPLE_RATE_HZ = 176_400
+    private const val LOUDNESS_COMMIT_BATCH_SIZE = 32
 }
 internal class MediaLoudnessScanPort(
     private val context: Context,

@@ -105,6 +105,8 @@ class RemoteCatalogProjectionTest {
         val start = System.nanoTime()
         owner.replace(rows)
         val first = owner.songs.value
+        val initialMetadataRevision = first.metadataRevision
+        assertTrue(initialMetadataRevision > 0L)
         val loaded = System.nanoTime()
         owner.replace(rows.toList())
         assertSame(first, owner.songs.value)
@@ -113,6 +115,7 @@ class RemoteCatalogProjectionTest {
         owner.applyLive(id, PlayStats(1, 123))
         val stat = owner.songs.value
         val afterStat = System.nanoTime()
+        assertEquals(initialMetadataRevision, stat.metadataRevision)
         assertEquals(0, first.last().playCount)
         assertEquals(1, stat.songById(id)!!.playCount)
         assertSame(first.first(), stat.first())
@@ -123,6 +126,7 @@ class RemoteCatalogProjectionTest {
         owner.replace(changed)
         val afterEdit = System.nanoTime()
         val current = owner.songs.value
+        assertTrue(current.metadataRevision > initialMetadataRevision)
         assertEquals("Updated", current.last().title)
         assertEquals(1, current.last().playCount)
         assertSame(first.first(), current.first())

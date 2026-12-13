@@ -271,4 +271,31 @@ class PlaylistStoreTest {
         assertEquals(SortDirection.DESC, restored?.sortDirection)
         assertEquals("/covers/custom.jpg", restored?.customCoverPath)
     }
+
+    @Test
+    fun migrateSongIdsRefreshesLiveInitializedStoreAndDeduplicatesCollisions() = runTest {
+        val store = PlaylistStore(context)
+        val created = store.createPlaylist("Favorites", listOf("legacy-1", "legacy-2", "keep-3"))
+        assertTrue(store.setCoverSong(created.id, "legacy-2"))
+        val revisionBefore = store.revision
+
+        PlaylistStore.migrateSongIds(
+            context = context,
+            database = MicaDatabase.get(context),
+            mapping = mapOf(
+                "legacy-1" to "doc-1",
+                "legacy-2" to "doc-1",
+            ),
+        )
+
+        // Live in-memory PlaylistStore updates immediately without requiring process restart.
+        val live = store.playlistById(created.id)
+        assertEquals(listOf("doc-1", "keep-3"), live?.songIds)
+        assertEquals("doc-1", live?.coverSongId)
+        assertTrue(store.revision > revisionBefore)
+
+        val coldStore = PlaylistStore(context)
+        coldStore.awaitReady()
+        assertEquals(live, coldStore.playlistById(created.id))
+    }
 }

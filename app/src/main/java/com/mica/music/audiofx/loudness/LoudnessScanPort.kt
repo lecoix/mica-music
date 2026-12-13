@@ -1,4 +1,4 @@
-package com.mica.music.audio.loudness
+package com.mica.music.audiofx.loudness
 
 import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.MusicLibrary

@@ -231,6 +231,56 @@ internal class LibraryPublicationAuthority(
         }
     }
 
+    /**
+     * Atomically fences, persists, and adopts a partial object-level batch (such as offline
+     * loudness analysis) under `publicationMutex -> storeSyncMutex`. Entries are filtered against
+     * live object state before entering Room and revalidated after the IO await so concurrent
+     * clears, rescans, or file modifications can never be overwritten in Room or memory.
+     */
+    suspend fun <K, V> commitObjectBatchAndPublishIfCurrent(
+        candidates: Map<K, V>,
+        filterCurrentLocked: (Map<K, V>) -> Map<K, V>,
+        storeBlock: suspend (Map<K, V>) -> Unit,
+        publishBlock: (Map<K, V>) -> Set<K>,
+    ): Set<K> {
+        if (candidates.isEmpty()) return emptySet()
+        val callerJob = currentCoroutineContext()[Job]
+        return withContext(NonCancellable) {
+            publicationMutex.withLock {
+                if (callerJob?.isActive == false || backing.released || backing.releaseRequested) {
+                    return@withLock emptySet()
+                }
+                val expectedGeneration = backing.scanGeneration
+                val validBeforeStore = filterCurrentLocked(candidates)
+                if (validBeforeStore.isEmpty()) return@withLock emptySet()
+                val storeRevision = nextStoreRevision()
+                storeSyncMutex.withLock {
+                    if (
+                        !backing.isActiveGeneration(expectedGeneration) ||
+                        !isLatestStoreRevision(storeRevision)
+                    ) {
+                        return@withLock emptySet()
+                    }
+                    val validAtStore = filterCurrentLocked(validBeforeStore)
+                    if (validAtStore.isEmpty()) return@withLock emptySet()
+                    withContext(backing.ioDispatcher) { storeBlock(validAtStore) }
+                    if (
+                        !backing.isActiveGeneration(expectedGeneration) ||
+                        !isLatestStoreRevision(storeRevision)
+                    ) {
+                        return@withLock emptySet()
+                    }
+                    val validAtPublish = filterCurrentLocked(validAtStore)
+                    if (validAtPublish.isEmpty()) {
+                        emptySet()
+                    } else {
+                        publishBlock(validAtPublish)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun commitAutoSyncStateIfCurrent(
         token: LibraryOperationToken,
         mutation: LibraryAutoSyncStateMutation,

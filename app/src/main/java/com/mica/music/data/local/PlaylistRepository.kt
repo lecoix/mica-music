@@ -291,15 +291,25 @@ internal class PlaylistRepository(
             bumpRevisionInTransaction()
         }
 
-    suspend fun migrateSongIds(mapping: Map<String, String>) {
-        if (mapping.isEmpty()) return
-        val migrated = load().map { playlist ->
-            playlist.copy(
-                songIds = playlist.songIds.map { mapping[it] ?: it }.distinct(),
-                coverSongId = playlist.coverSongId?.let { mapping[it] ?: it },
+    suspend fun migrateSongIds(mapping: Map<String, String>): PlaylistStorageSnapshot {
+        if (mapping.isEmpty()) return loadSnapshot()
+        return database.withTransaction {
+            val migrated = loadPlaylistsInTransaction().map { playlist ->
+                playlist.copy(
+                    songIds = playlist.songIds.map { mapping[it] ?: it }.distinct(),
+                    coverSongId = playlist.coverSongId?.let { mapping[it] ?: it },
+                )
+            }
+            dao.replaceAll(
+                playlists = migrated.mapIndexed { index, playlist -> playlist.toEntity(index) },
+                songs = migrated.flatMap { it.toSongEntities() },
+            )
+            val nextRevision = bumpRevisionInTransaction()
+            PlaylistStorageSnapshot(
+                playlists = migrated,
+                revision = nextRevision,
             )
         }
-        replaceAll(migrated)
     }
 }
 

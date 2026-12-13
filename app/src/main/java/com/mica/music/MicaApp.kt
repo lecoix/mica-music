@@ -7,7 +7,7 @@ import com.mica.music.media.usbhybrid.MediaUsbHybridDiagnosticsPort
 import com.mica.music.media.loudness.MediaLoudnessScanPort
 import com.mica.music.media.MediaPlaybackCapabilityReportProvider
 import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
-import com.mica.music.audio.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanPort
 import com.mica.music.imaging.MicaImageLoaders
 import com.mica.music.data.AlphabeticalText
 import com.mica.music.data.LyricsHydrationCoordinator

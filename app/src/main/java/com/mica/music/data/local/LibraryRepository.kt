@@ -11,6 +11,7 @@ import com.mica.music.data.DEFAULT_LYRICS_SLOT_PRIORITY
 import com.mica.music.data.LibraryBrowse
 import com.mica.music.data.LibraryFastScrollIndex
 import com.mica.music.data.LibraryAutoSyncStoreDelta
+import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.LyricsDocument
 import com.mica.music.data.LyricsFormat
 import com.mica.music.data.LyricsOrigin
@@ -992,6 +993,25 @@ class LibraryRepository internal constructor(
 
     suspend fun updateCoverColorArgb(songId: String, coverColorArgb: Int) {
         songDao.updateCoverColorArgb(songId, coverColorArgb)
+    }
+
+    suspend fun updateLoudnessAnalyses(updates: Map<String, LoudnessAnalysis>) {
+        if (updates.isEmpty()) return
+        db.withTransaction {
+            updates.forEach { (songId, analysis) ->
+                val current = songDao.getById(songId) ?: return@forEach
+                if (!analysis.matchesSource(current.sizeBytes, current.dateModifiedMs)) return@forEach
+                songDao.updateLoudnessAnalysis(
+                    songId = songId,
+                    integratedLufs = analysis.integratedLufs,
+                    samplePeak = analysis.samplePeak,
+                    trackGainDb = analysis.trackGainDb,
+                    sourceSizeBytes = analysis.sourceSizeBytes,
+                    sourceModifiedMs = analysis.sourceModifiedMs,
+                    analyzerRevision = analysis.analyzerRevision,
+                )
+            }
+        }
     }
 
     suspend fun updatePresentation(

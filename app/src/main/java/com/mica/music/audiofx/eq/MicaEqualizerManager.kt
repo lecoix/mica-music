@@ -1,4 +1,4 @@
-package com.mica.music.audio.eq
+package com.mica.music.audiofx.eq
 
 import android.content.Context
 import android.media.audiofx.Equalizer
@@ -11,9 +11,6 @@ import com.mica.music.data.EqCustomProfile
 import com.mica.music.data.EqCustomProfileStore
 import com.mica.music.data.EqSelection
 import com.mica.music.audio.eq.EqBandConstants
-import com.mica.music.audio.eq.EqualizerBand
-import com.mica.music.audio.eq.EqualizerPresetOption
-import com.mica.music.audio.eq.EqualizerSnapshot
 import com.mica.music.audio.eq.EqBandMapper
 import com.mica.music.audio.eq.EqPresetLabels
 import com.mica.music.audio.eq.SoftwareEqualizer

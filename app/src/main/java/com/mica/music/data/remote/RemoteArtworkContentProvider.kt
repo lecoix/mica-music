@@ -92,24 +92,30 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 request.sourceConfigRevision,
             )
         } ?: throw FileNotFoundException("Remote artwork is not in the current catalog")
-        val cacheKey = RemoteArtworkCacheKey(
-            sourceInstanceId = request.sourceInstanceId,
-            sourceConfigRevision = request.sourceConfigRevision,
-            catalogRevision = catalogRevision.takeUnless { request.taggedPrimary },
-            // Revalidate unversioned artwork on the first open in each six-hour window.
-            validationWindow = if (request.taggedPrimary) 0L else System.currentTimeMillis() / 21_600_000L,
-            credentialRevision = request.credentialRevision,
-            opaqueArtworkId = ref.opaqueArtworkId,
-        )
+        val initialKey = buildArtworkCacheKey(request, ref, catalogRevision)
         val pipe = ParcelFileDescriptor.createPipe()
         val readSide = pipe[0]
         val writeSide = pipe[1]
         scope.launch {
             ParcelFileDescriptor.AutoCloseOutputStream(writeSide).use { output ->
                 runCatching {
-                    val bytes = artworkCache.loadPublished(cacheKey, { publish ->
-                        app.remoteCatalogRepository.publishArtwork(cacheKey, publish)
-                    }, request.load)
+                    val bytes = loadArtworkWithCatalogRevisionRetry(
+                        cache = artworkCache,
+                        initialKey = initialKey,
+                        initialPlan = request,
+                        publishGuard = { key, publish ->
+                            app.remoteCatalogRepository.publishArtwork(key, publish)
+                        },
+                        rebindCurrentKey = {
+                            val freshPlan = resolveRequest(app, ref) ?: return@loadArtworkWithCatalogRevisionRetry null
+                            val freshCatalogRevision =
+                                app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(
+                                    ref,
+                                    freshPlan.sourceConfigRevision,
+                                ) ?: return@loadArtworkWithCatalogRevisionRetry null
+                            buildArtworkCacheKey(freshPlan, ref, freshCatalogRevision) to freshPlan
+                        },
+                    )
                     output.write(bytes)
                     output.flush()
                 }.onFailure { failure ->
@@ -122,6 +128,20 @@ class RemoteArtworkContentProvider : ContentProvider() {
         }
         return readSide
     }
+
+    private fun buildArtworkCacheKey(
+        request: RemoteArtworkLoadPlan,
+        ref: RemoteArtworkRef,
+        catalogRevision: Long,
+    ): RemoteArtworkCacheKey = RemoteArtworkCacheKey(
+        sourceInstanceId = request.sourceInstanceId,
+        sourceConfigRevision = request.sourceConfigRevision,
+        catalogRevision = catalogRevision.takeUnless { request.taggedPrimary },
+        // Revalidate unversioned artwork on the first open in each six-hour window.
+        validationWindow = if (request.taggedPrimary) 0L else System.currentTimeMillis() / 21_600_000L,
+        credentialRevision = request.credentialRevision,
+        opaqueArtworkId = ref.opaqueArtworkId,
+    )
 
     private suspend fun resolveRequest(
         app: MicaApp,
@@ -192,10 +212,40 @@ class RemoteArtworkContentProvider : ContentProvider() {
     }
 }
 
-private data class RemoteArtworkLoadPlan(
+internal data class RemoteArtworkLoadPlan(
     val sourceInstanceId: String,
     val sourceConfigRevision: Long,
     val credentialRevision: Long,
     val load: suspend () -> ByteArray,
     val taggedPrimary: Boolean = false,
 )
+
+/**
+ * Retries once against the latest published catalog revision when a background sync advances
+ * [RemoteArtworkCacheKey.catalogRevision] mid-stream while the artwork remains published under the
+ * current source config, preventing transient 0-byte pipe closes without weakening fail-closed
+ * revocation when a source or artwork is disabled/edited/removed.
+ */
+internal suspend fun loadArtworkWithCatalogRevisionRetry(
+    cache: RemoteArtworkByteCache,
+    initialKey: RemoteArtworkCacheKey,
+    initialPlan: RemoteArtworkLoadPlan,
+    publishGuard: suspend (RemoteArtworkCacheKey, () -> Unit) -> Unit,
+    rebindCurrentKey: suspend () -> Pair<RemoteArtworkCacheKey, RemoteArtworkLoadPlan>?,
+): ByteArray {
+    return try {
+        cache.loadPublished(
+            key = initialKey,
+            guard = { publish -> publishGuard(initialKey, publish) },
+            loader = initialPlan.load,
+        )
+    } catch (stale: StaleRemoteArtworkPublicationException) {
+        val (freshKey, freshPlan) = rebindCurrentKey() ?: throw stale
+        if (freshKey == initialKey) throw stale
+        cache.loadPublished(
+            key = freshKey,
+            guard = { publish -> publishGuard(freshKey, publish) },
+            loader = freshPlan.load,
+        )
+    }
+}

@@ -16,8 +16,8 @@ import com.mica.music.data.preferences.ReplayGainPreferences
 import com.mica.music.data.preferences.UsbHybridOutputMode
 import com.mica.music.data.preferences.UsbHybridPreferences
 import com.mica.music.usb.UsbRuntimeUiProjection
-import com.mica.music.audio.loudness.LoudnessScanPort
-import com.mica.music.audio.eq.MicaEqualizerManager
+import com.mica.music.audiofx.loudness.LoudnessScanPort
+import com.mica.music.audiofx.eq.MicaEqualizerManager
 import com.mica.music.ui.components.SettingsActionRow
 import com.mica.music.ui.components.SettingsChoiceRow
 import com.mica.music.ui.components.SettingsNavigationRow

@@ -40,14 +40,14 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongDetails
 import com.mica.music.imaging.CoverDecodeTarget
-import com.mica.music.audio.loudness.LoudnessScanPort
+import com.mica.music.audiofx.loudness.LoudnessScanPort
 import com.mica.music.ui.components.SongCover
 import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.coverColor
 import com.mica.music.ui.theme.micaAppBackground
-import com.mica.music.util.shareSong
+import com.mica.music.actions.shareSong
 import kotlinx.coroutines.launch
 
 @Composable

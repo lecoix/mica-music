@@ -239,6 +239,97 @@ class RemoteArtworkByteCacheTest {
         }
     }
 
+    @Test
+    fun `guard skipping publish callback fails closed without leaking inFlight entry`() = runBlocking {
+        val cache = RemoteArtworkByteCache(maxBytes = 1024)
+        val key = key()
+        val skipped = runCatching {
+            cache.getOrLoad(key = key, guard = { /* bug: forgot to call it() */ }) {
+                byteArrayOf(1, 2, 3)
+            }
+        }
+        assertTrue(skipped.isFailure)
+
+        // Subsequent call must not hang waiting on a leaked CompletableDeferred.
+        val recovered = cache.getOrLoad(key) { byteArrayOf(9, 8, 7) }
+        assertArrayEquals(byteArrayOf(9, 8, 7), recovered)
+    }
+
+    @Test
+    fun `disk cache overwrites existing key deterministically`() {
+        val directory = Files.createTempDirectory("mica-remote-artwork-overwrite").toFile()
+        try {
+            val disk = RevisionedDiskCache(directory, maxBytes = 4096, maxEntries = 8)
+            disk.put("same-key", byteArrayOf(1, 2, 3))
+            assertArrayEquals(byteArrayOf(1, 2, 3), disk.get("same-key"))
+            disk.put("same-key", byteArrayOf(4, 5, 6, 7))
+            assertArrayEquals(byteArrayOf(4, 5, 6, 7), disk.get("same-key"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `mid stream catalog revision advance retries against fresh revision and fails closed if unpublished`() = runBlocking {
+        val cache = RemoteArtworkByteCache(maxBytes = 1024)
+        var currentCatalogRevision: Long? = 1L
+        val oldKey = key().copy(catalogRevision = 1L)
+
+        val reboundedBytes = loadArtworkWithCatalogRevisionRetry(
+            cache = cache,
+            initialKey = oldKey,
+            initialPlan = RemoteArtworkLoadPlan(
+                sourceInstanceId = oldKey.sourceInstanceId,
+                sourceConfigRevision = oldKey.sourceConfigRevision,
+                credentialRevision = oldKey.credentialRevision,
+                load = {
+                    // Simulate background two-stage WebDAV checkpoint advancing catalogRevision mid-fetch.
+                    currentCatalogRevision = 2L
+                    byteArrayOf(10)
+                },
+            ),
+            publishGuard = { candidateKey, publish ->
+                candidateKey.requirePublished(currentCatalogRevision)
+                publish()
+            },
+            rebindCurrentKey = {
+                val rev = currentCatalogRevision ?: return@loadArtworkWithCatalogRevisionRetry null
+                val freshKey = oldKey.copy(catalogRevision = rev)
+                freshKey to RemoteArtworkLoadPlan(
+                    sourceInstanceId = freshKey.sourceInstanceId,
+                    sourceConfigRevision = freshKey.sourceConfigRevision,
+                    credentialRevision = freshKey.credentialRevision,
+                    load = { byteArrayOf(20, 21) },
+                )
+            },
+        )
+        assertArrayEquals(byteArrayOf(20, 21), reboundedBytes)
+
+        // When the artwork is removed or source disabled (currentCatalogRevision == null), fail closed.
+        val revokedKey = oldKey.copy(catalogRevision = 2L, opaqueArtworkId = "revoked")
+        val revokedAttempt = runCatching {
+            loadArtworkWithCatalogRevisionRetry(
+                cache = cache,
+                initialKey = revokedKey,
+                initialPlan = RemoteArtworkLoadPlan(
+                    sourceInstanceId = revokedKey.sourceInstanceId,
+                    sourceConfigRevision = revokedKey.sourceConfigRevision,
+                    credentialRevision = revokedKey.credentialRevision,
+                    load = {
+                        currentCatalogRevision = null
+                        byteArrayOf(99)
+                    },
+                ),
+                publishGuard = { candidateKey, publish ->
+                    candidateKey.requirePublished(currentCatalogRevision)
+                    publish()
+                },
+                rebindCurrentKey = { null },
+            )
+        }
+        assertTrue(revokedAttempt.isFailure)
+    }
+
     private fun key() = RemoteArtworkCacheKey(
         sourceInstanceId = "nav-1",
         sourceConfigRevision = 4,

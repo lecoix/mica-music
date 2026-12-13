@@ -394,6 +394,8 @@ internal interface LibraryStore {
 
     suspend fun updateCoverColorArgb(songId: String, coverColorArgb: Int) = Unit
 
+    suspend fun updateLoudnessAnalyses(updates: Map<String, LoudnessAnalysis>) = Unit
+
     suspend fun updateBrowseGroups(
         artistGroups: List<BrowseGroup>,
         albumGroups: List<BrowseGroup>,

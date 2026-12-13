@@ -246,22 +246,53 @@ internal class LibraryCatalogPublisher(
         }
     }
 
+    fun matchingLoudnessUpdates(
+        updates: Map<String, LoudnessAnalysis>,
+    ): Map<String, LoudnessAnalysis> {
+        if (updates.isEmpty() || scannedSongs.isEmpty()) return emptyMap()
+        return buildMap {
+            updates.forEach { (songId, analysis) ->
+                val current = backing.songById(songId) ?: return@forEach
+                if (analysis.matches(current)) {
+                    put(songId, analysis)
+                }
+            }
+        }
+    }
+
+    fun applyLoudnessAnalyses(
+        updates: Map<String, LoudnessAnalysis>,
+        notifyQueueMetadata: Boolean,
+    ): Set<String> {
+        if (updates.isEmpty() || scannedSongs.isEmpty()) return emptySet()
+        val updatedById = LinkedHashMap<String, Song>(updates.size)
+        val nextScanned = scannedSongs.map { current ->
+            val analysis = updates[current.id]
+            if (analysis != null && analysis.matches(current)) {
+                val next = current.copy(loudnessAnalysis = analysis)
+                if (next != current) {
+                    updatedById[current.id] = next
+                    next
+                } else {
+                    current
+                }
+            } else {
+                current
+            }
+        }
+        if (updatedById.isEmpty()) return emptySet()
+        scannedSongs = nextScanned
+        val visibleChanged = backing.replaceSongsById(updatedById)
+        backing.recordCatalogMutation(notifyQueueMetadata = visibleChanged && notifyQueueMetadata)
+        return updatedById.keys
+    }
+
     fun applyLoudnessAnalysis(
         songId: String,
         analysis: LoudnessAnalysis,
         notifyQueueMetadata: Boolean,
     ) {
-        val scannedIndex = scannedSongs.indexOfFirst { it.id == songId }
-        if (scannedIndex < 0) return
-        val current = scannedSongs[scannedIndex]
-        val updated = current.copy(loudnessAnalysis = analysis)
-        if (updated == current) return
-        val visibleIndex = backing.songs.indexOfFirst { it.id == songId }
-        backing.recordCatalogMutation(notifyQueueMetadata = visibleIndex >= 0 && notifyQueueMetadata)
-        scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updated }
-        if (visibleIndex >= 0) {
-            backing.replaceSongAt(visibleIndex, updated)
-        }
+        applyLoudnessAnalyses(mapOf(songId to analysis), notifyQueueMetadata)
     }
 
     fun notifyQueueMetadataChanged() {

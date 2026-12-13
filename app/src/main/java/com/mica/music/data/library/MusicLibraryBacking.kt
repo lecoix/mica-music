@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mica.music.data.LibraryScanner
 import com.mica.music.data.LibraryStore
+import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.ScanEnvironment
 import com.mica.music.data.ScanSource
 import com.mica.music.data.Song
@@ -383,6 +384,28 @@ internal class MusicLibraryBacking(
         songsById[value.id] = value
     }
 
+    fun replaceSongsById(updatedById: Map<String, Song>): Boolean {
+        if (updatedById.isEmpty() || songs.isEmpty()) return false
+        var changed = false
+        val next = songs.map { current ->
+            val replacement = updatedById[current.id]
+            if (replacement != null && replacement != current) {
+                changed = true
+                replacement
+            } else {
+                current
+            }
+        }
+        if (!changed) return false
+        songs = next
+        updatedById.forEach { (id, updated) ->
+            if (songsById.containsKey(id)) {
+                songsById[id] = updated
+            }
+        }
+        return true
+    }
+
     fun isActiveGeneration(generation: Int): Boolean =
         operationAuthority.isActiveGeneration(generation)
 
@@ -569,6 +592,16 @@ internal class MusicLibraryBacking(
         isCurrent: () -> Boolean,
         block: suspend () -> Unit,
     ): Boolean = publicationAuthority.storeWriteIfCurrentObjectState(isCurrent, block)
+
+    suspend fun commitLoudnessAnalyses(
+        updates: Map<String, LoudnessAnalysis>,
+        notifyQueueMetadata: Boolean,
+    ): Set<String> = publicationAuthority.commitObjectBatchAndPublishIfCurrent(
+        candidates = updates,
+        filterCurrentLocked = catalog::matchingLoudnessUpdates,
+        storeBlock = libraryStore::updateLoudnessAnalyses,
+        publishBlock = { valid -> catalog.applyLoudnessAnalyses(valid, notifyQueueMetadata) },
+    )
 
     /**
      * Runs a store side effect only while the complete-snapshot generation and store revision

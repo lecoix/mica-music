@@ -9,8 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  full-regression:
-    runs-on: windows-latest
+  compile-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify submodules
+        run: git submodule status --recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:lintDebug --no-configuration-cache
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-lint-report
+          path: app/build/reports/lint-results-debug.*
+
+  jvm-tests:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,12 +45,34 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
-      - run: .\gradlew.bat :app:micaNightlyCheck --no-configuration-cache
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:testDebugUnitTest -Pmica.nightly=true --no-configuration-cache
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nightly-test-evidence
+          name: nightly-jvm-test-evidence
           path: |
-            app/build/reports/
+            app/build/reports/tests/
             app/build/test-results/
+
+  screenshots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify submodules
+        run: git submodule status --recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: .\gradlew.bat :app:micaScreenshotFull --no-configuration-cache
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-screenshot-evidence
+          path: |
             app/build/outputs/roborazzi/
+            app/build/reports/
