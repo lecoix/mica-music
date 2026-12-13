@@ -418,9 +418,12 @@ class AndroidUsbHybridControlEffects(
     override fun close() {
         pendingRequests.clear()
         pendingOutputPermissionRequests.clear()
-        transport.close()
-        runCatching { appContext.unregisterReceiver(permissionReceiver) }
-        runCatching { appContext.unregisterReceiver(topologyReceiver) }
+        try {
+            transport.close()
+        } finally {
+            runCatching { appContext.unregisterReceiver(permissionReceiver) }
+            runCatching { appContext.unregisterReceiver(topologyReceiver) }
+        }
     }
 
     private fun findCandidate(handle: UsbRuntimeHandle): Pair<UsbDevice, UsbStableIdentity>? {

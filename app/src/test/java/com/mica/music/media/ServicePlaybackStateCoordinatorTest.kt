@@ -39,6 +39,51 @@ import org.robolectric.RobolectricTestRunner
 class ServicePlaybackStateCoordinatorTest {
 
     @Test
+    fun releaseDoesNotWaitForBlockedStorageAndNewClearWins() {
+        val store = mockk<ServicePlaybackStateStore>(relaxed = true)
+        val handler = mockk<Handler>(relaxed = true)
+        val player = mockk<Player>(relaxed = true)
+        val item = MediaItem.Builder().setMediaId("old").build()
+        every { player.mediaItemCount } returns 1
+        every { player.getMediaItemAt(0) } returns item
+        every { player.currentMediaItem } returns item
+        val started = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        var persisted = "initial"
+        every { store.saveQueue(any(), any()) } answers {
+            started.countDown()
+            check(resume.await(5, TimeUnit.SECONDS))
+            persisted = "old"
+        }
+        every { store.clear(any()) } answers { persisted = "cleared" }
+        val old = ServicePlaybackStateCoordinator(player, store, handler, AudioQualityMode.HIFI)
+        old.start()
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        try {
+            old.release()
+            every { player.mediaItemCount } returns 0
+            every { player.currentMediaItem } returns null
+            val next = ServicePlaybackStateCoordinator(
+                player, store, handler, AudioQualityMode.HIFI, awaitingSnapshot = true,
+            )
+            next.start()
+            next.discardPendingRestore(clearPersistedStore = true)
+            next.acceptColdSnapshot(null)
+            next.release()
+            assertEquals("initial", persisted)
+        } finally {
+            resume.countDown()
+        }
+        awaitWrites()
+        assertEquals("cleared", persisted)
+        verify(exactly = 0) { store.load() }
+    }
+
+    private fun awaitWrites() {
+        PlaybackPersistence.barrier().get(5, TimeUnit.SECONDS)
+    }
+
+    @Test
     fun restorePreparesCurrentItemWithoutAutoPlay() {
         val store = mockk<ServicePlaybackStateStore>(relaxed = true)
         val handler = mockk<Handler>(relaxed = true)
@@ -66,6 +111,7 @@ class ServicePlaybackStateCoordinatorTest {
             store = store,
             handler = handler,
             initialQualityMode = AudioQualityMode.HIFI,
+            initialSnapshot = snapshot,
         ).start()
 
         verifyOrder {
@@ -107,6 +153,7 @@ class ServicePlaybackStateCoordinatorTest {
         coordinator.start()
         listener.captured.onTimelineChanged(Timeline.EMPTY, 0)
         coordinator.release()
+        awaitWrites()
 
         assertEquals(listOf(external.id), queueSnapshot.captured.songIds)
         assertEquals(
@@ -154,6 +201,7 @@ class ServicePlaybackStateCoordinatorTest {
         coordinator.start()
         listener.captured.onTimelineChanged(Timeline.EMPTY, 0)
         coordinator.release()
+        awaitWrites()
 
         assertEquals(listOf(track.mediaId), queueSnapshot.captured.songIds)
         assertEquals(
@@ -186,6 +234,7 @@ class ServicePlaybackStateCoordinatorTest {
         coordinator.start()
         listener.captured.onTimelineChanged(Timeline.EMPTY, 0)
         coordinator.release()
+        awaitWrites()
 
         verify(atLeast = 1) { store.clear(any()) }
         verify(exactly = 0) { store.saveQueue(any(), any()) }
@@ -220,6 +269,7 @@ class ServicePlaybackStateCoordinatorTest {
         coordinator.start()
         listener.captured.onTimelineChanged(Timeline.EMPTY, 0)
         coordinator.release()
+        awaitWrites()
 
         verify(atLeast = 1) { store.clear(any()) }
         verify(exactly = 0) { store.saveQueue(any(), any()) }
@@ -268,6 +318,7 @@ class ServicePlaybackStateCoordinatorTest {
             assertEquals(readsAfterPlaylistChange, queueReads)
         } finally {
             coordinator.release()
+            awaitWrites()
         }
         verify {
             store.saveCursor(match {
@@ -322,6 +373,7 @@ class ServicePlaybackStateCoordinatorTest {
         } finally {
             allowOldSave.countDown()
             coordinator.release()
+            awaitWrites()
         }
 
         val oldIndex = operations.indexOfFirst { it.second == oldTrack.title }
@@ -373,6 +425,7 @@ class ServicePlaybackStateCoordinatorTest {
         listener.captured.onTimelineChanged(Timeline.EMPTY, 0)
         releaseOldSave.countDown()
         coordinator.release()
+        awaitWrites()
 
         assertTrue(persistedSongIds.isEmpty())
         verifyOrder {

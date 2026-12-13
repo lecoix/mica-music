@@ -90,12 +90,18 @@ class UsbHybridSessionOwner(
             runtimeHandle = runtimeHandle,
             permissionOverride = PermissionState.GRANTED,
         )
-        synchronized(publicationLock) {
-            if (epoch == next && !released) {
-                authorizedTarget = UsbPermissionRequest(next, mode, identity, runtimeHandle)
+        control.execute {
+            try {
+                closeActiveIfCurrent(next)
+                synchronized(publicationLock) {
+                    if (epoch == next && !released && activeSession == null) {
+                        authorizedTarget = UsbPermissionRequest(next, mode, identity, runtimeHandle)
+                    }
+                }
+            } catch (error: Exception) {
+                publishFailureIfCurrent(next, "USB_CLOSE_FAILED", error.message ?: "USB close failed")
             }
         }
-        control.execute { closeActiveIfCurrent(next) }
         return next
     }
 
@@ -122,16 +128,31 @@ class UsbHybridSessionOwner(
         }
     }
 
+    fun awaitAuthorizedTarget(expected: UsbRequestEpoch) {
+        control.submit {
+            synchronized(publicationLock) {
+                check(!released && epoch == expected && authorizedTarget?.epoch == expected && activeSession == null) {
+                    "USB target was superseded or its predecessor did not close"
+                }
+            }
+        }.get(1500, TimeUnit.MILLISECONDS)
+    }
+
     /** Retires the active exclusive session without initiating permission or another open. */
-    fun retireExclusiveSession(): UsbRequestEpoch {
+    fun retireExclusiveSession(): CompletableFuture<UsbRequestEpoch> {
         val next = mintEpoch(
             mode = UsbExclusiveMode.SHARED_PCM,
             identity = null,
             runtimeHandle = null,
             permissionOverride = PermissionState.NOT_REQUIRED,
         )
-        control.execute { closeActiveIfCurrent(next) }
-        return next
+        return CompletableFuture.supplyAsync({
+            closeActiveIfCurrent(next)
+            synchronized(publicationLock) {
+                check(!released && epoch == next && activeSession == null) { "USB retirement superseded" }
+                next
+            }
+        }, control)
     }
 
     /**
@@ -303,7 +324,7 @@ class UsbHybridSessionOwner(
             )
             val session = opened.sessionId
             if (!isCurrent(expectedEpoch)) {
-                if (session != null) effects.close(session)
+                if (session != null) closeStaleOpen(session, completion)
                 completion.complete(facts.value)
                 return@execute
             }
@@ -343,7 +364,7 @@ class UsbHybridSessionOwner(
                     ))
                 }
             }
-            if (stale) effects.close(session)
+            if (stale) closeStaleOpen(session, completion)
             completion.complete(facts.value)
         }
         return completion
@@ -453,8 +474,11 @@ class UsbHybridSessionOwner(
             ))
             epoch
         }
-        control.submit { closeActiveEvenIfReleased(next) }.get(5L, TimeUnit.SECONDS)
-        control.shutdown()
+        try {
+            control.submit { closeActiveEvenIfReleased(next) }.get(5L, TimeUnit.SECONDS)
+        } finally {
+            control.shutdown()
+        }
     }
 
     private fun mintEpoch(
@@ -491,18 +515,38 @@ class UsbHybridSessionOwner(
         if (!isCurrent(expectedEpoch)) return
         val session = synchronized(publicationLock) {
             if (epoch != expectedEpoch || released) return@synchronized null
-            activeSession.also { activeSession = null }
+            activeSession
         } ?: return
-        // Once detached from owner state this identity-scoped session must always be cleaned up.
-        // Native close is fenced by (epoch, sessionId), so it cannot close a newer winner.
-        effects.close(session)
+        closeOwnedSession(session)
     }
 
     private fun closeActiveEvenIfReleased(@Suppress("UNUSED_PARAMETER") expectedEpoch: UsbRequestEpoch) {
         val session = synchronized(publicationLock) {
-            activeSession.also { activeSession = null }
+            activeSession
         } ?: return
+        closeOwnedSession(session)
+    }
+
+    private fun closeStaleOpen(
+        session: UsbTransportSessionId,
+        completion: CompletableFuture<UsbPlaybackFacts>,
+    ) {
+        // The control executor has not opened the successor yet. Keep the physical identity
+        // private so a failed stale cleanup is retried before any successor is acknowledged.
+        synchronized(publicationLock) { activeSession = session }
+        try {
+            closeOwnedSession(session)
+        } catch (error: Exception) {
+            completion.completeExceptionally(error)
+        }
+    }
+
+    // Keep the identity until close succeeds. A newer epoch may be minted during native I/O.
+    private fun closeOwnedSession(session: UsbTransportSessionId) {
         effects.close(session)
+        synchronized(publicationLock) {
+            if (activeSession == session) activeSession = null
+        }
     }
 
     private fun isCurrent(expected: UsbRequestEpoch): Boolean =

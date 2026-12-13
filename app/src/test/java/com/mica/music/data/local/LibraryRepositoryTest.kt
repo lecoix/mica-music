@@ -1402,8 +1402,9 @@ class LibraryRepositoryTest {
         )
         val externalStageId = "auto-stage-external"
         repository.stageLyrics(
-            externalStageId,
+            "provisional",
             listOf(
+                ScannedSongLyrics("rejected", "rev-1", LyricsSlots(externalLrc = refreshedExternal)),
                 ScannedSongLyrics(
                     songId = song.id,
                     revision = "rev-1",
@@ -1411,6 +1412,9 @@ class LibraryRepositoryTest {
                 ),
             ),
         )
+
+        repository.selectPendingLyrics("provisional", externalStageId, listOf(song.id))
+        repository.discardStagedLyrics("provisional")
 
         val source = SourceIdentityKey.device()
         repository.applyAutoSyncState(

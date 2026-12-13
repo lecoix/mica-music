@@ -21,6 +21,8 @@ internal data class DeviceAutoSyncPublicationPlan(
     val fullLyricsToStage: List<ScannedSongLyrics>,
     val externalLyricsToStage: List<ScannedSongLyrics>,
     val checkpointIncluded: Boolean,
+    val stagedFullIds: Set<String> = emptySet(),
+    val stagedExternalIds: Set<String> = emptySet(),
     val quarantineReason: MassDeletionQuarantineReason? = null,
     val artworkHydrationSongIds: Set<String> = visibleDelta.addedIds,
 ) {
@@ -31,7 +33,7 @@ internal data class DeviceAutoSyncPublicationPlan(
             autoSyncStateMutation.retryUpserts.isNotEmpty() ||
             autoSyncStateMutation.retryDeleteKeys.isNotEmpty() ||
             fullLyricsToStage.isNotEmpty() ||
-            externalLyricsToStage.isNotEmpty()
+            externalLyricsToStage.isNotEmpty() || stagedFullIds.isNotEmpty() || stagedExternalIds.isNotEmpty()
 }
 
 internal object DeviceAutoSyncPublicationPlanner {
@@ -66,6 +68,8 @@ internal object DeviceAutoSyncPublicationPlanner {
             minDurationMs = minDurationMs,
         )
         val fullLyricsKeys = execution.fullReplaceLyricsStableObjectKeys
+        val eligibleStaged = merged.nextSnapshot.asSequence().map(Song::id)
+            .filter { it in execution.stagedLyricsKeys }.toSet()
         val fullLyricsToStage = merged.eligibleLyricsByStableObjectKey.asSequence()
             .filter { (stableKey, _) -> stableKey in fullLyricsKeys }
             .map { it.value }
@@ -128,6 +132,8 @@ internal object DeviceAutoSyncPublicationPlanner {
             fullLyricsToStage = fullLyricsToStage,
             externalLyricsToStage = externalLyricsToStage,
             checkpointIncluded = checkpointIncluded,
+            stagedFullIds = eligibleStaged.intersect(fullLyricsKeys),
+            stagedExternalIds = eligibleStaged - fullLyricsKeys,
             quarantineReason = quarantineReason,
             artworkHydrationSongIds = merged.artworkHydrationSongIds,
         )

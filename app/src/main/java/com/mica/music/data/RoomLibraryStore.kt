@@ -161,6 +161,9 @@ internal class RoomLibraryStore internal constructor(
     override suspend fun stageLyrics(scanId: String, batch: List<ScannedSongLyrics>) =
         repository.stageLyrics(scanId, batch)
 
+    override suspend fun selectPendingLyrics(source: String, target: String, songIds: List<String>) =
+        repository.selectPendingLyrics(source, target, songIds)
+
     override suspend fun discardStagedLyrics(scanId: String) =
         repository.discardStagedLyrics(scanId)
 

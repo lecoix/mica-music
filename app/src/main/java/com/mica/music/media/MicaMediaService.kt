@@ -88,6 +88,7 @@ class MicaMediaService : MediaSessionService() {
     private val inProcessBridge: InProcessPlaybackBridge by lazy(LazyThreadSafetyMode.NONE) {
         InProcessPlaybackBridge.from(this)
     }
+    private var firstPlaybackStack = true
     private var playbackStateCoordinator: ServicePlaybackStateCoordinator? = null
     private var playbackWidgetSession: AutoCloseable? = null
     private var notificationLyricsCoordinator: NotificationLyricsCoordinator? = null
@@ -284,14 +285,9 @@ class MicaMediaService : MediaSessionService() {
     ) {
         val capturedGeneration = coldRestoreGate.beginSharedRestore(stack.compositePlayer.mediaItemCount)
             ?: return
-        val snapshot = ServicePlaybackStateStore(this).load()
-        if (snapshot == null || snapshot.queueSongIds.isEmpty()) {
-            coldRestoreGate.abortSharedRestore()
-            widgetCommandCoordinator.fail("missing-snapshot")
-            return
-        }
         sessionScope?.launch {
-            val bootstrap = resolveServicePlaybackBootstrap(snapshot, libraryRepository, micaApp)
+            val snapshot = readColdSnapshot()
+            val bootstrap = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
             mainHandler.post sharedRestore@{
                 if (usbOutputDestroyed || !playbackStackLifecycle.isActive(stack)) {
                     coldRestoreGate.abortSharedRestore()
@@ -300,6 +296,9 @@ class MicaMediaService : MediaSessionService() {
                 if (UsbHybridPreferences.outputMode(this@MicaMediaService) != UsbHybridOutputMode.SharedPcm) {
                     coldRestoreGate.abortSharedRestore()
                     return@sharedRestore
+                }
+                if (coldRestoreGate.isGenerationCurrent(capturedGeneration)) {
+                    playbackStateCoordinator?.acceptColdSnapshot(snapshot)
                 }
                 val applied = coldRestoreGate.finishSharedRestore(
                     capturedGeneration = capturedGeneration,
@@ -334,6 +333,11 @@ class MicaMediaService : MediaSessionService() {
             widgetCommandCoordinator.fail("scope-unavailable")
         }
     }
+
+    private suspend fun readColdSnapshot(): ServicePlaybackSnapshot? =
+        PlaybackPersistence.read {
+            ServicePlaybackStateStore(this@MicaMediaService).load()?.takeIf { it.queueSongIds.isNotEmpty() }
+        }
 
     private suspend fun resolveServicePlaybackBootstrap(
         snapshot: ServicePlaybackSnapshot,
@@ -436,17 +440,11 @@ class MicaMediaService : MediaSessionService() {
             usbOutputCoordinator?.start(mode)
             return
         }
-        val snapshot = ServicePlaybackStateStore(this).load()
-        if (usbOutputDestroyed) return
-        if (snapshot == null || snapshot.queueSongIds.isEmpty()) {
-            usbOutputCoordinator?.start(mode)
-            return
-        }
-
         usbServiceCreateBootstrapMode = mode
         val capturedGeneration = coldRestoreGate.currentGeneration
         sessionScope?.launch {
-            val bootstrap = resolveServicePlaybackBootstrap(snapshot, libraryRepository, micaApp)
+            val snapshot = readColdSnapshot()
+            val bootstrap = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
             if (usbOutputDestroyed) return@launch
             mainHandler.post usbBootstrap@{
                 if (usbOutputDestroyed) return@usbBootstrap
@@ -460,6 +458,7 @@ class MicaMediaService : MediaSessionService() {
                     (compositePlayer?.mediaItemCount ?: 0) == 0
                 ) {
                     usbBootstrapHandoff = PlaybackStackHandoff(
+                        coldSnapshot = snapshot,
                         items = bootstrap.songs.map(::serviceBootstrapMediaItem),
                         currentIndex = bootstrap.currentIndex,
                         positionMs = bootstrap.positionMs,
@@ -473,6 +472,23 @@ class MicaMediaService : MediaSessionService() {
                         "usb service-create bootstrap items=${bootstrap.songs.size} " +
                             "index=${bootstrap.currentIndex} positionMs=${bootstrap.positionMs} resumed=false",
                     )
+                }
+                if (selectedMode == UsbHybridOutputMode.SharedPcm &&
+                    bootstrap != null && coldRestoreGate.isGenerationCurrent(capturedGeneration)
+                ) {
+                    val player = compositePlayer
+                    if (player != null && player.mediaItemCount == 0) {
+                        coldRestoreGate.beginSharedRestore(0)?.let { generation ->
+                            playbackStateCoordinator?.acceptColdSnapshot(snapshot)
+                            coldRestoreGate.finishSharedRestore(generation, 0, true) {
+                                player.selectWithoutPlayback(
+                                    bootstrap.songs.map(::serviceBootstrapMediaItem),
+                                    bootstrap.currentIndex,
+                                    bootstrap.positionMs,
+                                )
+                            }
+                        }
+                    }
                 }
                 usbOutputCoordinator?.start(selectedMode)
             }
@@ -650,7 +666,11 @@ class MicaMediaService : MediaSessionService() {
         }
 
         var restoredFromStore = false
+        val awaitingSnapshot = firstPlaybackStack
+        firstPlaybackStack = false
         playbackStateCoordinator = ServicePlaybackStateCoordinator(
+            awaitingSnapshot = awaitingSnapshot,
+            initialSnapshot = handoff?.coldSnapshot,
             player = stack.compositePlayer,
             store = ServicePlaybackStateStore(this),
             handler = mainHandler,

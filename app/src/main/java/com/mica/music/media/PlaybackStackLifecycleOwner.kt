@@ -21,6 +21,7 @@ internal data class PlaybackStackHandoff(
     val repeatMode: Int,
     val playbackParameters: PlaybackParameters,
     val volume: Float,
+    val coldSnapshot: com.mica.music.data.playback.ServicePlaybackSnapshot? = null,
 )
 
 @UnstableApi

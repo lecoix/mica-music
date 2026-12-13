@@ -16,6 +16,65 @@ class UsbHybridSessionOwnerTest {
     private val sk02 = UsbStableIdentity(0x262a, 0x1001, 0x0100, "descriptor-a")
     private val runtimeA = UsbRuntimeHandle(11, "/dev/bus/usb/001/011")
 
+    @Test fun failedCleanupOfStaleOpenCannotDisappearFromNextRetirement() {
+        val opening = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val effects = RecordingEffects(opening, resume)
+        UsbHybridSessionOwner(effects).use { owner ->
+            val epoch = owner.armAuthorizedTarget(UsbExclusiveMode.USB_EXACT_PCM, sk02, runtimeA)
+            val old = owner.requestOpen(epoch, UsbStreamFormat.Pcm(48_000, 2, 16))
+            assertTrue(opening.await(2, TimeUnit.SECONDS))
+            effects.beforeClose = { error("physical close failed") }
+            val retirement = owner.retireExclusiveSession()
+            resume.countDown()
+            runCatching { retirement.get(2, TimeUnit.SECONDS) }
+            assertTrue(old.isCompletedExceptionally)
+            assertTrue(retirement.isCompletedExceptionally)
+            effects.beforeClose = {}
+            owner.retireExclusiveSession().get(2, TimeUnit.SECONDS)
+            assertEquals(listOf(71L, 71L, 71L), effects.closedSessionIds)
+        }
+    }
+
+    @Test fun closeFailureKeepsTheExactSessionForRetry() {
+        val effects = RecordingEffects()
+        UsbHybridSessionOwner(effects).use { owner ->
+            val epoch = owner.armAuthorizedTarget(UsbExclusiveMode.USB_EXACT_PCM, sk02, runtimeA)
+            owner.requestOpen(epoch, UsbStreamFormat.Pcm(48_000, 2, 16)).get()
+            effects.beforeClose = { error("injected close failure") }
+            val failed = owner.retireExclusiveSession()
+            assertTrue(runCatching { failed.get(2, TimeUnit.SECONDS) }.isFailure)
+            assertTrue(failed.isCompletedExceptionally)
+            effects.beforeClose = {}
+            val receipt = owner.retireExclusiveSession().get(2, TimeUnit.SECONDS)
+            assertEquals(owner.currentEpoch(), receipt)
+            assertEquals(listOf(71L, 71L), effects.closedSessionIds)
+        }
+    }
+
+    @Test fun lateCloseCannotAcknowledgeAReplacedRequest() {
+        val effects = RecordingEffects()
+        UsbHybridSessionOwner(effects).use { owner ->
+            val epoch = owner.armAuthorizedTarget(UsbExclusiveMode.USB_EXACT_PCM, sk02, runtimeA)
+            val format = UsbStreamFormat.Pcm(48_000, 2, 16)
+            owner.requestOpen(epoch, format).get()
+            val started = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            effects.beforeClose = { started.countDown(); check(resume.await(2, TimeUnit.SECONDS)) }
+            val old = owner.retireExclusiveSession()
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            assertTrue(runCatching { old.get(1, TimeUnit.MILLISECONDS) }.exceptionOrNull() is java.util.concurrent.TimeoutException)
+            val winner = owner.armAuthorizedTarget(UsbExclusiveMode.USB_EXACT_PCM, sk02, runtimeA)
+            val next = owner.requestOpen(winner, format)
+            assertEquals(1, effects.openCount)
+            resume.countDown()
+            assertEquals(72L, next.get(2, TimeUnit.SECONDS).sessionId)
+            assertTrue(old.isCompletedExceptionally)
+            assertEquals(listOf(71L), effects.closedSessionIds)
+            assertEquals(winner.value, owner.facts.value.requestEpoch)
+        }
+    }
+
     @Test
     fun failedStackRetirementMintsFenceButDoesNotRequestPermission() {
         val effects = RecordingEffects()
@@ -288,6 +347,7 @@ class UsbHybridSessionOwnerTest {
         private val permissionRequested = CountDownLatch(1)
         val publishedEpochs = mutableListOf<Long>()
         val closedSessionIds = mutableListOf<Long>()
+        @Volatile var beforeClose: () -> Unit = {}
         @Volatile var openCount = 0
         @Volatile var permissionRequestCount = 0
         @Volatile var nextOpenResult: UsbOpenResult? = null
@@ -317,6 +377,7 @@ class UsbHybridSessionOwnerTest {
 
         override fun close(sessionId: UsbTransportSessionId) {
             closedSessionIds += sessionId.nativeId
+            beforeClose()
         }
 
 

@@ -25,8 +25,7 @@ import com.mica.music.data.TransientPlaybackCatalog
 import com.mica.music.data.PlaybackTuning
 import com.mica.music.data.remote.RemoteMediaIdCodec
 import com.mica.music.util.DiagnosticLog
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import com.mica.music.data.playback.ServicePlaybackSnapshot
 
 internal class ServicePlaybackStateCoordinator(
     private val player: Player,
@@ -35,9 +34,11 @@ internal class ServicePlaybackStateCoordinator(
     initialQualityMode: AudioQualityMode,
     private val externalSongResolver: (String) -> Song? = { null },
     private val orderProvider: (List<String>) -> AcceptedPlaybackOrder? = { null },
-    private val restoreOrder: (com.mica.music.data.playback.ServicePlaybackSnapshot) -> Unit = {},
+    private val restoreOrder: (ServicePlaybackSnapshot) -> Unit = {},
+    initialSnapshot: ServicePlaybackSnapshot? = null,
+    private var awaitingSnapshot: Boolean = false,
 ) {
-    private var pendingRestore = store.load()
+    private var pendingRestore = initialSnapshot
     private var qualityMode = initialQualityMode
     private var released = false
     private var queueRevision = pendingRestore?.queueRevision ?: 0L
@@ -48,8 +49,12 @@ internal class ServicePlaybackStateCoordinator(
     private var queueShuffleEnabled = false
     private var restoring = false
     private var pendingClearNeedsSyncCommit = false
-    private val persistenceExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "mica-playback-state").apply { isDaemon = true }
+
+    fun acceptColdSnapshot(snapshot: ServicePlaybackSnapshot?) {
+        if (!awaitingSnapshot || released) return
+        awaitingSnapshot = false
+        pendingRestore = snapshot
+        queueRevision = snapshot?.queueRevision ?: queueRevision
     }
 
     var onRestoreCompleted: (() -> Unit)? = null
@@ -113,7 +118,8 @@ internal class ServicePlaybackStateCoordinator(
 
     fun discardPendingRestore(clearPersistedStore: Boolean = false) {
         if (released || restoring) return
-        val hadPending = pendingRestore != null
+        val hadPending = awaitingSnapshot || pendingRestore != null
+        awaitingSnapshot = false
         pendingRestore = null
         if (clearPersistedStore && hadPending) {
             queueContent = QueueContent(emptyList(), emptyList(), emptyList())
@@ -126,12 +132,14 @@ internal class ServicePlaybackStateCoordinator(
 
     fun onOrderChanged() {
         if (released || restoring) return
+        awaitingSnapshot = false
         pendingRestore = null
         updateQueue(orderChanged = true)
         persistCursor(force = true)
     }
 
     fun release() {
+        if (released) return
         released = true
         handler.removeCallbacks(periodicPersist)
         updateQueue(sync = true)
@@ -140,8 +148,6 @@ internal class ServicePlaybackStateCoordinator(
             submit(sync = true) { store.clear(sync = true) }
         }
         persistCursor(force = true, sync = true)
-        persistenceExecutor.shutdown()
-        persistenceExecutor.awaitTermination(2, TimeUnit.SECONDS)
         player.removeListener(listener)
     }
 
@@ -184,14 +190,14 @@ internal class ServicePlaybackStateCoordinator(
     }
 
     private fun updateQueue(orderChanged: Boolean = false, sync: Boolean = false) {
-        if (pendingRestore != null || restoring) return
+        if (awaitingSnapshot || pendingRestore != null || restoring) return
         val content = readQueueContent()
         val previous = queueContent
         if (content == previous && !orderChanged && !sync) return
 
         queueContent = content
         val songIds = content.songIds
-        if (content != previous || orderChanged) queueRevision++
+        if (content != previous || orderChanged) queueRevision = PlaybackPersistence.nextRevision(queueRevision)
         val remoteIds = content.remoteSongs.mapTo(HashSet(content.remoteSongs.size), ServiceRemoteSongSnapshot::id)
         restorableRemoteIds = remoteIds
         queueCanRestore = songIds.isNotEmpty() && songIds.all { id ->
@@ -252,11 +258,8 @@ internal class ServicePlaybackStateCoordinator(
     }
 
     private fun submit(sync: Boolean, action: () -> Unit) {
-        if (sync) {
-            persistenceExecutor.submit(action).get()
-        } else if (!released) {
-            persistenceExecutor.execute(action)
-        }
+        // sync controls SharedPreferences.commit on the writer, never a wait on the player thread.
+        if (!released || sync) PlaybackPersistence.write(action)
     }
 
     private fun currentSongIds(): List<String> = buildList {

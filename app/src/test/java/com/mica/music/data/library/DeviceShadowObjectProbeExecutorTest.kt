@@ -29,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.test.runTest
 
 class DeviceShadowObjectProbeExecutorTest {
 
@@ -85,7 +86,7 @@ class DeviceShadowObjectProbeExecutorTest {
     )
 
     @Test
-    fun successRequiresMatchingPreAndPostRevisionAndResolvesOnlyProbeOwnedAspects() {
+    fun successRequiresMatchingPreAndPostRevisionAndResolvesOnlyProbeOwnedAspects() = runTest {
         var probeCalls = 0
         val result = execute(
             draftRow = row,
@@ -124,7 +125,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun lyricsReadFailureKeepsLyricsAspectsUnresolvedAndReportsProbeIssue() {
+    fun lyricsReadFailureKeepsLyricsAspectsUnresolvedAndReportsProbeIssue() = runTest {
         val result = execute(
             draftRow = row,
             postRow = row,
@@ -152,7 +153,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun preObservationChangeRejectsBeforeOpeningAudio() {
+    fun preObservationChangeRejectsBeforeOpeningAudio() = runTest {
         var probeCalls = 0
         val result = execute(
             draftRow = row.copy(dateModifiedMs = 3_000L, generationModified = 13L),
@@ -172,7 +173,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun playbackLeaseIsResampledImmediatelyBeforeProbe() {
+    fun playbackLeaseIsResampledImmediatelyBeforeProbe() = runTest {
         var probeCalls = 0
         val result = execute(
             draftRow = row,
@@ -194,7 +195,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun postObservationChangeDiscardsProbeResult() {
+    fun postObservationChangeDiscardsProbeResult() = runTest {
         var probeCalls = 0
         val result = execute(
             draftRow = row,
@@ -214,7 +215,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun incompleteLyricsInventoryCannotBecomeAResolvedHeavyProbe() {
+    fun incompleteLyricsInventoryCannotBecomeAResolvedHeavyProbe() = runTest {
         val result = DeviceShadowObjectProbeExecutor.execute(
             probePlan = plan,
             draftApi = DeviceShadowProbeDraftQueryApi { _, _ -> draftObservation(row) },
@@ -239,7 +240,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun sidecarOnlyRefreshProducesExternalPayloadWithoutOpeningAudio() {
+    fun sidecarOnlyRefreshProducesExternalPayloadWithoutOpeningAudio() = runTest {
         val lyricsKey = requireNotNull(mediaStoreSongLyricsKey(current))
         val inventory = sidecarInventory(
             lyricsKey = lyricsKey,
@@ -303,7 +304,7 @@ class DeviceShadowObjectProbeExecutorTest {
     }
 
     @Test
-    fun sidecarRecheckChangeRejectsPayload() {
+    fun sidecarRecheckChangeRejectsPayload() = runTest {
         val lyricsKey = requireNotNull(mediaStoreSongLyricsKey(current))
         val before = sidecarInventory(lyricsKey, modifiedMs = 4_000L)
         val after = sidecarInventory(lyricsKey, modifiedMs = 5_000L)
@@ -322,7 +323,9 @@ class DeviceShadowObjectProbeExecutorTest {
             heavyProbeParallelism = 1,
         )
 
+        val pending = mutableListOf<String>()
         val result = DeviceShadowObjectProbeExecutor.execute(
+            lyricsBatch = DeviceLyricsBatch { rows -> rows.mapTo(pending) { it.songId } },
             probePlan = sidecarPlan,
             draftApi = DeviceShadowProbeDraftQueryApi { _, _ -> error("unused") },
             revisionApi = { error("unused") },
@@ -339,12 +342,14 @@ class DeviceShadowObjectProbeExecutorTest {
             playbackSnapshotProvider = { LibraryPlaybackIoSnapshot.Idle },
         )
 
+        assertEquals(listOf(current.id), pending)
+        assertTrue(result.stagedLyricsKeys.isEmpty())
         assertTrue(result.resolvedSongsByStableObjectKey.isEmpty())
         assertTrue(result.resolvedLyricsByStableObjectKey.isEmpty())
         assertEquals(DeviceShadowProbeIssueKind.POST_OBSERVATION_CHANGED, result.issues.single().kind)
     }
 
-    private fun execute(
+    private suspend fun execute(
         draftRow: DeviceDeltaRow,
         postRow: DeviceDeltaRow?,
         playback: LibraryPlaybackIoSnapshot = LibraryPlaybackIoSnapshot.Idle,

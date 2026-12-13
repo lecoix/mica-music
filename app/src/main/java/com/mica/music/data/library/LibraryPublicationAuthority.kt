@@ -284,11 +284,16 @@ internal class LibraryPublicationAuthority(
         token: LibraryOperationToken,
         block: suspend () -> Unit,
     ): Boolean {
+        if (!backing.isCurrentOperationToken(token)) return false
         val storeRevision = nextStoreRevision()
+        fun current() = backing.isCurrentOperationToken(token) && isLatestStoreRevision(storeRevision)
         return storeSyncMutex.withLock {
-            if (!backing.isCurrentOperationToken(token) || !isLatestStoreRevision(storeRevision)) return@withLock false
-            withContext(backing.ioDispatcher) { block() }
-            backing.isCurrentOperationToken(token) && isLatestStoreRevision(storeRevision)
+            if (!current()) return@withLock false
+            withContext(backing.ioDispatcher) {
+                if (!current()) return@withContext false
+                block()
+                current()
+            } && current()
         }
     }
 

@@ -69,6 +69,46 @@ class ServiceColdRestoreInterleavingTest {
     }
 
     @Test
+    fun sharedColdStartUsesLoadedQueueAndCursorWithoutAutoplay() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val songs = listOf(SongFixtures.song("cold-normal-a"), SongFixtures.song("cold-normal-b"))
+        runBlocking { LibraryRepository(context).save(songs, 1_000L, ScanSource.DEVICE, 2) }
+        val ids = songs.map { it.id }
+        val store = ServicePlaybackStateStore(context)
+        store.save(
+            ServicePlaybackSnapshot(
+                queueSongIds = ids,
+                currentIndex = 1,
+                positionMs = 8_000L,
+                repeatMode = Player.REPEAT_MODE_ALL,
+                shuffleEnabled = false,
+                playWhenReady = true,
+                qualityMode = AudioQualityMode.HIFI,
+                currentSongId = ids[1],
+                playbackOrderIds = ids,
+                sourceOrderIds = ids,
+                queueRevision = 55L,
+            ),
+        )
+        val controller = Robolectric.buildService(MicaMediaService::class.java)
+        val service = controller.get()
+        try {
+            val player = service.startWithPendingRestore()
+            service.awaitRestoreCompletion()
+            assertEquals(2, player.mediaItemCount)
+            assertEquals(ids[1], player.currentMediaItem?.mediaId)
+            assertEquals(8_000L, player.currentPosition)
+            assertEquals(Player.REPEAT_MODE_ALL, player.repeatMode)
+            assertFalse(player.playWhenReady)
+        } finally {
+            controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertEquals(ids, store.load()?.queueSongIds)
+    }
+
+    @Test
     fun serviceColdRestoreDoesNotResurrectQueueClearedAfterUserPlayedNewQueue() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val oldSongA = SongFixtures.song("cold-old-a")
@@ -115,9 +155,9 @@ class ServiceColdRestoreInterleavingTest {
             assertEquals(0, player.mediaItemCount)
         } finally {
             controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
         }
-        // Service destruction joins the persistence executor. A main looper drain alone does not.
         assertTrue(stateStore.load()?.queueSongIds.isNullOrEmpty())
     }
 
@@ -174,6 +214,7 @@ class ServiceColdRestoreInterleavingTest {
             assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
         } finally {
             controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
         }
     }
@@ -218,6 +259,7 @@ class ServiceColdRestoreInterleavingTest {
             assertEquals(0, player.mediaItemCount)
         } finally {
             controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
             shadowOf(Looper.getMainLooper()).idle()
         }
 

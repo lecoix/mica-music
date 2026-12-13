@@ -28,6 +28,7 @@ internal class AutoSyncPublicationAuthority(
         token: LibraryOperationToken,
         scanStartSnapshot: List<Song>,
         plan: DeviceAutoSyncPublicationPlan,
+        provisionalId: String? = null,
     ): LibrarySyncResult? {
         require(token.mode == LibraryOperationMode.AUTO_SYNC)
         require(token.sourceIdentity.source == ScanSource.DEVICE)
@@ -44,23 +45,31 @@ internal class AutoSyncPublicationAuthority(
             }
         }
 
-        val baseStagingId = backing.operationStagingId(token)
-        val fullStagingId = baseStagingId.takeIf { plan.fullLyricsToStage.isNotEmpty() }
-        val externalStagingId = "$baseStagingId-external"
-            .takeIf { plan.externalLyricsToStage.isNotEmpty() }
+        val baseStagingId = provisionalId ?: backing.operationStagingId(token)
+        val fullStagingId = "$baseStagingId-full".takeIf {
+            plan.fullLyricsToStage.isNotEmpty() || plan.stagedFullIds.isNotEmpty()
+        }
+        val externalStagingId = "$baseStagingId-external".takeIf {
+            plan.externalLyricsToStage.isNotEmpty() || plan.stagedExternalIds.isNotEmpty()
+        }
+        suspend fun prepare(id: String?, selected: Set<String>, rows: List<ScannedSongLyrics>): Boolean {
+            if (id == null) return true
+            for (ids in selected.chunked(400)) {
+                if (!backing.storeWriteIfCurrentOperation(token) {
+                        backing.libraryStore.selectPendingLyrics(requireNotNull(provisionalId), id, ids)
+                    }
+                ) return false
+            }
+            for (batch in rows.chunked(8)) {
+                if (!backing.storeWriteIfCurrentOperation(token) { backing.libraryStore.stageLyrics(id, batch) }) {
+                    return false
+                }
+            }
+            return true
+        }
         try {
-            if (fullStagingId != null) {
-                val staged = backing.storeWriteIfCurrentOperation(token) {
-                    backing.libraryStore.stageLyrics(fullStagingId, plan.fullLyricsToStage)
-                }
-                if (!staged) return null
-            }
-            if (externalStagingId != null) {
-                val staged = backing.storeWriteIfCurrentOperation(token) {
-                    backing.libraryStore.stageLyrics(externalStagingId, plan.externalLyricsToStage)
-                }
-                if (!staged) return null
-            }
+            if (!prepare(fullStagingId, plan.stagedFullIds, plan.fullLyricsToStage)) return null
+            if (!prepare(externalStagingId, plan.stagedExternalIds, plan.externalLyricsToStage)) return null
 
             val result = publishSnapshot(
                 token = token,
@@ -72,14 +81,13 @@ internal class AutoSyncPublicationAuthority(
                 stagedLyricsId = fullStagingId,
                 stagedExternalLyricsId = externalStagingId,
             )
-            if (
-                result != null &&
-                (plan.fullLyricsToStage.isNotEmpty() || plan.externalLyricsToStage.isNotEmpty())
-            ) {
-                SharedLyricsMemoryCache.invalidateSongs(
-                    (plan.fullLyricsToStage + plan.externalLyricsToStage)
-                        .map(ScannedSongLyrics::songId),
-                )
+            if (result != null && (fullStagingId != null || externalStagingId != null)) {
+                SharedLyricsMemoryCache.invalidateSongs(buildSet {
+                    addAll(plan.stagedFullIds)
+                    addAll(plan.stagedExternalIds)
+                    plan.fullLyricsToStage.mapTo(this, ScannedSongLyrics::songId)
+                    plan.externalLyricsToStage.mapTo(this, ScannedSongLyrics::songId)
+                })
             }
             return result
         } finally {

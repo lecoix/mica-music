@@ -34,14 +34,15 @@ internal data class DeviceShadowProbeRequest(
     val currentActivationEpoch: Long,
     val folderCasingPlan: DeviceDeltaFolderCasingPlan,
     val playbackSnapshotProvider: () -> LibraryPlaybackIoSnapshot,
+    val lyricsBatch: DeviceLyricsBatch,
 )
 
 internal fun interface DeviceShadowProbeRuntime {
-    fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult
+    suspend fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult
 }
 
 internal object NoopDeviceShadowProbeRuntime : DeviceShadowProbeRuntime {
-    override fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult =
+    override suspend fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult =
         DeviceShadowProbeExecutionResult(
             resolvedObjectsByStableObjectKey = emptyMap(),
             issues = emptyList(),
@@ -51,9 +52,10 @@ internal object NoopDeviceShadowProbeRuntime : DeviceShadowProbeRuntime {
 internal class AndroidDeviceShadowProbeRuntime(
     private val context: android.content.Context,
 ) : DeviceShadowProbeRuntime {
-    override fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult =
+    override suspend fun execute(request: DeviceShadowProbeRequest): DeviceShadowProbeExecutionResult =
         DeviceShadowObjectProbeExecutor.execute(
             probePlan = request.probePlan,
+            lyricsBatch = request.lyricsBatch,
             draftApi = com.mica.music.data.scanner.AndroidDeviceShadowProbeDraftQueryApi(
                 context = context,
                 options = request.scanOptions,
@@ -113,6 +115,7 @@ internal data class DeviceShadowProbeExecutionResult(
     val resolvedLyricsByStableObjectKey: Map<String, ScannedSongLyrics> = emptyMap(),
     val fullReplaceLyricsStableObjectKeys: Set<String> = emptySet(),
     val issues: List<DeviceShadowProbeIssue>,
+    val stagedLyricsKeys: Set<String> = emptySet(),
 ) {
     val playbackDeferredKeys: Set<String>
         get() = issues.asSequence()
@@ -139,7 +142,7 @@ internal object DeviceShadowObjectProbeExecutor {
         DeviceShadowCanonicalAspect.MUSIC_VIDEO,
     )
 
-    fun execute(
+    suspend fun execute(
         probePlan: DeviceAutoProbePlan,
         draftApi: DeviceShadowProbeDraftQueryApi,
         revisionApi: DeviceObjectRevisionQueryApi,
@@ -153,11 +156,21 @@ internal object DeviceShadowObjectProbeExecutor {
         currentActivationEpoch: Long,
         folderCasingPlan: DeviceDeltaFolderCasingPlan,
         playbackSnapshotProvider: () -> LibraryPlaybackIoSnapshot,
+        lyricsBatch: DeviceLyricsBatch? = null,
     ): DeviceShadowProbeExecutionResult {
         val currentById = currentSongs.associateBy(Song::id)
         val resolved = linkedMapOf<String, DeviceShadowResolvedCanonicalObject>()
         val resolvedSongs = linkedMapOf<String, Song>()
         val resolvedLyrics = linkedMapOf<String, ScannedSongLyrics>()
+        val stagedKeys = linkedSetOf<String>()
+        suspend fun retainLyrics(row: ScannedSongLyrics) {
+            if (lyricsBatch == null) {
+                resolvedLyrics[row.songId] = row
+            } else {
+                lyricsBatch.add(row)
+                stagedKeys += row.songId
+            }
+        }
         val fullReplaceLyricsKeys = linkedSetOf<String>()
         val resolvedLyricsKeys = linkedMapOf<String, String>()
         val issues = mutableListOf<DeviceShadowProbeIssue>()
@@ -300,12 +313,12 @@ internal object DeviceShadowObjectProbeExecutor {
                         lyricsComplete = true
                         resolvedAspects += DeviceShadowCanonicalAspect.EXTERNAL_LYRICS
                         resolvedAspects += DeviceShadowCanonicalAspect.EMBEDDED_LYRICS_PROBE
-                        resolvedLyrics[plan.stableObjectKey] = ScannedSongLyrics(
+                        retainLyrics(ScannedSongLyrics(
                             songId = plan.stableObjectKey,
                             revision = retained.lyricsCacheRevision,
                             slots = scanned.lyrics.slots,
                             preservedSlots = scanned.lyrics.preservedSlots,
-                        )
+                        ))
                         fullReplaceLyricsKeys += plan.stableObjectKey
                         mediaStoreSongLyricsKey(retained)?.let { lyricsKey ->
                             resolvedLyricsKeys[plan.stableObjectKey] = lyricsKey
@@ -392,15 +405,16 @@ internal object DeviceShadowObjectProbeExecutor {
                     lyricsLoaded = false,
                 )
                 resolvedSongs[plan.stableObjectKey] = updated
-                resolvedLyrics[plan.stableObjectKey] = ScannedSongLyrics(
+                retainLyrics(ScannedSongLyrics(
                     songId = plan.stableObjectKey,
                     revision = updated.lyricsCacheRevision,
                     slots = slots,
                     preservedSlots = preservedSlots,
-                )
+                ))
                 resolvedLyricsKeys[plan.stableObjectKey] = lyricsKey
             }
 
+        lyricsBatch?.flush()
         if (resolvedLyricsKeys.isNotEmpty()) {
             val rechecked = lyricsInventoryRecheck()
             resolvedLyricsKeys.forEach { (stableKey, lyricsKey) ->
@@ -410,6 +424,7 @@ internal object DeviceShadowObjectProbeExecutor {
                     resolved.remove(stableKey)
                     resolvedSongs.remove(stableKey)
                     resolvedLyrics.remove(stableKey)
+                    stagedKeys.remove(stableKey)
                     fullReplaceLyricsKeys.remove(stableKey)
                     issues += DeviceShadowProbeIssue(
                         stableObjectKey = stableKey,
@@ -434,6 +449,7 @@ internal object DeviceShadowObjectProbeExecutor {
             resolvedLyricsByStableObjectKey = resolvedLyrics.toMap(),
             fullReplaceLyricsStableObjectKeys = fullReplaceLyricsKeys.toSet(),
             issues = issues.toList(),
+            stagedLyricsKeys = stagedKeys,
         )
     }
 

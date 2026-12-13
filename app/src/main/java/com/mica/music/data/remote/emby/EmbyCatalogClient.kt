@@ -102,7 +102,7 @@ internal class EmbyCatalogClient(
             val items = ArrayList<RemoteTrackSummary>(array.length())
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
-                val id = item.optString("Id").takeIf { it.isNotBlank() } ?: continue
+                val id = (item.opt("Id") as? String)?.takeIf { it.isNotBlank() } ?: continue
                 if (item.optString("Type") != "Audio") continue
                 val artists = item.optJSONArray("Artists")
                 val artist = if (artists != null && artists.length() > 0) artists.optString(0) else item.optString("Artist")
@@ -151,7 +151,10 @@ internal class EmbyCatalogClient(
                     artworkOpaqueId = artworkId,
                 )
             }
-            return EmbyPage(items, array.length(), json.optInt("TotalRecordCount", offset + array.length()))
+            // A guessed total makes a partial first page indistinguishable from a complete catalog.
+            val total = json.opt("TotalRecordCount")?.toString()?.toIntOrNull()
+                ?.takeIf { it >= 0 } ?: throw IOException("Missing or invalid Emby catalog total")
+            return EmbyPage(items, array.length(), total)
         }
     }
 }

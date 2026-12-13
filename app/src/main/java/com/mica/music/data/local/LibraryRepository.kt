@@ -521,6 +521,12 @@ class LibraryRepository internal constructor(
         lyricsDao.insertPending(pending)
     }
 
+    suspend fun selectPendingLyrics(source: String, target: String, songIds: List<String>) {
+        check(lyricsDao.selectPendingLyrics(source, target, songIds) == songIds.size) {
+            "Incomplete DEVICE lyrics staging"
+        }
+    }
+
     suspend fun discardStagedLyrics(scanId: String) {
         if (scanId.isBlank()) return
         lyricsDao.deletePendingScan(scanId)

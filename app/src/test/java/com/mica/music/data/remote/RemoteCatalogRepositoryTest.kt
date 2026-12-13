@@ -3,6 +3,8 @@ package com.mica.music.data.remote
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.mica.music.data.local.MicaDatabase
+import com.mica.music.data.remote.emby.EmbyJsonTransport
+import com.mica.music.data.remote.emby.EmbySourceSync
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -35,6 +37,26 @@ class RemoteCatalogRepositoryTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun incompleteEmbyRefreshPreservesRoomCatalogRevisionAndSuccessTime() = runTest {
+        val emby = source("emby").copy(type = RemoteSourceType.EMBY)
+        repository.upsertSource(emby)
+        val old = listOf(track(emby.id, "kept"))
+        val token = repository.beginCatalogRefresh(emby.id)!!.token
+        assertTrue(repository.publishCatalogIfCurrent(token, old, syncedAtMs = 123L))
+        val previous = database.remoteSourceDao().getById(emby.id)!!
+        val credentials = SecureRemoteCredentialStore {
+            RemoteCredentialSnapshot(it, 1L, RemoteCredentialMaterial.BearerToken("", "test"))
+        }
+        val sync = EmbySourceSync(repository, credentials, EmbyJsonTransport { _, _ ->
+            """{"Items":[{"Id":"partial","Type":"Audio"}],"TotalRecordCount":2}"""
+        }, pageSize = 1)
+        val error = runCatching { sync.sync(emby.id, 10_000, false) }.exceptionOrNull()
+        assertTrue(error is java.io.IOException)
+        assertEquals(old, repository.tracksForSource(emby.id))
+        assertEquals(previous, database.remoteSourceDao().getById(emby.id))
     }
 
     @Test

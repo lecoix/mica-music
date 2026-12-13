@@ -213,6 +213,9 @@ internal interface LibraryStore {
     suspend fun stageLyrics(scanId: String, batch: List<ScannedSongLyrics>) =
         applyLyricsBatch(batch)
 
+    suspend fun selectPendingLyrics(source: String, target: String, songIds: List<String>): Unit =
+        error("Store does not support provisional lyrics")
+
     suspend fun discardStagedLyrics(scanId: String) = Unit
 
     suspend fun save(

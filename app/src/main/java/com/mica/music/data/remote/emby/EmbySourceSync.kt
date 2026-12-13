@@ -66,23 +66,28 @@ internal class EmbySourceSync(
         val owner = repository.sourceOwner(sourceInstanceId) ?: throw IOException("Unknown Emby source")
         val session = EmbyCatalogClient(owner, credentials, transport)
             .beginSession(advanceCatalogRefresh = true)
-        val hardCap = limit.coerceIn(0, MAX_TRACKS)
+        require(limit > 0) { "Emby catalog limit must be positive" }
+        val hardCap = minOf(limit, MAX_TRACKS)
         val tracks = ArrayList<RemoteTrackSummary>(minOf(hardCap, pageSize))
         val seen = HashSet<String>()
-        var offset = 0
+        var total: Int? = null
         while (tracks.size < hardCap) {
             val requested = minOf(pageSize, hardCap - tracks.size)
-            val page = session.page(offset, requested)
-            val before = tracks.size
-            for (track in page.tracks) {
-                if (seen.add(track.ref.opaqueTrackId)) tracks += track
-                if (tracks.size == hardCap) break
+            val page = session.page(tracks.size, requested)
+            // The query is Audio-only. A skipped or duplicate row leaves an unproven gap
+            // even when it occurs in the last page. Never publish that prefix as a snapshot.
+            if (total == null) total = page.totalCount
+            if (page.totalCount != total || page.rawCount > requested ||
+                page.rawCount != page.tracks.size || tracks.size + page.rawCount > total ||
+                (page.rawCount == 0 && tracks.size < total)
+            ) {
+                throw IOException("Incomplete or inconsistent Emby catalog page")
             }
-            // Offset must advance by raw server rows rather than filtered Audio rows.
-            if (page.rawCount == 0 || offset + page.rawCount >= page.totalCount) break
-            offset += page.rawCount
-            // Refuse unbounded paging when a broken server repeats the same page.
-            if (tracks.size == before || offset >= MAX_TRACKS * 2) break
+            for (track in page.tracks) {
+                if (!seen.add(track.ref.opaqueTrackId)) throw IOException("Repeated Emby catalog item")
+                tracks += track
+            }
+            if (tracks.size == total) break
         }
         if (!repository.publishCatalogIfCurrent(session.operation.token, tracks, bumpRevisionWhenUnchanged)) {
             throw IOException("Emby source changed before catalog publication")

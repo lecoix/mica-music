@@ -445,7 +445,15 @@ internal class DefaultUsbOutputCoordinator(
             "event=${event.javaClass.simpleName} generation=${state.generation} " +
                 "desired=${state.desiredMode} phase=${before.phase}->${state.phase}",
         )
-        reduction.effects.forEach(::executeEffect)
+        var retired = false
+        for (effect in reduction.effects) {
+            if (closed || state.generation != reduction.state.generation || state.phase != reduction.state.phase) return
+            if (effect == UsbOutputEffect.CloseExclusive || effect == UsbOutputEffect.BuildSharedPlayer) {
+                if (!retired && !closeExclusiveForState()) return
+                retired = true
+            }
+            executeEffect(effect)
+        }
     }
 
     private fun publishOutputStatus() {
@@ -513,7 +521,7 @@ internal class DefaultUsbOutputCoordinator(
             UsbOutputEffect.RequestPermission -> requestPermissionForState()
             UsbOutputEffect.OpenExclusive -> openExclusiveForState()
             UsbOutputEffect.RetargetExclusive -> retargetExclusiveForState()
-            UsbOutputEffect.CloseExclusive -> closeExclusiveForState()
+            UsbOutputEffect.CloseExclusive -> Unit // retirement was checked before advancing the effect list
             UsbOutputEffect.RestoreFrozenPlaybackIntent -> restoreFrozenPlaybackIntentForState()
             UsbOutputEffect.WaitForSharedRoute -> scheduleSharedRouteProbe(state.generation)
             UsbOutputEffect.BuildSharedPlayer -> buildSharedPlayerForState()
@@ -653,8 +661,13 @@ internal class DefaultUsbOutputCoordinator(
             currentCandidate.identity,
             currentCandidate.runtimeHandle,
         )
-        owner.awaitIdle()
-        if (state.generation != current.generation || state.phase != UsbOutputPhase.ExclusiveOpening) return
+        try {
+            owner.awaitAuthorizedTarget(epoch)
+        } catch (error: Exception) {
+            retirementFailed(current.generation, error)
+            return
+        }
+        if (closed || owner.currentEpoch() != epoch || state.generation != current.generation || state.phase != UsbOutputPhase.ExclusiveOpening) return
         ownerEpoch = epoch
         playback.rebuildExclusive(
             current.desiredMode,
@@ -705,14 +718,25 @@ internal class DefaultUsbOutputCoordinator(
         )
     }
 
-    private fun closeExclusiveForState() {
-        runCatching {
-            owner.retireExclusiveSession()
-            owner.awaitIdle()
-        }.onFailure { error ->
-            DiagnosticLog.event("UsbOutputState", "close-exclusive failed error=${error.message}")
+    private fun closeExclusiveForState(): Boolean {
+        val current = state
+        val receipt = try {
+            owner.retireExclusiveSession().get(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (error: Exception) {
+            retirementFailed(current.generation, error)
+            return false
         }
+        if (closed || state.generation != current.generation || state.phase != current.phase ||
+            owner.currentEpoch() != receipt
+        ) return false
         ownerEpoch = null
+        return true
+    }
+
+    private fun retirementFailed(generation: Long, error: Exception) {
+        if (error is InterruptedException) Thread.currentThread().interrupt()
+        DiagnosticLog.event("UsbOutputState", "retirement failed generation=$generation error=$error")
+        dispatch(UsbOutputEvent.RetirementFailed(generation, "USB 会话未确认释放，请重试"))
     }
 
     private fun restoreFrozenPlaybackIntentForState() {
@@ -733,10 +757,6 @@ internal class DefaultUsbOutputCoordinator(
 
     private fun buildSharedPlayerForState() {
         if (state.desiredMode != DesiredUsbOutput.Shared || state.phase != UsbOutputPhase.SharedActive) return
-        runCatching {
-            owner.retireExclusiveSession()
-            owner.awaitIdle()
-        }
         playback.rebuildShared(outputHandoff, "usb-state-shared:$switchReason")
         ownerEpoch = null
     }

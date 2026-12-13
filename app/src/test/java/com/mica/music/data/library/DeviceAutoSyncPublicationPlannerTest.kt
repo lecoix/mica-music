@@ -23,6 +23,26 @@ class DeviceAutoSyncPublicationPlannerTest {
         ),
     )
 
+    @Test fun provisionalRowsAreSelectedByValidatedMembershipAndProbeMode() {
+        val heavy = SongFixtures.song("ms_10").copy(durationSec = 180)
+        val sidecar = SongFixtures.song("ms_11").copy(durationSec = 180)
+        val short = SongFixtures.song("ms_12").copy(durationSec = 4)
+        val songs = listOf(heavy, sidecar, short)
+        val plan = plan(
+            currentSongs = songs,
+            execution = DeviceShadowProbeExecutionResult(
+                resolvedObjectsByStableObjectKey = emptyMap(),
+                resolvedSongsByStableObjectKey = songs.associateBy { it.id },
+                stagedLyricsKeys = songs.mapTo(mutableSetOf()) { it.id },
+                fullReplaceLyricsStableObjectKeys = setOf(heavy.id, short.id),
+                issues = emptyList(),
+            ),
+        )
+        assertEquals(setOf(heavy.id), plan.stagedFullIds)
+        assertEquals(setOf(sidecar.id), plan.stagedExternalIds)
+        assertTrue(plan.fullLyricsToStage.isEmpty() && plan.externalLyricsToStage.isEmpty())
+    }
+
     @Test
     fun shortProbeResultCannotPublishSongOrLyrics() {
         val short = SongFixtures.song("ms_66").copy(durationSec = 4)

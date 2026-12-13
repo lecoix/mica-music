@@ -755,3 +755,16 @@ REVIEWED_TEST_CATEGORIES.update({
     ('MicaAppTest', 'compositionRootWiresSingleLyricsCoordinatorAndTransientArtworkRecoveryAcrossSurfaces'): ARCHITECTURE_CONTRACT,
     ('MicaAppTest', 'shuffleSessionFingerprintPreservesLengthPrefixedBoundaryDeterminism'): BEHAVIOR_CONTRACT,
 })
+
+# Review pass 11: staged DEVICE lyrics, USB retirement and cross-stack playback persistence.
+REVIEWED_SUITE_CATEGORIES.update({
+    "DeviceLyricsBatchTest": IMPLEMENTATION_VERIFICATION,
+    "PlaybackPersistenceTest": ARCHITECTURE_CONTRACT,
+    "InProcessPlaybackBridgeTest": ARCHITECTURE_CONTRACT,
+    "ShuffleRestoreTraceTest": IMPLEMENTATION_VERIFICATION,
+})
+
+REVIEWED_TEST_CATEGORIES.update({
+    ("LibraryOperationExecutorTest", "supersededDeviceProbeCannotStageLaterBatchOrDiscardNewerLyrics"): ARCHITECTURE_CONTRACT,
+    ("UsbOutputStateMachineTest", "failedRetirementRejectsLateGenerationsAndCannotBuildShared"): BEHAVIOR_CONTRACT,
+})

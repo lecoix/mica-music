@@ -142,6 +142,9 @@ interface SongLyricsDao {
     @Query("DELETE FROM song_lyrics_pending")
     suspend fun deleteAllPending()
 
+    @Query("UPDATE song_lyrics_pending SET scanId = :target WHERE scanId = :source AND songId IN (:songIds)")
+    suspend fun selectPendingLyrics(source: String, target: String, songIds: List<String>): Int
+
     @Query("DELETE FROM song_lyrics_pending WHERE scanId = :scanId")
     suspend fun deletePendingScan(scanId: String)
 

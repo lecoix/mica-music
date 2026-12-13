@@ -1446,7 +1446,8 @@ is VendorUsbVolumeProtocol -> {
             ),
         )
         if (connection != null) {
-            UsbExclusiveNative.close(requestEpoch, nativeSessionId)
+            val closeError = UsbExclusiveNative.close(requestEpoch, nativeSessionId)
+            check(closeError == null) { closeError.orEmpty() }
             connection?.close()
             connection = null
             UsbDiagnostics.i(TAG, "closed")

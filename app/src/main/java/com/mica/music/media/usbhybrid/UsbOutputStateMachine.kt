@@ -60,6 +60,7 @@ internal sealed interface UsbOutputEvent {
     data class UsbDetached(val playWhenReady: Boolean) : UsbOutputEvent
     data object TargetStable : UsbOutputEvent
     data object TargetLost : UsbOutputEvent
+    data class RetirementFailed(val generation: Long, val message: String) : UsbOutputEvent
     data class PreparationFailed(val generation: Long, val code: String, val message: String) : UsbOutputEvent
     data class PermissionResult(val generation: Long, val granted: Boolean) : UsbOutputEvent
     data class ExclusiveOpenSucceeded(
@@ -104,6 +105,12 @@ internal object UsbOutputStateMachine {
         is UsbOutputEvent.UsbDetached -> detached(state, event)
         UsbOutputEvent.TargetStable -> targetStable(state)
         UsbOutputEvent.TargetLost -> targetLost(state)
+        is UsbOutputEvent.RetirementFailed -> if (event.generation != state.generation) {
+            UsbOutputReduction(state)
+        } else {
+            val failure = UsbOutputPhase.Failed("USB_CLOSE_FAILED", event.message)
+            UsbOutputReduction(state.copy(phase = failure), listOf(UsbOutputEffect.ShowError(failure.code, failure.message)))
+        }
         is UsbOutputEvent.PreparationFailed -> preparationFailed(state, event)
         is UsbOutputEvent.PermissionResult -> permission(state, event)
         is UsbOutputEvent.ExclusiveOpenSucceeded -> opened(state, event)
@@ -125,6 +132,7 @@ internal object UsbOutputStateMachine {
         if (event.mode == DesiredUsbOutput.Shared) {
             val effects = mutableListOf<UsbOutputEffect>()
             val returningFromExclusive =
+                (state.phase as? UsbOutputPhase.Failed)?.code == "USB_CLOSE_FAILED" ||
                 state.phase is UsbOutputPhase.ExclusiveActive ||
                 state.phase == UsbOutputPhase.ExclusiveOpening ||
                 state.phase == UsbOutputPhase.PermissionWaiting ||

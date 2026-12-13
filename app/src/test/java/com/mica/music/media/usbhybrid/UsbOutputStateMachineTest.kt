@@ -8,6 +8,14 @@ import org.junit.Test
 class UsbOutputStateMachineTest {
     private fun reduce(state: UsbOutputState, event: UsbOutputEvent) = UsbOutputStateMachine.reduce(state, event)
 
+    @Test fun failedRetirementRejectsLateGenerationsAndCannotBuildShared() {
+        val current = UsbOutputState(generation = 42L)
+        val failed = reduce(current, UsbOutputEvent.RetirementFailed(42L, "close"))
+        assertTrue(failed.state.phase is UsbOutputPhase.Failed)
+        assertTrue(failed.effects.single() is UsbOutputEffect.ShowError)
+        assertEquals(current, reduce(current, UsbOutputEvent.RetirementFailed(41L, "late")).state)
+    }
+
     @Test fun earlyNativeSelectionWaitsForTarget() {
         val selected = reduce(UsbOutputState(), UsbOutputEvent.UserSelected(DesiredUsbOutput.NativeDsd, true))
         assertEquals(UsbOutputPhase.SharedQuiescing, selected.state.phase)

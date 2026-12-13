@@ -47,6 +47,56 @@ class EmbySourceSyncTest {
         }
     }
 
+    private fun page(total: Int, vararg ids: String): String {
+        val rows = ids.joinToString(",") { """{"Id":"$it","Type":"Audio"}""" }
+        return """{"Items":[$rows],"TotalRecordCount":$total}"""
+    }
+
+    private suspend fun refresh(catalog: MemoryCatalogStore, vararg responses: String) {
+        val pages = responses.iterator()
+        EmbySourceSync(catalog, credentials, EmbyJsonTransport { _, _ -> pages.next() }, 2)
+            .sync(source.id, 10_000, bumpRevisionWhenUnchanged = false)
+    }
+
+    @Test fun incompletePagesCannotReplacePublishedTracksOrAdvanceRevision() = runTest {
+        val catalog = MemoryCatalogStore(source)
+        refresh(catalog, page(3, "a", "b"), page(3, "c"))
+        val first = page(4, "a", "b")
+        for (pages in listOf(
+            listOf(page(4)),
+            listOf(first, page(4)),
+            listOf(first, first),
+            listOf(first, page(4, "b", "c")),
+            listOf(first, page(3, "c")),
+            listOf(page(1, "a", "b")),
+            listOf("""{"Items":[]}"""),
+            listOf("""{"Items":[{}],"TotalRecordCount":1}"""),
+        )) {
+            val error = runCatching { refresh(catalog, *pages.toTypedArray()) }.exceptionOrNull()
+            assertTrue("Expected incomplete catalog failure for $pages, got $error", error is java.io.IOException)
+            assertEquals(listOf("a", "b", "c"), catalog.published.map { it.ref.opaqueTrackId })
+            assertEquals(1L, catalog.catalogRevision)
+        }
+        refresh(catalog, page(0))
+        assertTrue(catalog.published.isEmpty())
+        assertEquals(2L, catalog.catalogRevision)
+    }
+
+    @Test fun newerRefreshWinsWhenOldLastPageResumes() = runTest {
+        val catalog = MemoryCatalogStore(source)
+        var requests = 0
+        val transport = EmbyJsonTransport { _, _ ->
+            if (++requests == 1) page(2, "a") else {
+                refresh(catalog, page(1, "new"))
+                page(2, "b")
+            }
+        }
+        val error = runCatching { EmbySourceSync(catalog, credentials, transport).sync(source.id) }.exceptionOrNull()
+        assertTrue(error is java.io.IOException)
+        assertEquals(listOf("new"), catalog.published.map { it.ref.opaqueTrackId })
+        assertEquals(1L, catalog.catalogRevision)
+    }
+
     @Test fun syncPagesWithNoMoreThanRequestedAndCapsAt10000() = runTest {
         val catalog = MemoryCatalogStore(source)
         var requests = 0

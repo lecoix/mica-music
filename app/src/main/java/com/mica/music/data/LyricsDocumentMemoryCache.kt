@@ -272,7 +272,7 @@ internal class LyricsCacheCoordinator(
 
 internal val SharedLyricsMemoryCache = LyricsCacheCoordinator()
 
-private fun LyricsDocument.estimatedRetainedBytes(): Int {
+internal fun LyricsDocument.estimatedRetainedBytes(): Int {
     var bytes = 256L
     lines.forEach { line ->
         bytes += 128L + line.id.length * 2L

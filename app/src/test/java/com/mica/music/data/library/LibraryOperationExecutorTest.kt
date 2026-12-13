@@ -4413,6 +4413,34 @@ class LibraryOperationExecutorTest {
     }
 
     @Test
+    fun supersededDeviceProbeCannotStageLaterBatchOrDiscardNewerLyrics() = runTest {
+        val store = FakeLibraryStore()
+        val harness = scanHarness(ControlledScanner(), store)
+        val backing = harness.backing
+        activateDeviceSource(backing)
+        fun payload(revision: String) = ScannedSongLyrics("same-song", revision, LyricsSlots())
+        val token = requireNotNull(backing.beginActiveAutoSyncOperationToken(
+            requestSequence = 303L,
+            dirtySequenceAtStart = 43L,
+            cause = LibraryOperationCause.MEDIASTORE_FILES_DIRTY,
+        ))
+        val staging = DeviceProbeLyricsStaging(backing, token)
+        staging.write(listOf(payload("first")))
+        assertTrue(store.stagedLyrics.isNotEmpty())
+        backing.advanceLibraryGeneration()
+        store.stageLyrics("new-operation", listOf(payload("new")))
+        val error = runCatching { staging.write(listOf(payload("late"))) }.exceptionOrNull()
+        assertTrue(error is StaleDeviceLyricsOperation)
+        staging.discard()
+        assertEquals(setOf("new-operation"), store.stagedLyrics.keys)
+        assertEquals(listOf(payload("new")), store.stagedLyrics.getValue("new-operation"))
+        assertTrue(store.appliedLyrics.isEmpty())
+        assertTrue(store.syncCheckpoints.isEmpty())
+        backing.release()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun checkpointOnlyAutoSyncLyricsPromotionBlockedWhenSupersededAfterStaging() = runTest {
         val store = FakeLibraryStore()
         val harness = scanHarness(ControlledScanner(), store)

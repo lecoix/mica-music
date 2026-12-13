@@ -41,12 +41,14 @@ internal class DeviceAutoSyncPipeline(
         publishAuthority: Boolean,
     ): AutoSyncPostCommit {
         val postCommit = AutoSyncPostCommitCollector()
-        executeInternal(
-            operation = operation,
-            token = token,
-            publishAuthority = publishAuthority,
-            postCommit = postCommit,
-        )
+        val staging = DeviceProbeLyricsStaging(backing, token)
+        try {
+            executeInternal(operation, token, publishAuthority, postCommit, staging)
+        } catch (_: StaleDeviceLyricsOperation) {
+            return AutoSyncPostCommitCollector().build()
+        } finally {
+            staging.discard()
+        }
         return postCommit.build()
     }
 
@@ -55,6 +57,7 @@ internal class DeviceAutoSyncPipeline(
         token: LibraryOperationToken,
         publishAuthority: Boolean,
         postCommit: AutoSyncPostCommitCollector,
+        staging: DeviceProbeLyricsStaging,
     ) {
         val before = backing.captureShadowObservationStamp(ScanSource.DEVICE) ?: return
         if (!before.matchesOperationToken(token)) return
@@ -275,6 +278,7 @@ internal class DeviceAutoSyncPipeline(
                         currentActivationEpoch = before.sourceActivation.activationEpoch,
                         folderCasingPlan = folderCasingPlan,
                         playbackSnapshotProvider = backing::playbackIoSnapshot,
+                        lyricsBatch = DeviceLyricsBatch { rows -> if (publishAuthority) staging.write(rows) },
                     ),
                 )
             }
@@ -375,6 +379,7 @@ internal class DeviceAutoSyncPipeline(
             publishAuthority &&
             observation is DeviceAutoSyncShadowObservation.NoChange &&
             executeDeviceNoChangeRetryAuthority(
+                staging = staging,
                 operation = operation,
                 token = token,
                 before = before,
@@ -393,6 +398,7 @@ internal class DeviceAutoSyncPipeline(
             val analysis = requireNotNull(deltaAnalysis)
             val publicationPlan = analysis.publicationPlan
             val publicationResult = publicationAuthority.publishDevicePlan(
+                provisionalId = staging.id,
                 token = token,
                 scanStartSnapshot = analysis.scanStartSnapshot,
                 plan = publicationPlan,
@@ -584,6 +590,7 @@ internal class DeviceAutoSyncPipeline(
         observation: DeviceAutoSyncShadowObservation.NoChange,
         persistedCheckpoints: List<LibrarySyncCheckpoint>,
         postCommit: AutoSyncPostCommitCollector,
+        staging: DeviceProbeLyricsStaging,
     ): Boolean {
         val nowMs = backing.scanEnvironment.currentTimeMillis()
         val currentSongs = backing.songs
@@ -658,6 +665,7 @@ internal class DeviceAutoSyncPipeline(
                         probePlan = probePlan,
                         scanOptions = scanOptions,
                         lyricsInventory = requireNotNull(lyricsInventory),
+                        lyricsBatch = DeviceLyricsBatch(staging::write),
                         currentSongs = currentSongs,
                         currentSourceIdentity = token.sourceIdentity,
                         currentActivationEpoch = token.activationEpoch,
@@ -715,6 +723,7 @@ internal class DeviceAutoSyncPipeline(
             excludedStableObjectKeys = excludedStableObjectKeys,
         )
         val publicationResult = publicationAuthority.publishDevicePlan(
+            provisionalId = staging.id,
             token = token,
             scanStartSnapshot = currentSongs,
             plan = publicationPlan,
