@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,10 +27,8 @@ import com.mica.music.usb.UsbHybridDiagnosticsPort
 import com.mica.music.diagnostics.PlaybackCapabilityReportProvider
 import com.mica.music.audio.loudness.LoudnessScanPort
 import com.mica.music.data.MusicLibrary
-import com.mica.music.data.PlayStats
 import com.mica.music.data.PlaylistStore
-import com.mica.music.data.remote.RemoteCatalogRepository
-import com.mica.music.data.remote.toPlaybackSong
+import com.mica.music.data.remote.RemoteSongList
 import com.mica.music.playback.PlayerController
 import com.mica.music.playback.SleepTimerController
 import com.mica.music.ui.components.PlayerSheetHost
@@ -82,8 +78,8 @@ fun AppNavigationMain(
     coordinator: AppNavigationCoordinator,
     library: MusicLibrary,
     playlistStore: PlaylistStore,
-    remoteCatalogRepository: RemoteCatalogRepository,
-    remotePlayStats: Map<String, PlayStats> = emptyMap(),
+    remoteSongs: RemoteSongList,
+    selectedSongs: RemoteSongList,
     playerController: PlayerController,
     uiSettings: AppUiSettings,
     loudnessScanPort: LoudnessScanPort,
@@ -109,27 +105,6 @@ fun AppNavigationMain(
         onDispose {
             coordinator.detachNavController(navController)
         }
-    }
-
-    val remoteTracks by remember(remoteCatalogRepository) {
-        remoteCatalogRepository.observeTracksForEnabledSources()
-    }.collectAsState(initial = emptyList())
-    val selectedTracks by remember(remoteCatalogRepository) { remoteCatalogRepository.observeSelectedTracks() }.collectAsState(initial = emptyList())
-    val selectedSongs = remember(selectedTracks) { selectedTracks.map { it.toPlaybackSong() } }
-    val remoteSongs = remember(remoteTracks, remotePlayStats) {
-        remoteTracks.map { track ->
-            val song = track.toPlaybackSong()
-            remotePlayStats[song.id]?.let { stats ->
-                song.copy(
-                    playCount = stats.count,
-                    totalListenSeconds = stats.totalListenSeconds,
-                    lastPlayedAtMs = stats.lastPlayedAtMs,
-                )
-            } ?: song
-        }
-    }
-    val remoteSongsById = remember(remoteSongs) {
-        remoteSongs.associateBy { it.id }
     }
 
     NavHost(
@@ -194,7 +169,7 @@ fun AppNavigationMain(
             val songId = entry.arguments?.getString("songId")
             val song = songId?.let { id ->
                 library.songById(id)
-                    ?: remoteSongsById[id]
+                    ?: remoteSongs.songById(id)
                     ?: playerController.playbackSurfaceState.currentSong?.takeIf { it.id == id }
             }
             if (song == null) {

@@ -2,6 +2,7 @@ package com.mica.music.media
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import androidx.media3.common.MediaItem
@@ -67,12 +68,8 @@ internal class MicaMediaSessionCallback(
         // Mica-specific capabilities below remain explicit.
         val defaultResult = super.onConnect(session, controller)
         if (!controller.isTrusted && controller.packageName != ownPackageName) {
-            return defaultResult.also {
-                grantArtworkUriPermissions(
-                    targetPackage = controller.packageName,
-                    mediaItems = session.player.timelineMediaItems(),
-                )
-            }
+            registerArtwork(session, controller, defaultResult)
+            return defaultResult
         }
         val availableSessionCommands = defaultResult.availableSessionCommands
             .buildUpon()
@@ -101,12 +98,13 @@ internal class MicaMediaSessionCallback(
                 ),
             )
             .build()
-            .also {
-                grantArtworkUriPermissions(
-                    targetPackage = controller.packageName,
-                    mediaItems = session.player.timelineMediaItems(),
-                )
-            }
+            .also { registerArtwork(session, controller, it) }
+    }
+
+    override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+        if (notificationConnection?.controller == controller) notificationConnection = null
+        artworkGrants.disconnect(controller)
+        if (!artworkGrants.hasControllers) bindArtworkPlayer(null)
     }
 
     internal fun updateMediaNotificationQueue(session: MediaSession, queueSize: Int) {
@@ -205,7 +203,6 @@ internal class MicaMediaSessionCallback(
             val resolved = trustedMediaItemResolverProvider()
                 ?.resolve(mediaItems)
                 ?.mediaItems.orEmpty()
-            grantArtworkUriPermissions(controller.packageName, resolved)
             resolved.toMutableList()
         }
     }
@@ -232,7 +229,6 @@ internal class MicaMediaSessionCallback(
         if (mediaItems.size == 1 && MediaItemRequestPolicy.isEmptyRequest(mediaItems.single())) {
             val current = mediaSession.player.currentMediaItem
             if (current != null) {
-                grantArtworkUriPermissions(controller.packageName, listOf(current))
                 DiagnosticLog.event(
                     "MediaSession",
                     "empty-set-request-preserved-current package=${controller.packageName}",
@@ -249,7 +245,6 @@ internal class MicaMediaSessionCallback(
         return launchSessionFuture {
             val resolution = trustedMediaItemResolverProvider()?.resolve(mediaItems, startIndex)
                 ?: TrustedMediaItemsResolution(emptyList(), null)
-            grantArtworkUriPermissions(controller.packageName, resolution.mediaItems)
             MediaSession.MediaItemsWithStartPosition(
                 resolution.mediaItems.toMutableList(),
                 resolution.resolvedStartIndex ?: 0,
@@ -263,28 +258,80 @@ internal class MicaMediaSessionCallback(
             SongMediaItemCodec.decode(item)?.let { song -> decorateResolvedSong(song, item) } ?: item
         }.toMutableList()
 
-    private fun grantArtworkUriPermissions(targetPackage: String, mediaItems: List<MediaItem>) {
-        val targetPackages = ArtworkUriGrantPolicy.targetPackages(targetPackage)
-        if (targetPackages.isEmpty()) return
-        mediaItems.forEach { mediaItem ->
-            val artworkUri = mediaItem.mediaMetadata.artworkUri ?: return@forEach
-            if (!ArtworkUriGrantPolicy.isGrantable(ownPackageName, artworkUri)) return@forEach
-            targetPackages.forEach { grantPackage ->
-                runCatching {
-                    context.grantUriPermission(
-                        grantPackage,
-                        artworkUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+    private val artworkGrants = SessionArtworkGrants<MediaSession.ControllerInfo>(
+        ownPackageName,
+        grant = { name, uri -> changeArtworkPermission(name, uri, grant = true) },
+        revoke = { name, uri -> changeArtworkPermission(name, uri, grant = false) },
+    )
+    private var artworkPlayer: Player? = null
+    private var artworkListener: Player.Listener? = null
+
+    private fun changeArtworkPermission(name: String, uri: Uri, grant: Boolean): Boolean = try {
+        if (grant) context.grantUriPermission(name, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        else context.revokeUriPermission(name, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        true
+    } catch (error: RuntimeException) {
+        DiagnosticLog.important(
+            "MediaSession",
+            "artwork-permission-failed grant=$grant package=$name error=${error.javaClass.simpleName}",
+        )
+        false
+    }
+
+    private fun registerArtwork(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        result: MediaSession.ConnectionResult,
+    ) {
+        if (!result.isAccepted || controller.packageName == ownPackageName) return
+        val commands = result.availablePlayerCommands
+        val timeline = commands.contains(Player.COMMAND_GET_TIMELINE)
+        if (!timeline && !commands.contains(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return
+        artworkGrants.connect(controller, controller.packageName, timeline)
+        bindArtworkPlayer(session.player)
+    }
+
+    // Only the published player can authorize artwork. Resolver completion on an IO thread
+    // never grants speculative access to items a controller might no longer be using.
+    internal fun bindArtworkPlayer(player: Player?) {
+        if (artworkPlayer === player) return
+        artworkListener?.let { artworkPlayer?.removeListener(it) }
+        artworkListener = null
+        artworkPlayer = null
+        if (player == null || !artworkGrants.hasControllers) {
+            artworkGrants.publish(artworkGrants.beginWindow(), ArtworkWindow.Empty)
+            return
+        }
+        artworkPlayer = player
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (artworkListener !== this || artworkPlayer !== player) return
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED,
                     )
-                }.onFailure { error ->
-                    DiagnosticLog.important(
-                        "MediaSession",
-                        "artwork-grant-failed package=$grantPackage uri=$artworkUri " +
-                            "error=${error.javaClass.simpleName}",
-                    )
-                }
+                ) refreshArtwork(player)
             }
         }
+        artworkListener = listener
+        player.addListener(listener)
+        refreshArtwork(player)
+    }
+
+    private fun refreshArtwork(player: Player) {
+        val request = artworkGrants.beginWindow()
+        val next = artworkWindow(
+            player.mediaItemCount, player.currentMediaItemIndex,
+            player.previousMediaItemIndex, player.nextMediaItemIndex,
+        ) { player.getMediaItemAt(it).mediaMetadata.artworkUri }
+        artworkGrants.publish(request, next)
+    }
+
+    internal fun releaseArtwork() {
+        bindArtworkPlayer(null)
+        artworkGrants.release()
     }
 
     private fun isMediaNotificationController(
@@ -295,9 +342,6 @@ internal class MicaMediaSessionCallback(
         return notificationController.packageName == controller.packageName &&
             notificationController.uid == controller.uid
     }
-
-    private fun Player.timelineMediaItems(): List<MediaItem> =
-        List(mediaItemCount) { index -> getMediaItemAt(index) }
 
     private fun controllerIdentity(controller: MediaSession.ControllerInfo): ControllerIdentity =
         ControllerIdentity(

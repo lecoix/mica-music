@@ -512,9 +512,8 @@ class RemoteCatalogRepository internal constructor(
     }
 
     /** Local descriptions for playlist/queue resolution, never published as catalog membership. */
-    fun observeSelectedTracks(): Flow<List<RemoteTrackSummary>> = selectedDao.observe().map { rows ->
-        rows.map { it.track.toRemoteTrackSummary() }
-    }
+    internal fun observePlaylistSelections(): Flow<List<RemoteTrackSummary>> =
+        selectedDao.observePlaylistRemoteIds().map { ids -> database.selectedDescriptions(ids) }
 
     suspend fun registerSelectedTracks(token: RemoteOperationToken, tracks: List<RemoteTrackSummary>): Boolean =
         commitSelectedTracks(token, tracks) { true } ?: false
@@ -704,4 +703,22 @@ class RemoteCatalogRepository internal constructor(
                 initialConfigRevision = entity.configRevision,
             )
         }
+}
+
+/** A selected description can outlive its source. Never add it to the enabled catalog. */
+internal suspend fun MicaDatabase.selectedDescriptions(ids: Collection<String>): List<RemoteTrackSummary> {
+    val refs = ids.mapNotNull(RemoteMediaIdCodec::decode).groupBy(RemoteTrackRef::sourceInstanceId)
+    if (refs.isEmpty()) return emptyList()
+    val dao = remoteSelectedTrackDao()
+    return withTransaction {
+        buildList {
+            for ((source, rows) in refs) {
+                for (batch in rows.chunked(200)) {
+                    dao.find(source, batch.map(RemoteTrackRef::opaqueTrackId)).forEach {
+                        add(it.track.toRemoteTrackSummary())
+                    }
+                }
+            }
+        }
+    }
 }

@@ -10,6 +10,7 @@ import com.mica.music.data.SongSortField
 import com.mica.music.data.SongSorter
 import com.mica.music.data.SortDirection
 import com.mica.music.data.UserPlaylist
+import com.mica.music.data.remote.RemoteSongList
 import com.mica.music.data.remote.unavailableRemoteSong
 import java.net.URLEncoder
 import java.util.Locale
@@ -32,17 +33,15 @@ internal class HomeShellStateHolder(
 
     // SMB selections are descriptions, not catalog membership. Prefer live catalog metadata.
     val playlistSongs by lazy { mergedBrowseSongs(browseSongs, selectedRemoteSongs) }
-    private val remoteById by lazy {
-        buildMap {
-            selectedRemoteSongs.forEach { put(it.id, it) }
-            remoteSongs.forEach { put(it.id, it) }
-        }
-    }
+    private fun List<Song>.lookup(id: String): Song? =
+        if (this is RemoteSongList) songById(id) else firstOrNull { it.id == id }
 
-    fun hasRemoteSong(id: String): Boolean = id in remoteById
+    private fun remoteSong(id: String) = remoteSongs.lookup(id) ?: selectedRemoteSongs.lookup(id)
+
+    fun hasRemoteSong(id: String): Boolean = remoteSong(id) != null
 
     fun resolvePlaylistSong(id: String): Song? =
-        localById(id) ?: remoteById[id] ?: unavailableRemoteSong(id)
+        localById(id) ?: remoteSong(id) ?: unavailableRemoteSong(id)
 
     fun requiresLocalLibrary(section: HomeSection, destination: BrowseDestination): Boolean =
         section != HomeSection.Recent && !hasRemoteBrowseContent(section, destination, remoteSongs)

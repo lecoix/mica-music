@@ -266,7 +266,8 @@ override fun onConfigurationChanged(newConfig: Configuration) {
         mainCompose.setContent {
             val coordinator = navigationCoordinator
             val snackbarHostState = remember { SnackbarHostState() }
-            val remotePlayStats by viewModel.remotePlayStats.collectAsStateWithLifecycle()
+            val remoteSongs by viewModel.remoteSongs.collectAsStateWithLifecycle()
+            val selectedSongs by viewModel.selectedSongs.collectAsStateWithLifecycle()
 
             MicaAppRoot(
                 uiSettings = uiSettings,
@@ -329,8 +330,8 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                             coordinator = coordinator,
                             library = library,
                             playlistStore = viewModel.playlistStore,
-                            remoteCatalogRepository = (application as MicaApp).remoteCatalogRepository,
-                            remotePlayStats = remotePlayStats,
+                            remoteSongs = remoteSongs,
+                            selectedSongs = selectedSongs,
                             playerController = playerController,
                             uiSettings = uiSettings,
                             loudnessScanPort = (application as MicaApp).loudnessScanPort,

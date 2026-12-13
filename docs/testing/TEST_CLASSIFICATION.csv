@@ -98,6 +98,7 @@ ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackOrde
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackOrderOwnerTest.kt,ServicePlaybackOrderOwnerTest,malformedPermutationIsRejected,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackOrderOwnerTest.kt,ServicePlaybackOrderOwnerTest,physicalVersionMismatchHasNoSideEffect,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackOrderOwnerTest.kt,ServicePlaybackOrderOwnerTest,postedOldCommandCannotReplaceNewAcceptedOrderEvenAfterABA,manual-review:mixed-suite semantic boundary,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/SessionArtworkCallbackTest.kt,SessionArtworkCallbackTest,publishedStackAloneControlsExternalReadsAndDisconnectRevokesThem,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbHybridSessionOwnerTest.kt,UsbHybridSessionOwnerTest,closeFailureKeepsTheExactSessionForRetry,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbHybridSessionOwnerTest.kt,UsbHybridSessionOwnerTest,failedCleanupOfStaleOpenCannotDisappearFromNextRetirement,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbHybridSessionOwnerTest.kt,UsbHybridSessionOwnerTest,failedReconfigureRetiresPreviousSessionAndClearsActiveFacts,manual-review:suite role,reviewed
@@ -343,6 +344,7 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,Pla
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,legacyJsonMigratesToRoomWithoutDeletingRollbackSource,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,remoteStableIdentitySurvivesPlaylistJsonRoundTrip,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,removingCoverSongClearsTheSongCoverReference,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,selectedOnlyDescriptionsFollowPlaylistReferencesAndRemainImportableOffline,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,setCoverSongRejectsSongOutsidePlaylist,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,staleReloadCannotOverwriteNewerRoomAndMemoryState,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,tenThousandOrderedMembersSurviveColdRoomRoundTrip,manual-review:suite role,reviewed
@@ -656,6 +658,10 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteArtworkUriC
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteArtworkUriCodecTest.kt,RemoteArtworkUriCodecTest,stableArtworkUriRoundTripsOpaqueIdsWithoutAuthenticationState,remote protocol/storage semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteAutoSyncTest.kt,RemoteAutoSyncTest,retryBudgetCountsInitialBatchAndTwoTargetedAttempts,remote protocol/storage semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteAutoSyncTest.kt,RemoteAutoSyncTest,smbNeverStartsBackgroundCatalogScanEvenWhenNeverSyncedOrStale,remote protocol/storage semantics,high
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogProjectionTest.kt,RemoteCatalogProjectionTest,lateHistoryCannotReplaceNewCatalogOrQueueAndLiveStatsSurvive,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogProjectionTest.kt,RemoteCatalogProjectionTest,liveUpdateDuringHistoryReadAndReleaseBothFencePublication,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogProjectionTest.kt,RemoteCatalogProjectionTest,reorderingAndRemovalReuseSongsWithoutRepublishingMetadata,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogProjectionTest.kt,RemoteCatalogProjectionTest,tenThousandSongsReuseProjectionAndPatchOnlyChangedRows,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogRepositoryTest.kt,RemoteCatalogRepositoryTest,artworkAuthorizationRequiresCurrentPublishedCatalogReference,remote protocol/storage semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogRepositoryTest.kt,RemoteCatalogRepositoryTest,backgroundNoOpPublishPreservesCatalogRevisionWhileUpdatingLastSyncTimestamp,remote protocol/storage semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/remote/RemoteCatalogRepositoryTest.kt,RemoteCatalogRepositoryTest,catalogPublicationRejectsMixedSourceTracks,remote protocol/storage semantics,high
@@ -1188,6 +1194,10 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackStateSto
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackStateStoreTest.kt,ServicePlaybackStateStoreTest,resolvesCurrentSongByIdWhenQueueOrderChanges,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackStateStoreTest.kt,ServicePlaybackStateStoreTest,roundTripsCompleteServiceSnapshot,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ServicePlaybackStateStoreTest.kt,ServicePlaybackStateStoreTest,tornQueueAndCursorRevisionsRecoverByCurrentSongId,media boundary/codec semantics,high
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SessionArtworkGrantsTest.kt,SessionArtworkGrantsTest,duplicateArtForeignAuthoritiesAndSharedPackageRespectScope,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SessionArtworkGrantsTest.kt,SessionArtworkGrantsTest,failedGrantIsRetriedWithoutDuplicatingSuccessfulGrants,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SessionArtworkGrantsTest.kt,SessionArtworkGrantsTest,staleWindowAfterReplacementOrReleaseCannotRestorePermissions,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SessionArtworkGrantsTest.kt,SessionArtworkGrantsTest,tenThousandItemReconnectAndTransitionHaveBoundedWork,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SongMediaItemCodecTest.kt,SongMediaItemCodecTest,metadataOnlyItemStillDecodesForSoftwarePlayback,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SongMediaItemCodecTest.kt,SongMediaItemCodecTest,metadataRevisionExcludesPlaybackStatsButIncludesLyricsAndStaticMetadata,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/SongMediaItemCodecTest.kt,SongMediaItemCodecTest,remoteProjectionDecodesThroughSharedServiceCodecAndRejectsTransportUri,media boundary/codec semantics,high

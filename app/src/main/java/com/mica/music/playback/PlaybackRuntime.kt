@@ -1308,6 +1308,20 @@ internal class PlaybackRuntime(
         playSong(targetIndex, forceQueuePayload = true)
     }
 
+    internal fun refreshRemoteQueueMetadata(changes: Map<String, Song>) {
+        checkQueueWriteThread()
+        if (changes.isEmpty() || songQueue.isEmpty()) return
+        var refreshed: MutableList<Song>? = null
+        songQueue.forEachIndexed { index, queued ->
+            val updated = changes[queued.id] ?: return@forEachIndexed
+            if (updated != queued) {
+                val copy = refreshed ?: songQueue.toMutableList().also { refreshed = it }
+                copy[index] = updated
+            }
+        }
+        refreshed?.let(::setQueue)
+    }
+
     fun refreshQueueMetadata(latestSongs: List<Song>) {
         checkQueueWriteThread()
         if (songQueue.isEmpty() || latestSongs.isEmpty()) {

@@ -8,12 +8,17 @@ import com.mica.music.data.PlayHistoryStore
 import com.mica.music.playback.LibraryPlaybackQueueCoordinator
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
-import com.mica.music.data.remote.RemotePlayStatsPresentation
+import com.mica.music.data.remote.RemoteCatalogPresentation
+import com.mica.music.data.remote.RemoteSongList
 import com.mica.music.data.remote.toPlaybackSong
 import com.mica.music.playback.asLibraryPlaybackQueueTarget
 import com.mica.music.playback.toLibraryQueueSyncInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -29,25 +34,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val sleepTimer = app.sleepTimer
     private val playbackStatistics = app.playbackStatistics
     private val remoteCatalogRepository = app.remoteCatalogRepository
-    private val remotePlayStatsPresentation = RemotePlayStatsPresentation()
-    val remotePlayStats = remotePlayStatsPresentation.stats
+    private val remotePresentation = RemoteCatalogPresentation(
+        readHistory = { ids -> withContext(Dispatchers.IO) { PlayHistoryStore.snapshotStats(application, ids) } },
+        refreshQueue = playerController::refreshRemoteQueueMetadata,
+    )
+    val remoteSongs = remotePresentation.songs
+    val selectedSongs = remoteCatalogRepository.observePlaylistSelections()
+        .map { rows -> RemoteSongList.from(rows.map { it.toPlaybackSong() }) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RemoteSongList.Empty)
     private val libraryPlaybackQueueSync = LibraryPlaybackQueueCoordinator()
 
     init {
-        playbackStatistics.attachPresentationSink(this) { songId, stats ->
-            remotePlayStatsPresentation.applyLive(songId, stats)
-        }
+        playbackStatistics.attachPresentationSink(this, remotePresentation::applyLive)
         viewModelScope.launch {
-            remoteCatalogRepository.observeTracksForEnabledSources().collectLatest { tracks ->
-                val mediaIds = tracks.map { it.mediaId }
-                val persisted = withContext(Dispatchers.IO) {
-                    PlayHistoryStore.snapshotStats(application, mediaIds)
-                }
-                remotePlayStatsPresentation.publishCatalog(mediaIds, persisted)
-                // Remote sync can enrich metadata without changing stable IDs. Refresh matching
-                // queue entries in place so current/future remote items do not retain stale fields.
-                playerController.refreshQueueMetadata(tracks.map { it.toPlaybackSong() })
-            }
+            remoteCatalogRepository.observeTracksForEnabledSources()
+                .flowOn(Dispatchers.Default)
+                .collectLatest(remotePresentation::replace)
         }
         app.ensureLibraryInitialized()
     }
@@ -80,6 +83,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         playbackStatistics.detachPresentationSink(this)
+        remotePresentation.close()
         super.onCleared()
     }
 }

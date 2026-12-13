@@ -191,6 +191,8 @@ class PlayerController internal constructor(
 
     fun playQueueSong(newQueue: List<Song>, songId: String) = runtime.playQueueSong(newQueue, songId)
 
+    internal fun refreshRemoteQueueMetadata(changes: Map<String, Song>) = runtime.refreshRemoteQueueMetadata(changes)
+
     fun refreshQueueMetadata(latestSongs: List<Song>) = runtime.refreshQueueMetadata(latestSongs)
 
     fun syncPosition() = runtime.syncPosition()

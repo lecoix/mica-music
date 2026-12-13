@@ -22,6 +22,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 import com.mica.music.data.remote.RemoteCatalogRepository
+import com.mica.music.data.remote.RemoteMediaIdCodec
+import com.mica.music.data.remote.selectedDescriptions
 import com.mica.music.data.remote.RemoteOperationToken
 import com.mica.music.data.remote.RemoteTrackSummary
 
@@ -259,49 +261,63 @@ class PlaylistStore(
     }
 
     suspend fun importPlaylistJson(raw: String, availableSongs: List<Song>): PlaylistImportResult = mutate { current ->
-        val root = JSONObject(raw)
-        val importedName = root.optString("name", "导入歌单").trim().ifBlank { "导入歌单" }
-        val byId = availableSongs.associateBy { it.id }
-        val uniqueByMediaUri = uniqueSongMap(availableSongs) { it.mediaUri }
-        val uniqueByFilePath = uniqueSongMap(availableSongs) { it.filePath }
-        val uniqueByMetadata = uniqueSongMap(availableSongs, ::songMetadataKey)
-        val sourceToResolved = mutableMapOf<String, String>()
-        val resolvedIds = ArrayList<String>()
-        var skipped = 0
-        val songs = root.optJSONArray("songs") ?: JSONArray()
-        for (index in 0 until songs.length()) {
-            val ref = songs.optJSONObject(index) ?: continue
-            val sourceId = ref.optString("id").takeIf(String::isNotBlank)
-            // A remote ID belongs to one connection. Never guess a replacement by title or path.
-            if (sourceId != null && com.mica.music.data.remote.RemoteMediaIdCodec.decode(sourceId) != null && sourceId !in byId) {
-                skipped++
-                continue
+        val (playlist, skipped) = withContext(Dispatchers.Default) {
+            val root = JSONObject(raw)
+            val importedName = root.optString("name", "导入歌单").trim().ifBlank { "导入歌单" }
+            val byId = availableSongs.associateBy { it.id }
+            val uniqueByMediaUri = uniqueSongMap(availableSongs) { it.mediaUri }
+            val uniqueByFilePath = uniqueSongMap(availableSongs) { it.filePath }
+            val uniqueByMetadata = uniqueSongMap(availableSongs, ::songMetadataKey)
+            val sourceToResolved = mutableMapOf<String, String>()
+            val resolvedIds = linkedSetOf<String>()
+            var skipped = 0
+            val songs = root.optJSONArray("songs") ?: JSONArray()
+            // An import may refer to a retained offline description absent from every current playlist.
+            val missing = buildSet {
+                for (index in 0 until songs.length()) {
+                    val id = songs.optJSONObject(index)?.optString("id") ?: continue
+                    if (RemoteMediaIdCodec.isRemoteId(id) && id !in byId) add(id)
+                }
             }
-            val resolved = sourceId?.let(byId::get)
-                ?: ref.optString("mediaUri").takeIf(String::isNotBlank)?.let(uniqueByMediaUri::get)
-                ?: ref.optString("filePath").takeIf(String::isNotBlank)?.let(uniqueByFilePath::get)
-                ?: metadataKey(ref)?.let(uniqueByMetadata::get)
-            if (resolved == null) {
-                skipped++
-            } else if (resolved.id !in resolvedIds) {
-                resolvedIds += resolved.id
-                sourceId?.let { sourceToResolved[it] = resolved.id }
+            val offline = MicaDatabase.get(appContext).selectedDescriptions(missing)
+                .mapTo(hashSetOf(), RemoteTrackSummary::mediaId)
+            for (index in 0 until songs.length()) {
+                val ref = songs.optJSONObject(index) ?: continue
+                val sourceId = ref.optString("id").takeIf(String::isNotBlank)
+                // A remote ID belongs to one connection. Never guess a replacement by title or path.
+                if (sourceId != null && RemoteMediaIdCodec.decode(sourceId) != null && sourceId !in byId) {
+                    if (sourceId in offline) {
+                        resolvedIds.add(sourceId)
+                        sourceToResolved[sourceId] = sourceId
+                    } else skipped++
+                    continue
+                }
+                val resolved = sourceId?.let(byId::get)
+                    ?: ref.optString("mediaUri").takeIf(String::isNotBlank)?.let(uniqueByMediaUri::get)
+                    ?: ref.optString("filePath").takeIf(String::isNotBlank)?.let(uniqueByFilePath::get)
+                    ?: metadataKey(ref)?.let(uniqueByMetadata::get)
+                if (resolved == null) {
+                    skipped++
+                } else if (resolvedIds.add(resolved.id)) {
+                    sourceId?.let { sourceToResolved[it] = resolved.id }
+                }
             }
+            val importedCoverSongId = root.optString("coverSongId")
+                .takeIf(String::isNotBlank)
+                ?.let(sourceToResolved::get)
+            val playlist = UserPlaylist(
+                id = newPlaylistId(current),
+                name = uniquePlaylistName(importedName, current),
+                songIds = resolvedIds.toList(),
+                sortField = SongSortField.fromStorage(root.optString("sortField").takeIf(String::isNotBlank)),
+                sortDirection = SortDirection.fromStorage(root.optString("sortDirection").takeIf(String::isNotBlank)),
+                coverSongId = importedCoverSongId,
+            )
+            playlist to skipped
         }
-        val importedCoverSongId = root.optString("coverSongId")
-            .takeIf(String::isNotBlank)
-            ?.let(sourceToResolved::get)
-        val playlist = UserPlaylist(
-            id = newPlaylistId(current),
-            name = uniquePlaylistName(importedName, current),
-            songIds = resolvedIds,
-            sortField = SongSortField.fromStorage(root.optString("sortField").takeIf(String::isNotBlank)),
-            sortDirection = SortDirection.fromStorage(root.optString("sortDirection").takeIf(String::isNotBlank)),
-            coverSongId = importedCoverSongId,
-        )
         val storageRevision = checkStorage("import") { insertPlaylist(playlist, current.size) }
         PlaylistMutationResult(
-            value = PlaylistImportResult(playlist, resolvedIds.size, skipped),
+            value = PlaylistImportResult(playlist, playlist.songIds.size, skipped),
             publication = PlaylistPublication(current + playlist, storageRevision),
         )
     }

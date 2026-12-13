@@ -78,6 +78,7 @@ class MicaMediaService : MediaSessionService() {
         mediaSession?.let { session ->
             mediaSessionCallback?.updateMediaNotificationQueue(session, player.mediaItemCount)
             session.setPlayer(publishedPlayer)
+            mediaSessionCallback?.bindArtworkPlayer(publishedPlayer)
         }
     }
     private val exoPlayer: ExoPlayer? get() = playbackStackLifecycle.exoPlayer
@@ -780,6 +781,7 @@ class MicaMediaService : MediaSessionService() {
     }
 
     private fun releasePlaybackStackOwners(stack: ExoPlaybackStack) {
+        mediaSessionCallback?.bindArtworkPlayer(null)
         if (::musicVideoPreferenceOwner.isInitialized) {
             musicVideoPreferenceOwner.releasePlayer(stack.compositePlayer)
         }
@@ -832,6 +834,7 @@ class MicaMediaService : MediaSessionService() {
         unregisterUsbOutputPreferenceListener = null
         unregisterMusicVideoPreferenceListener?.invoke()
         unregisterMusicVideoPreferenceListener = null
+        mediaSessionCallback?.releaseArtwork()
         sessionScope?.cancel()
         sessionScope = null
         trustedMediaItemResolver = null

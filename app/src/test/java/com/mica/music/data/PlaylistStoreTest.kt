@@ -10,6 +10,7 @@ import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,6 +36,30 @@ class PlaylistStoreTest {
             .commit()
         MicaDatabase.resetForTests()
         runBlocking { MicaDatabase.get(context).playlistDao().deleteAll() }
+    }
+
+    @Test
+    fun selectedOnlyDescriptionsFollowPlaylistReferencesAndRemainImportableOffline() = runTest {
+        val catalog = com.mica.music.data.remote.RemoteCatalogRepository(context)
+        val source = com.mica.music.data.remote.RemoteSourceInstance(
+            "source", com.mica.music.data.remote.RemoteSourceType.SMB, "Music", "smb://router/music", "ref",
+        )
+        catalog.upsertSource(source)
+        val rows = List(205) { index ->
+            com.mica.music.data.remote.RemoteTrackSummary(RemoteTrackRef(source.id, "song-$index"), "Song $index")
+        }
+        assertTrue(catalog.registerSelectedTracks(catalog.beginOperation(source.id)!!.token, rows))
+        catalog.deleteSource(source.id)
+        assertTrue(catalog.observePlaylistSelections().first().isEmpty())
+        val store = PlaylistStore(context)
+        val ids = rows.dropLast(1).map { it.mediaId }
+        val raw = JSONObject().put("songs", org.json.JSONArray(ids.map { JSONObject().put("id", it) }))
+        val imported = store.importPlaylistJson(raw.toString(), emptyList())
+        assertEquals(ids, imported.playlist.songIds)
+        val selected = catalog.observePlaylistSelections().first()
+        assertEquals(ids.toSet(), selected.map { it.mediaId }.toSet())
+        assertEquals("Song 0", selected.first { it.ref == rows.first().ref }.title)
+        assertTrue(catalog.tracksForEnabledSources().isEmpty())
     }
 
     @Test

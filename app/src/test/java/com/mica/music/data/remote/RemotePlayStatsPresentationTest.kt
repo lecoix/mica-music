@@ -3,66 +3,45 @@ package com.mica.music.data.remote
 import com.mica.music.data.PlayStats
 import com.mica.music.data.PlayStatsSnapshot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertNull
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
 class RemotePlayStatsPresentationTest {
     @Test
-    fun catalogHydrationPublishesPersistedStatsAndPrunesMissingIds() {
-        val firstId = remoteId("source", "first")
-        val secondId = remoteId("source", "second")
-        val presentation = RemotePlayStatsPresentation()
-
-        presentation.publishCatalog(
-            mediaIds = listOf(firstId, secondId),
-            persisted = snapshot(
-                firstId to PlayStats(count = 2, lastPlayedAtMs = 20L, totalListenSeconds = 90L),
-            ),
-        )
-        assertEquals(2, presentation.stats.value[firstId]?.count)
-        assertFalse(presentation.stats.value.containsKey(secondId))
-
-        presentation.publishCatalog(
-            mediaIds = listOf(secondId),
-            persisted = snapshot(
-                secondId to PlayStats(count = 1, lastPlayedAtMs = 30L, totalListenSeconds = 10L),
-            ),
-        )
-
-        assertFalse(presentation.stats.value.containsKey(firstId))
-        assertEquals(1, presentation.stats.value[secondId]?.count)
+    fun catalogHydrationPublishesPersistedStatsAndPrunesMissingIds() = runTest {
+        val first = RemoteTrackSummary(RemoteTrackRef("source", "first"), "A")
+        val second = RemoteTrackSummary(RemoteTrackRef("source", "second"), "B")
+        val owner = RemoteCatalogPresentation(readHistory = {
+            snapshot(first.mediaId to PlayStats(2, 20, 90), second.mediaId to PlayStats(1, 30, 10))
+        })
+        owner.replace(listOf(first, second))
+        assertEquals(2, owner.songs.value.songById(first.mediaId)?.playCount)
+        owner.replace(listOf(second))
+        assertNull(owner.songs.value.songById(first.mediaId))
+        assertEquals(1, owner.songs.value.single().playCount)
     }
 
     @Test
-    fun lateHydrationCannotRollBackNewerLiveRemoteStats() {
-        val mediaId = remoteId("source", "track")
-        val presentation = RemotePlayStatsPresentation()
-
-        presentation.applyLive(
-            mediaId,
-            PlayStats(count = 4, lastPlayedAtMs = 400L, totalListenSeconds = 120L),
-        )
-        presentation.publishCatalog(
-            mediaIds = listOf(mediaId),
-            persisted = snapshot(
-                mediaId to PlayStats(count = 3, lastPlayedAtMs = 300L, totalListenSeconds = 100L),
-            ),
-        )
-
-        assertEquals(
-            PlayStats(count = 4, lastPlayedAtMs = 400L, totalListenSeconds = 120L),
-            presentation.stats.value[mediaId],
-        )
+    fun lateHydrationCannotRollBackNewerLiveRemoteStats() = runTest {
+        val track = RemoteTrackSummary(RemoteTrackRef("source", "track"), "A")
+        val owner = RemoteCatalogPresentation(readHistory = { snapshot(track.mediaId to PlayStats(3, 300, 100)) })
+        owner.applyLive(track.mediaId, PlayStats(4, 400, 120))
+        owner.replace(listOf(track))
+        val song = owner.songs.value.single()
+        assertEquals(PlayStats(4, 400, 120), PlayStats(song.playCount, song.lastPlayedAtMs, song.totalListenSeconds))
     }
 
     @Test
     fun liveUpdatesIgnoreLocalOrMalformedIds() {
-        val presentation = RemotePlayStatsPresentation()
-        presentation.applyLive("local-song", PlayStats(1, 1L, 1L))
-        presentation.applyLive("mica.remote.v1.not-valid", PlayStats(1, 1L, 1L))
-
-        assertTrue(presentation.stats.value.isEmpty())
+        val owner = RemoteCatalogPresentation(readHistory = { snapshot() })
+        owner.applyLive("local-song", PlayStats(1, 1L, 1L))
+        owner.applyLive("mica.remote.v1.not-valid", PlayStats(1, 1L, 1L))
+        assertTrue(owner.songs.value.isEmpty())
     }
 
     @Test
@@ -75,9 +54,6 @@ class RemotePlayStatsPresentationTest {
             ),
         )
     }
-
-    private fun remoteId(source: String, track: String): String =
-        RemoteMediaIdCodec.encode(RemoteTrackRef(source, track))
 
     private fun snapshot(vararg entries: Pair<String, PlayStats>): PlayStatsSnapshot =
         PlayStatsSnapshot.from(mapOf(*entries))

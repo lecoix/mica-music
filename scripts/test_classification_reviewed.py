@@ -768,3 +768,10 @@ REVIEWED_TEST_CATEGORIES.update({
     ("LibraryOperationExecutorTest", "supersededDeviceProbeCannotStageLaterBatchOrDiscardNewerLyrics"): ARCHITECTURE_CONTRACT,
     ("UsbOutputStateMachineTest", "failedRetirementRejectsLateGenerationsAndCannotBuildShared"): BEHAVIOR_CONTRACT,
 })
+
+# Remote catalog identity, bounded artwork reads and controller-scoped URI permissions.
+REVIEWED_SUITE_CATEGORIES.update({
+    "SessionArtworkCallbackTest": ARCHITECTURE_CONTRACT,
+    "SessionArtworkGrantsTest": BEHAVIOR_CONTRACT,
+    "RemoteCatalogProjectionTest": BEHAVIOR_CONTRACT,
+})
