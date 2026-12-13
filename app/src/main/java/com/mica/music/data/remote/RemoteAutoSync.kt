@@ -25,7 +25,7 @@ internal fun Exception.syncFailure(): SyncFailure = when (this) {
     is WebDavException -> when (kind) {
         WebDavFailureKind.AUTH -> SyncFailure.AUTH
         WebDavFailureKind.STALE_OPERATION -> SyncFailure.OBSOLETE
-        WebDavFailureKind.HTTP -> SyncFailure.TRANSIENT
+        WebDavFailureKind.HTTP, WebDavFailureKind.RATE_LIMITED -> SyncFailure.TRANSIENT
         else -> SyncFailure.PERMANENT
     }
     is IOException -> SyncFailure.TRANSIENT

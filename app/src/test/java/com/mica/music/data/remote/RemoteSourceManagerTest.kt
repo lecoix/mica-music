@@ -510,6 +510,49 @@ class RemoteSourceManagerTest {
     }
 
     @Test
+    fun startManualSyncAttachesToActiveSyncWithoutDuplicatePassAndSupportsCancel() = runTest {
+        val searchStarted = CompletableDeferred<Unit>()
+        val releaseSearch = CompletableDeferred<Unit>()
+        var searchPasses = 0
+        val manager = RemoteSourceManager(
+            catalogRepository = repository,
+            credentialStore = credentials,
+            navidromeExecutor = NavidromeHttpExecutor { request ->
+                when {
+                    request.url.contains("/rest/ping?") -> okResponse()
+                    request.url.contains("/rest/search3?") -> {
+                        searchPasses += 1
+                        searchStarted.complete(Unit)
+                        releaseSearch.await()
+                        searchResponse("song-$searchPasses")
+                    }
+                    else -> error("Unexpected request ${request.url}")
+                }
+            },
+            navidromeRequestFactory = NavidromeRequestFactory(saltProvider = { "fixedsalt" }),
+            sourceIdProvider = { _ -> "nav-1" },
+            credentialRefProvider = { sourceId -> "credential/$sourceId/${++credentialCounter}" },
+            processScope = this,
+        )
+        val source = manager.createNavidrome("Home", "https://music.example", "alice", "secret")
+
+        assertTrue(manager.startManualSync(source.id))
+        searchStarted.await()
+        assertTrue(manager.syncStatuses.value[source.id]?.active == true)
+        assertFalse(manager.startManualSync(source.id))
+        val autoResult = manager.syncEnabledSourcesIfStale(nowMs = 10_000L, staleAfterMs = 0L)
+        assertEquals(0, autoResult.attempted)
+
+        manager.cancelSync(source.id)
+        releaseSearch.complete(Unit)
+        repeat(5) { yield() }
+
+        assertEquals(1, searchPasses)
+        assertFalse(manager.syncStatuses.value[source.id]?.active == true)
+        assertEquals("同步已停止", manager.syncStatuses.value[source.id]?.lastMessage)
+    }
+
+    @Test
     fun endpointValidationRejectsEmbeddedCredentialAndQuery() {
         val embedded = runCatching {
             RemoteSourceManager.normalizeHttpEndpoint("https://alice:secret@music.example")

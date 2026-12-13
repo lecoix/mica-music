@@ -48,11 +48,19 @@ internal class WebDavSeekableByteSource(
                     401, 403 -> throw WebDavException(
                         WebDavFailureKind.AUTH,
                         "WebDAV metadata range request was not authorized",
+                        httpStatusCode = response.code,
+                    )
+                    429, 503 -> throw WebDavException(
+                        WebDavFailureKind.RATE_LIMITED,
+                        "WebDAV server rate-limited metadata range request with HTTP ${response.code}",
+                        httpStatusCode = response.code,
+                        retryAfterMs = parseRetryAfterMs(response.header("Retry-After")),
                     )
                     206 -> Unit
                     else -> throw WebDavException(
                         WebDavFailureKind.PROTOCOL,
                         "WebDAV metadata range request requires HTTP 206, got ${response.code}",
+                        httpStatusCode = response.code,
                     )
                 }
                 val contentRange = response.header("Content-Range")
@@ -114,5 +122,10 @@ internal class WebDavSeekableByteSource(
         val end = range.substringAfter('-', "").trim().toLongOrNull() ?: return null
         if (start < 0L || end < start) return null
         return start..end
+    }
+
+    private fun parseRetryAfterMs(header: String?): Long? {
+        val seconds = header?.trim()?.toLongOrNull() ?: return null
+        return seconds.coerceIn(0L, 10L) * 1000L
     }
 }

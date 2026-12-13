@@ -65,6 +65,24 @@ class SeekableByteSourceTest {
         assertTrue(source.readAt(10, output, 0, 1) < 0)
     }
 
+    @Test
+    fun twoSlotReadAheadRetainsHeadAcrossTailSeek() {
+        val delegate = FakeSource(ByteArray(64) { it.toByte() })
+        val source = ReadAheadSeekableByteSource(delegate, readAheadBytes = 8, slotCount = 2)
+        val head1 = ByteArray(2)
+        val tail = ByteArray(3)
+        val head2 = ByteArray(2)
+
+        assertEquals(2, source.readAt(0, head1, 0, head1.size))
+        assertEquals(3, source.readAt(40, tail, 0, tail.size))
+        assertEquals(2, source.readAt(4, head2, 0, head2.size))
+
+        assertArrayEquals(byteArrayOf(0, 1), head1)
+        assertArrayEquals(byteArrayOf(40, 41, 42), tail)
+        assertArrayEquals(byteArrayOf(4, 5), head2)
+        assertEquals(listOf(ReadCall(0, 8), ReadCall(40, 8)), delegate.calls)
+    }
+
     private data class ReadCall(val offset: Long, val length: Int)
 
     private class FakeSource(

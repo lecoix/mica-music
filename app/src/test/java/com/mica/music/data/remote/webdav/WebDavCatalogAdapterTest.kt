@@ -481,6 +481,268 @@ class WebDavCatalogAdapterTest {
         }
     }
 
+    @Test
+    fun sessionAuthCacheChallengesOnceThenReusesBasicAcrossPropfindAndRange() = runBlocking {
+        val requests = CopyOnWriteArrayList<TestRequest>()
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        var challengeCount = 0
+        TinyWebDavServer { request ->
+            requests += request
+            if (request.headers["authorization"] != "Basic YWxpY2U6c2VjcmV0") {
+                challengeCount++
+                return@TinyWebDavServer TestResponse(
+                    status = 401,
+                    headers = mapOf("WWW-Authenticate" to "Basic realm=\"infinicloud\""),
+                )
+            }
+            when {
+                request.target == "/dav/" -> multistatus(
+                    collection("/dav/", "dav"),
+                    collection("/dav/sub/", "sub"),
+                    file("/dav/A.flac", "A.flac", bytes.size.toLong(), "audio/flac", etag = "a1"),
+                )
+                request.target == "/dav/sub/" -> multistatus(
+                    collection("/dav/sub/", "sub"),
+                    file("/dav/sub/B.dsf", "B.dsf", bytes.size.toLong(), "application/octet-stream", etag = "b1"),
+                )
+                request.headers["range"] != null -> TestResponse(
+                    status = 206,
+                    headers = mapOf("Content-Range" to "bytes 0-3/4"),
+                    body = bytes,
+                )
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/dav")
+            val sync = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                metadataProbe = RemoteTrackMetadataProbe { fileName, source ->
+                    assertEquals(4, source.readAt(0, ByteArray(4), 0, 4))
+                    RemoteTrackMetadata(title = "Tagged $fileName", artist = "Artist", album = "Album", durationSec = 10)
+                },
+            )
+
+            val result = sync.sync(sourceId)
+
+            assertEquals(2, result.trackCount)
+            assertEquals(1, challengeCount)
+            assertEquals(null, requests.first().headers["authorization"])
+            assertTrue(requests.drop(1).all { it.headers["authorization"] == "Basic YWxpY2U6c2VjcmV0" })
+            val tracks = catalog.tracksForSource(sourceId)
+            assertEquals(listOf("audio/flac", "audio/dsd"), tracks.map { it.mimeTypeHint })
+        }
+    }
+
+    @Test
+    fun stagedSyncPublishesEntriesBeforeSlowProbeAndReappliesFolderArtwork() = runBlocking {
+        val stage1Published = CountDownLatch(1)
+        val allowTrack1 = CountDownLatch(1)
+        val track1CheckpointDone = CountDownLatch(1)
+        val allowTrack2 = CountDownLatch(1)
+        val progressEvents = CopyOnWriteArrayList<WebDavSyncProgress>()
+
+        TinyWebDavServer { request ->
+            when (request.target) {
+                "/music/" -> multistatus(
+                    collection("/music/", "music"),
+                    file("/music/01.flac", "01.flac", 4, "audio/flac", etag = "e1"),
+                    file("/music/02.flac", "02.flac", 4, "audio/flac", etag = "e2"),
+                    file("/music/Folder.jpg", "Folder.jpg", 20, "image/jpeg", etag = "art1"),
+                )
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            val sync = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                metadataProbe = RemoteTrackMetadataProbe { fileName, _ ->
+                    if (fileName == "01.flac") {
+                        assertTrue(allowTrack1.await(5, TimeUnit.SECONDS))
+                    }
+                    if (fileName == "02.flac") {
+                        assertTrue(allowTrack2.await(5, TimeUnit.SECONDS))
+                    }
+                    RemoteTrackMetadata(
+                        title = "Title $fileName",
+                        artist = "Artist",
+                        album = "Shared Album",
+                        durationSec = 120,
+                    )
+                },
+                probeCheckpointBatchSize = 1,
+                metadataConcurrency = 1,
+            )
+
+            val job = async(Dispatchers.IO) {
+                sync.sync(sourceId) { progress ->
+                    progressEvents += progress
+                    if (progress is WebDavSyncProgress.EntriesPublished) stage1Published.countDown()
+                    if (progress is WebDavSyncProgress.EnrichingMetadata && progress.probedCount >= 1) {
+                        track1CheckpointDone.countDown()
+                    }
+                }
+            }
+
+            try {
+                assertTrue(stage1Published.await(5, TimeUnit.SECONDS))
+                val initialTracks = catalog.tracksForSource(sourceId)
+                assertEquals(2, initialTracks.size)
+                assertEquals(listOf("01", "02"), initialTracks.map { it.title })
+
+                allowTrack1.countDown()
+                assertTrue(track1CheckpointDone.await(5, TimeUnit.SECONDS))
+                val checkpointTracks = catalog.tracksForSource(sourceId)
+                assertEquals("Title 01.flac", checkpointTracks[0].title)
+                assertEquals("02", checkpointTracks[1].title)
+
+                allowTrack2.countDown()
+                val result = withTimeout(5_000) { job.await() }
+                val finalTracks = catalog.tracksForSource(sourceId)
+
+                assertEquals(2, result.trackCount)
+                assertEquals(2, result.metadataProbedCount)
+                assertEquals(listOf("Title 01.flac", "Title 02.flac"), finalTracks.map { it.title })
+                assertTrue(finalTracks.all { RemoteFileArtworkIdCodec.decode(it.artworkOpaqueId)?.resourceId == "Folder.jpg" })
+                assertTrue(progressEvents.any { it is WebDavSyncProgress.Discovering })
+                assertTrue(progressEvents.any { it is WebDavSyncProgress.EntriesPublished })
+                assertTrue(progressEvents.any { it is WebDavSyncProgress.EnrichingMetadata })
+            } finally {
+                allowTrack1.countDown()
+                allowTrack2.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun interleavingStaleEnrichmentCheckpointCannotOverwriteNewerRefresh() = runBlocking {
+        val oldProbeEntered = CountDownLatch(1)
+        val releaseOldProbe = CountDownLatch(1)
+        var serveNewCatalog = false
+
+        TinyWebDavServer { request ->
+            when (request.target) {
+                "/music/" -> if (!serveNewCatalog) {
+                    multistatus(
+                        collection("/music/", "music"),
+                        file("/music/Old.flac", "Old.flac", 4, "audio/flac", etag = "old-1"),
+                    )
+                } else {
+                    multistatus(
+                        collection("/music/", "music"),
+                        file("/music/New.flac", "New.flac", 4, "audio/flac", etag = "new-1"),
+                    )
+                }
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            val oldSync = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                metadataProbe = RemoteTrackMetadataProbe { _, _ ->
+                    oldProbeEntered.countDown()
+                    assertTrue(releaseOldProbe.await(5, TimeUnit.SECONDS))
+                    RemoteTrackMetadata(title = "Stale Enriched Old", artist = "Old Artist", durationSec = 10)
+                },
+                probeCheckpointBatchSize = 1,
+                metadataConcurrency = 1,
+            )
+
+            val oldJob = async(Dispatchers.IO) { runCatching { oldSync.sync(sourceId) } }
+            assertTrue(oldProbeEntered.await(5, TimeUnit.SECONDS))
+
+            serveNewCatalog = true
+            val newResult = WebDavSourceSync(catalog, credentialStore()).sync(sourceId)
+            assertEquals(1, newResult.trackCount)
+            assertEquals(listOf("New.flac"), catalog.tracksForSource(sourceId).map { it.fileName })
+
+            releaseOldProbe.countDown()
+            val oldFailure = withTimeout(5_000) { oldJob.await() }.exceptionOrNull()
+            assertTrue(oldFailure is WebDavException)
+            assertEquals(WebDavFailureKind.STALE_OPERATION, (oldFailure as WebDavException).kind)
+            assertEquals(listOf("New.flac"), catalog.tracksForSource(sourceId).map { it.fileName })
+        }
+    }
+
+    @Test
+    fun cancellingDuringMetadataEnrichmentPreservesStageOneTracks() = runBlocking {
+        val probeStarted = CountDownLatch(1)
+        val blockForever = CountDownLatch(1)
+        TinyWebDavServer { request ->
+            when (request.target) {
+                "/music/" -> multistatus(
+                    collection("/music/", "music"),
+                    file("/music/KeepMe.flac", "KeepMe.flac", 4, "audio/flac", etag = "k1"),
+                )
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            val sync = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                metadataProbe = RemoteTrackMetadataProbe { _, _ ->
+                    probeStarted.countDown()
+                    blockForever.await(5, TimeUnit.SECONDS)
+                    null
+                },
+            )
+            val job = async(Dispatchers.IO) { sync.sync(sourceId) }
+            assertTrue(probeStarted.await(5, TimeUnit.SECONDS))
+
+            job.cancel()
+            blockForever.countDown()
+            runCatching { job.await() }
+
+            val preserved = catalog.tracksForSource(sourceId)
+            assertEquals(1, preserved.size)
+            assertEquals("KeepMe", preserved.single().title)
+        }
+    }
+
+    @Test
+    fun consecutiveRateLimitFailuresTripCircuitBreakerAndKeepPlayableTracks() = runBlocking {
+        TinyWebDavServer { request ->
+            when {
+                request.target == "/music/" -> multistatus(
+                    collection("/music/", "music"),
+                    file("/music/01.flac", "01.flac", 8, "audio/flac", etag = "1"),
+                    file("/music/02.flac", "02.flac", 8, "audio/flac", etag = "2"),
+                    file("/music/03.flac", "03.flac", 8, "audio/flac", etag = "3"),
+                    file("/music/04.flac", "04.flac", 8, "audio/flac", etag = "4"),
+                )
+                request.headers["range"] != null -> TestResponse(
+                    status = 429,
+                    headers = mapOf("Retry-After" to "0"),
+                )
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            val sync = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                metadataProbe = RemoteTrackMetadataProbe { _, source ->
+                    source.readAt(0, ByteArray(4), 0, 4)
+                    RemoteTrackMetadata(title = "ShouldNotReach")
+                },
+                metadataConcurrency = 1,
+                maxConsecutiveProbeFailures = 2,
+                rateLimitRetryDelayMs = 0L,
+            )
+
+            val result = sync.sync(sourceId)
+
+            assertEquals(4, result.trackCount)
+            assertEquals(2, result.metadataProbedCount)
+            assertEquals(2, result.metadataFailedCount)
+            assertEquals(2, result.metadataSkippedCount)
+            assertEquals(4, catalog.tracksForSource(sourceId).size)
+        }
+    }
+
     private suspend fun createSource(endpoint: String): String {
         val source = RemoteSourceInstance(
             id = "webdav-1",

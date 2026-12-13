@@ -4,22 +4,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
+import com.mica.music.data.remote.RemoteSourceManager
 import com.mica.music.ui.components.SongRow
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun RemoteLibraryPane(
@@ -71,6 +81,7 @@ internal fun RemoteLibraryPane(
     Column(modifier.fillMaxSize()) {
         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.mica.music.MicaApp
         SmbFolderLoadingStatus(app.smbFolderLibraryLoader)
+        RemoteSourceSyncStatusBar(app.remoteSourceManager)
         Box(Modifier.weight(1f)) {
             when {
                 songs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -121,5 +132,24 @@ internal fun RemoteLibraryPane(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RemoteSourceSyncStatusBar(manager: RemoteSourceManager) {
+    val statuses by manager.syncStatuses.collectAsState()
+    val active = statuses.values.firstOrNull { it.active } ?: return
+    val scope = rememberCoroutineScope()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            text = "${active.displayName}：${active.phase.ifBlank { "正在同步…" }}",
+            style = MicaTheme.typography.bodySm,
+            color = MicaTheme.colors.textSecondary,
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+        )
+        TextButton(
+            onClick = { scope.launch { manager.cancelSync(active.sourceInstanceId) } },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("停止") }
     }
 }

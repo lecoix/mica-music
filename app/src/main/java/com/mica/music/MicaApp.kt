@@ -106,6 +106,7 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner {
             remoteCredentialStore,
             AndroidTagLibRemoteTrackMetadataProbe(this),
             automaticSyncRequest = { RemoteAutoSyncScheduler.requestCatchUp(this) },
+            processScope = processScope,
         )
     }
 

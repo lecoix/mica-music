@@ -34,22 +34,38 @@ internal interface SeekableByteSource : Closeable {
 }
 
 /**
- * One bounded window shared by all proxy-fd reads for a single metadata probe.
- * Tag readers commonly issue many small adjacent reads; collapsing those into one protocol read
- * removes an RTT per small read without turning catalog sync into whole-file download.
+ * Bounded LRU window(s) shared by all proxy-fd reads for a single metadata probe.
+ * Tag readers commonly issue many small adjacent reads and jump between file head and tail
+ * (ID3v1 / APEv2 / MP4 moov); keeping 2 slots eliminates repeated head evictions without turning
+ * catalog sync into whole-file download.
  */
 internal class ReadAheadSeekableByteSource(
     private val delegate: SeekableByteSource,
     private val readAheadBytes: Int = DEFAULT_REMOTE_METADATA_READ_AHEAD_BYTES,
+    slotCount: Int = 1,
 ) : SeekableByteSource {
+    private class CacheSlot(size: Int) {
+        val bytes = ByteArray(size)
+        var start = -1L
+        var length = 0
+        var lastUsedSeq = 0L
+
+        fun contains(offset: Long): Boolean = start >= 0L && offset >= start && offset < start + length
+
+        fun invalidate() {
+            start = -1L
+            length = 0
+        }
+    }
+
     private val lock = Any()
     private val closed = AtomicBoolean(false)
-    private val cache = ByteArray(readAheadBytes)
-    private var cacheStart = -1L
-    private var cacheLength = 0
+    private val slots = Array(slotCount) { CacheSlot(readAheadBytes) }
+    private var accessSeq = 0L
 
     init {
         require(readAheadBytes > 0) { "readAheadBytes must be positive" }
+        require(slotCount > 0) { "slotCount must be positive" }
     }
 
     override val sizeBytes: Long
@@ -74,10 +90,12 @@ internal class ReadAheadSeekableByteSource(
             val cursor = fileOffset + total
             val remaining = target - total
 
-            if (cursor >= cacheStart && cursor < cacheStart + cacheLength) {
-                val cachedOffset = (cursor - cacheStart).toInt()
-                val copied = minOf(remaining, cacheLength - cachedOffset)
-                cache.copyInto(
+            val hit = findSlot(cursor)
+            if (hit != null) {
+                hit.lastUsedSeq = ++accessSeq
+                val cachedOffset = (cursor - hit.start).toInt()
+                val copied = minOf(remaining, hit.length - cachedOffset)
+                hit.bytes.copyInto(
                     destination = buffer,
                     destinationOffset = bufferOffset + total,
                     startIndex = cachedOffset,
@@ -87,7 +105,7 @@ internal class ReadAheadSeekableByteSource(
                 continue
             }
 
-            if (remaining > cache.size) {
+            if (remaining > readAheadBytes) {
                 val fetched = delegate.readAt(cursor, buffer, bufferOffset + total, remaining)
                 if (fetched < 0) {
                     throw IOException("Remote metadata read ended before the known file boundary")
@@ -99,22 +117,41 @@ internal class ReadAheadSeekableByteSource(
                 continue
             }
 
-            val requested = minOf(cache.size.toLong(), sizeBytes - cursor).toInt()
-            val fetched = delegate.readAt(cursor, cache, 0, requested)
+            val slot = selectEvictionSlot()
+            val requested = minOf(readAheadBytes.toLong(), sizeBytes - cursor).toInt()
+            val fetched = delegate.readAt(cursor, slot.bytes, 0, requested)
             if (fetched < 0) {
-                cacheStart = -1L
-                cacheLength = 0
+                slot.invalidate()
                 throw IOException("Remote metadata read ended before the known file boundary")
             }
             if (fetched == 0) {
-                cacheStart = -1L
-                cacheLength = 0
+                slot.invalidate()
                 throw IOException("Remote metadata read made no progress")
             }
-            cacheStart = cursor
-            cacheLength = fetched
+            slot.start = cursor
+            slot.length = fetched
+            slot.lastUsedSeq = ++accessSeq
         }
         total
+    }
+
+    private fun findSlot(offset: Long): CacheSlot? {
+        for (slot in slots) {
+            if (slot.contains(offset)) return slot
+        }
+        return null
+    }
+
+    private fun selectEvictionSlot(): CacheSlot {
+        var victim = slots[0]
+        for (index in 1 until slots.size) {
+            val candidate = slots[index]
+            if (candidate.start < 0L) return candidate
+            if (candidate.lastUsedSeq < victim.lastUsedSeq) {
+                victim = candidate
+            }
+        }
+        return victim
     }
 
     override fun close() {
@@ -160,8 +197,12 @@ internal class AndroidTagLibRemoteTrackMetadataProbe(
     private val appContext = context.applicationContext
 
     override fun probe(fileName: String, source: SeekableByteSource): RemoteTrackMetadata? {
-        // Tag-only probes benefit from smaller windows; artwork and lyrics retain their default.
-        val bufferedSource = ReadAheadSeekableByteSource(source, readAheadBytes = 64 * 1024)
+        // Two 64 KiB slots retain file head and tail simultaneously across FLAC/M4A/MP3 seeks.
+        val bufferedSource = ReadAheadSeekableByteSource(
+            source,
+            readAheadBytes = 64 * 1024,
+            slotCount = 2,
+        )
         val proxy = RemoteProxyFileDescriptor.open(appContext, bufferedSource)
         val result = proxy.descriptor.use { descriptor ->
             TagLibReader.read(descriptor, readPictures = false)

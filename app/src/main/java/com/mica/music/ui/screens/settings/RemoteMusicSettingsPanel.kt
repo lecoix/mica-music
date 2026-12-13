@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +58,15 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
     var credentialSource by remember { mutableStateOf<RemoteSourceInstance?>(null) }
     var deleteSource by remember { mutableStateOf<RemoteSourceInstance?>(null) }
     var automaticSyncEnabled by remember { mutableStateOf(RemoteAutoSyncPreferences.enabled(context)) }
+    val syncStatuses by manager.syncStatuses.collectAsState()
+    val syncRefreshKey = remember(syncStatuses) {
+        syncStatuses.entries.sortedBy { it.key }.map { (id, s) ->
+            Triple(id, s.active, if (s.entriesPublished) s.discoveredTracks else -1)
+        }
+    }
 
-    LaunchedEffect(refreshRevision) {
-        loading = true
+    LaunchedEffect(refreshRevision, syncRefreshKey) {
+        loading = statuses.isEmpty()
         statuses = runCatching { manager.statuses() }
             .onFailure { transientMessage = it.remoteSettingsMessage("读取远程曲库失败") }
             .getOrDefault(statuses)
@@ -138,7 +145,10 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
     } else {
         statuses.forEach { status ->
             val source = status.instance
-            val busy = busySourceId == source.id
+            val syncStatus = syncStatuses[source.id]
+            val syncing = syncStatus?.active == true
+            val actionBusy = busySourceId == source.id
+            val busy = actionBusy || syncing
             SettingsSectionTitle(source.displayName)
             SettingsActionRow(
                 title = source.displayName,
@@ -161,7 +171,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             )
             SettingsActionRow(
                 title = "测试连接",
-                subtitle = if (busy) "正在执行…" else connectionTestSubtitle(source.type),
+                subtitle = if (actionBusy) "正在执行…" else connectionTestSubtitle(source.type),
                 onClick = {
                     runSourceAction(source.id, "${source.displayName} 连接正常") {
                         manager.testConnection(source.id)
@@ -175,13 +185,29 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             )
             if (source.type != RemoteSourceType.SMB) SettingsActionRow(
                 title = "同步曲库",
-                subtitle = if (busy) "正在同步…" else null,
+                subtitle = when {
+                    syncing -> syncStatus?.phase?.takeIf(String::isNotBlank) ?: "正在同步…"
+                    actionBusy -> "正在同步…"
+                    syncStatus?.lastMessage != null -> syncStatus.lastMessage
+                    else -> null
+                },
                 onClick = {
-                    runSourceAction(source.id, "${source.displayName} 同步完成") {
-                        manager.syncSource(source.id)
+                    scope.launch {
+                        runCatching { manager.startManualSync(source.id) }
+                            .onFailure { failure ->
+                                transientMessage = failure.remoteSettingsMessage("同步失败")
+                            }
                     }
                 },
                 enabled = source.enabled && !busy,
+            )
+            if (source.type != RemoteSourceType.SMB && syncing) SettingsActionRow(
+                title = "停止同步",
+                subtitle = "立即中止当前扫描；已入库的歌曲会保留",
+                onClick = {
+                    scope.launch { manager.cancelSync(source.id) }
+                },
+                enabled = !actionBusy,
             )
             SettingsActionRow(
                 title = "更新登录信息",
@@ -193,7 +219,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                 title = "删除来源",
                 subtitle = "移除来源、已同步曲目与加密登录信息",
                 onClick = { deleteSource = source },
-                enabled = !busy,
+                enabled = !actionBusy,
             )
         }
     }
@@ -360,10 +386,10 @@ private fun RemoteSourceDialog(
                     label = { Text("服务器地址") },
                     placeholder = {
                         Text(
-                            if (sourceType == RemoteSourceType.SMB) {
-                                "smb://nas.local/Music 或 smb://192.168.1.2/share/folder"
-                            } else {
-                                "https://music.example 或 http://192.168.1.2:4533"
+                            when (sourceType) {
+                                RemoteSourceType.SMB -> "smb://nas.local/Music 或 smb://192.168.1.2/share/folder"
+                                RemoteSourceType.WEBDAV -> "https://server/dav/Music（建议填具体音乐子目录）"
+                                else -> "https://music.example 或 http://192.168.1.2:4533"
                             },
                         )
                     },

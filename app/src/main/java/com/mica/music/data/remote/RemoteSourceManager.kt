@@ -11,20 +11,41 @@ import com.mica.music.data.remote.navidrome.NavidromeRequestFactory
 import com.mica.music.data.remote.navidrome.NavidromeSourceSync
 import com.mica.music.data.remote.navidrome.NavidromeSyncResult
 import com.mica.music.data.remote.webdav.WebDavSourceSync
+import com.mica.music.data.remote.webdav.WebDavSyncProgress
 import com.mica.music.data.remote.webdav.WebDavSyncResult
 import com.mica.music.data.remote.smb.SmbPathCodec
 import com.mica.music.data.remote.smb.SmbSourceSync
 import com.mica.music.data.remote.smb.SmbSyncResult
+import com.mica.music.util.DiagnosticLog
 import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal data class RemoteSourceSyncStatus(
+    val sourceInstanceId: String,
+    val displayName: String,
+    val active: Boolean,
+    val entriesPublished: Boolean = false,
+    val phase: String = "",
+    val discoveredTracks: Int = 0,
+    val lastMessage: String? = null,
+    val isError: Boolean = false,
+)
 
 /**
  * Application-facing owner for remote source configuration and explicit synchronization.
@@ -49,21 +70,44 @@ internal class RemoteSourceManager internal constructor(
     },
     private val fileMetadataProbe: RemoteTrackMetadataProbe? = null,
     private val automaticSyncRequest: () -> Unit = {},
+    private val processScope: CoroutineScope? = null,
 ) {
+    private class SourceSyncCancelledException(cause: Throwable? = null) :
+        CancellationException("Remote source sync cancelled by source lifecycle change") {
+        init {
+            if (cause != null) initCause(cause)
+        }
+    }
+
+    private class ActiveSyncRun(
+        val runId: Long,
+        val job: Job?,
+    ) {
+        @Volatile
+        var cancelledBySource: Boolean = false
+    }
+
     private val sourceSyncLockGuard = Mutex()
     private val sourceSyncLocks = mutableMapOf<String, Mutex>()
+    private val syncStateMutex = Mutex()
+    private var syncRunSequence = 0L
+    private val activeSyncRuns = mutableMapOf<String, ActiveSyncRun>()
+    private val mutableSyncStatuses = MutableStateFlow<Map<String, RemoteSourceSyncStatus>>(emptyMap())
+    val syncStatuses: StateFlow<Map<String, RemoteSourceSyncStatus>> = mutableSyncStatuses.asStateFlow()
 
     constructor(
         catalogRepository: RemoteCatalogRepository,
         credentialStore: MutableSecureRemoteCredentialStore,
         fileMetadataProbe: RemoteTrackMetadataProbe? = null,
         automaticSyncRequest: () -> Unit = {},
+        processScope: CoroutineScope? = null,
     ) : this(
         catalogRepository = catalogRepository,
         credentialStore = credentialStore,
         navidromeExecutor = com.mica.music.data.remote.navidrome.UrlConnectionNavidromeHttpExecutor(),
         fileMetadataProbe = fileMetadataProbe,
         automaticSyncRequest = automaticSyncRequest,
+        processScope = processScope,
     )
 
     suspend fun statuses(): List<RemoteSourceStatus> = withContext(Dispatchers.IO) {
@@ -213,6 +257,7 @@ internal class RemoteSourceManager internal constructor(
             endpoint = normalizeEndpoint(current.type, endpoint),
             enabled = enabled,
         )
+        cancelSync(sourceInstanceId, message = null)
         withContext(NonCancellable) {
             catalogRepository.commitSource(expected, updated)
             invalidateSourceLyrics(sourceInstanceId)
@@ -226,6 +271,7 @@ internal class RemoteSourceManager internal constructor(
         val current = expected.instance
         if (current.enabled == enabled) return current
         val updated = current.copy(enabled = enabled)
+        if (!enabled) cancelSync(sourceInstanceId, message = null)
         withContext(NonCancellable) {
             catalogRepository.commitSource(expected, updated)
             invalidateSourceLyrics(sourceInstanceId)
@@ -236,6 +282,7 @@ internal class RemoteSourceManager internal constructor(
 
     suspend fun deleteSource(sourceInstanceId: String) {
         val expected = requireSnapshot(sourceInstanceId)
+        cancelSync(sourceInstanceId, clearStatus = true)
         withContext(NonCancellable) {
             val mediaIds = catalogRepository.deleteSourceIfCurrent(expected)
             SharedLyricsMemoryCache.invalidateSongs(mediaIds)
@@ -272,6 +319,86 @@ internal class RemoteSourceManager internal constructor(
         require(expected.instance.type == RemoteSourceType.SMB)
         return rotateUsernamePasswordCredentials(expected, username, password)
     }
+    /**
+     * Launches a process-scoped manual sync that survives leaving the settings screen.
+     * Returns false when a sync (manual or automatic) is already running for [sourceInstanceId],
+     * letting the UI attach directly to its live progress instead of queueing a duplicate pass.
+     */
+    suspend fun startManualSync(sourceInstanceId: String): Boolean {
+        val scope = processScope ?: error("RemoteSourceManager processScope is required for manual sync")
+        val source = requireSource(sourceInstanceId)
+        require(source.enabled) { "Remote source is disabled" }
+        require(source.type != RemoteSourceType.SMB) { "SMB uses directory browsing; full-source sync is disabled" }
+        val launchedJob = syncStateMutex.withLock {
+            val existing = activeSyncRuns[sourceInstanceId]
+            if (existing != null && existing.job?.isActive == true) {
+                return false
+            }
+            val placeholderRunId = ++syncRunSequence
+            val job = scope.launch(start = CoroutineStart.LAZY) {
+                runCatching { syncSource(sourceInstanceId) }
+                    .onFailure { failure ->
+                        if (failure !is CancellationException) {
+                            DiagnosticLog.event(
+                                "RemoteMusic",
+                                "manual-sync failed sourceId=$sourceInstanceId type=${failure.javaClass.name} message=${failure.message.orEmpty()}",
+                            )
+                        }
+                    }
+            }
+            activeSyncRuns[sourceInstanceId] = ActiveSyncRun(placeholderRunId, job)
+            mutableSyncStatuses.value = mutableSyncStatuses.value + (
+                sourceInstanceId to RemoteSourceSyncStatus(
+                    sourceInstanceId = sourceInstanceId,
+                    displayName = source.displayName,
+                    active = true,
+                    phase = "正在连接…",
+                )
+            )
+            job
+        }
+        launchedJob.start()
+        return true
+    }
+
+    suspend fun cancelSync(
+        sourceInstanceId: String,
+        message: String? = null,
+        clearStatus: Boolean = false,
+    ) = withContext(NonCancellable) {
+        val activeRun = syncStateMutex.withLock {
+            val removed = activeSyncRuns.remove(sourceInstanceId)?.also {
+                it.cancelledBySource = true
+            }
+            if (clearStatus) {
+                mutableSyncStatuses.value = mutableSyncStatuses.value - sourceInstanceId
+            } else {
+                val previous = mutableSyncStatuses.value[sourceInstanceId]
+                if (previous != null) {
+                    val resolvedMessage = message ?: if (previous.active) {
+                        if (previous.entriesPublished) {
+                            "同步已停止，已入库的 ${previous.discoveredTracks} 首歌曲保留；可稍后重新同步补齐信息"
+                        } else {
+                            "同步已停止"
+                        }
+                    } else {
+                        previous.lastMessage
+                    }
+                    mutableSyncStatuses.value = mutableSyncStatuses.value + (
+                        sourceInstanceId to previous.copy(
+                            active = false,
+                            phase = "",
+                            lastMessage = resolvedMessage,
+                            isError = false,
+                        )
+                    )
+                }
+            }
+            removed
+        }
+        activeRun?.job?.cancel(SourceSyncCancelledException())
+    }
+
     suspend fun syncSource(sourceInstanceId: String) {
         withSourceCatalogSyncLock(sourceInstanceId) { syncSourceLocked(sourceInstanceId, true) }
     }
@@ -302,7 +429,7 @@ internal class RemoteSourceManager internal constructor(
         var attempted = 0
         var succeeded = 0
         for (status in candidates) {
-            if (!status.needsAutomaticSync(nowMs, staleAfterMs)) continue
+            if (!status.needsAutomaticSync(nowMs, staleAfterMs) || isSyncActive(status.instance.id)) continue
             val target = status.syncTarget()
             val id = target.sourceId
             currentCoroutineContext().ensureActive()
@@ -315,7 +442,8 @@ internal class RemoteSourceManager internal constructor(
                     succeeded++
                 }
             } catch (error: CancellationException) {
-                throw error
+                currentCoroutineContext().ensureActive()
+                if (error !is SourceSyncCancelledException) throw error
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
                 val latest = catalogRepository.sourceStatus(id)
@@ -372,19 +500,21 @@ internal class RemoteSourceManager internal constructor(
     ): NavidromeSyncResult {
         val source = requireNavidromeSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
-        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
-        val result = NavidromeSourceSync(
-            catalogRepository = catalogRepository,
-            credentialStore = credentialStore,
-            executor = navidromeExecutor,
-            requestFactory = navidromeRequestFactory,
-        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
-        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
-            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        return runTrackedSync(source, initialPhase = "正在同步曲库…") { _ ->
+            val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
+            val result = NavidromeSourceSync(
+                catalogRepository = catalogRepository,
+                credentialStore = credentialStore,
+                executor = navidromeExecutor,
+                requestFactory = navidromeRequestFactory,
+            ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
+            val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+                invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+            }
+            result to "${source.displayName} 同步完成，共 ${result.trackCount} 首"
         }
-        return result
     }
 
     suspend fun syncEmby(
@@ -402,15 +532,17 @@ internal class RemoteSourceManager internal constructor(
     ): EmbySyncResult {
         val source = requireSource(sourceInstanceId)
         require(source.type == RemoteSourceType.EMBY && source.enabled) { "Emby source is unavailable" }
-        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
-        val result = EmbySourceSync(catalogRepository, credentialStore)
-            .sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
-        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
-            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        return runTrackedSync(source, initialPhase = "正在同步曲库…") { _ ->
+            val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
+            val result = EmbySourceSync(catalogRepository, credentialStore)
+                .sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
+            val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+                invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+            }
+            result to "${source.displayName} 同步完成，共 ${result.trackCount} 首"
         }
-        return result
     }
 
     suspend fun syncWebDav(
@@ -428,18 +560,54 @@ internal class RemoteSourceManager internal constructor(
     ): WebDavSyncResult {
         val source = requireWebDavSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
-        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
-        val result = WebDavSourceSync(
-            catalogRepository = catalogRepository,
-            credentialStore = credentialStore,
-            metadataProbe = fileMetadataProbe,
-        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
-        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
-            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+        return runTrackedSync(source, initialPhase = "正在扫描目录…") { runId ->
+            val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
+            val result = WebDavSourceSync(
+                catalogRepository = catalogRepository,
+                credentialStore = credentialStore,
+                metadataProbe = fileMetadataProbe,
+            ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision) { progress ->
+                updateTrackedSync(sourceInstanceId, runId) { current ->
+                    when (progress) {
+                        is WebDavSyncProgress.Discovering -> current.copy(
+                            phase = "正在扫描目录（已扫 ${progress.visitedDirectories} 个，发现 ${progress.discoveredTracks} 首）…",
+                            discoveredTracks = progress.discoveredTracks,
+                        )
+                        is WebDavSyncProgress.EntriesPublished -> current.copy(
+                            entriesPublished = true,
+                            discoveredTracks = progress.trackCount,
+                            phase = if (progress.probeTotal > 0) {
+                                "已入库 ${progress.trackCount} 首，正在补齐歌曲信息（0/${progress.probeTotal}）…"
+                            } else {
+                                "已入库 ${progress.trackCount} 首…"
+                            },
+                        )
+                        is WebDavSyncProgress.EnrichingMetadata -> current.copy(
+                            entriesPublished = true,
+                            discoveredTracks = progress.trackCount,
+                            phase = "已入库 ${progress.trackCount} 首，正在补齐歌曲信息（${progress.probedCount}/${progress.probeTotal}）…",
+                        )
+                    }
+                }
+            }
+            val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+            if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+                invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
+            }
+            val incompleteMetadata = result.metadataFailedCount + result.metadataSkippedCount
+            val message = when {
+                incompleteMetadata > 0 && result.truncated ->
+                    "${source.displayName} 已入库 ${result.trackCount} 首（达到目录上限，且 $incompleteMetadata 首信息未补齐；建议改填具体音乐子目录）"
+                incompleteMetadata > 0 ->
+                    "${source.displayName} 已入库 ${result.trackCount} 首，$incompleteMetadata 首信息未补齐；可稍后重新同步"
+                result.truncated ->
+                    "${source.displayName} 已同步 ${result.trackCount} 首（达到扫描上限，建议将地址指向具体音乐子目录）"
+                else ->
+                    "${source.displayName} 同步完成，共 ${result.trackCount} 首"
+            }
+            result to message
         }
-        return result
     }
 
     suspend fun syncSmb(
@@ -456,6 +624,112 @@ internal class RemoteSourceManager internal constructor(
         ).sync(sourceInstanceId, limit)
         invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
         result
+    }
+
+    private suspend fun isSyncActive(sourceInstanceId: String): Boolean = syncStateMutex.withLock {
+        val existing = activeSyncRuns[sourceInstanceId] ?: return@withLock false
+        existing.job?.isActive != false
+    }
+
+    private suspend fun <T> runTrackedSync(
+        source: RemoteSourceInstance,
+        initialPhase: String,
+        block: suspend (runId: Long) -> Pair<T, String>,
+    ): T {
+        val parentJob = currentCoroutineContext()[Job]
+        val runJob = SupervisorJob(parentJob)
+        lateinit var trackedRun: ActiveSyncRun
+        val runId = syncStateMutex.withLock {
+            val nextId = ++syncRunSequence
+            trackedRun = ActiveSyncRun(nextId, runJob)
+            activeSyncRuns[source.id] = trackedRun
+            mutableSyncStatuses.value = mutableSyncStatuses.value + (
+                source.id to RemoteSourceSyncStatus(
+                    sourceInstanceId = source.id,
+                    displayName = source.displayName,
+                    active = true,
+                    phase = initialPhase,
+                )
+            )
+            nextId
+        }
+        return try {
+            val (result, completionMessage) = withContext(runJob) { block(runId) }
+            withContext(NonCancellable) {
+                syncStateMutex.withLock {
+                    if (activeSyncRuns[source.id]?.runId == runId) {
+                        activeSyncRuns.remove(source.id)
+                        val prev = mutableSyncStatuses.value[source.id]
+                        mutableSyncStatuses.value = mutableSyncStatuses.value + (
+                            source.id to RemoteSourceSyncStatus(
+                                sourceInstanceId = source.id,
+                                displayName = source.displayName,
+                                active = false,
+                                entriesPublished = prev?.entriesPublished ?: true,
+                                phase = "",
+                                discoveredTracks = prev?.discoveredTracks ?: 0,
+                                lastMessage = completionMessage,
+                                isError = false,
+                            )
+                        )
+                    }
+                }
+            }
+            result
+        } catch (failure: Throwable) {
+            withContext(NonCancellable) {
+                syncStateMutex.withLock {
+                    if (activeSyncRuns[source.id]?.runId == runId) {
+                        activeSyncRuns.remove(source.id)
+                        val prev = mutableSyncStatuses.value[source.id]
+                        val message = if (failure is CancellationException) {
+                            if (prev?.entriesPublished == true) {
+                                "同步已停止，已入库的 ${prev.discoveredTracks} 首歌曲保留；可稍后重新同步补齐信息"
+                            } else {
+                                "同步已停止"
+                            }
+                        } else {
+                            val detail = failure.message?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName
+                            if (prev?.entriesPublished == true) {
+                                "已入库 ${prev.discoveredTracks} 首，补齐信息中断：$detail"
+                            } else {
+                                "同步失败：$detail"
+                            }
+                        }
+                        mutableSyncStatuses.value = mutableSyncStatuses.value + (
+                            source.id to RemoteSourceSyncStatus(
+                                sourceInstanceId = source.id,
+                                displayName = source.displayName,
+                                active = false,
+                                entriesPublished = prev?.entriesPublished ?: false,
+                                phase = "",
+                                discoveredTracks = prev?.discoveredTracks ?: 0,
+                                lastMessage = message,
+                                isError = failure !is CancellationException,
+                            )
+                        )
+                    }
+                }
+            }
+            if (failure is CancellationException && trackedRun.cancelledBySource && parentJob?.isActive != false) {
+                throw SourceSyncCancelledException(failure)
+            }
+            throw failure
+        } finally {
+            runJob.complete()
+        }
+    }
+
+    private suspend fun updateTrackedSync(
+        sourceInstanceId: String,
+        runId: Long,
+        transform: (RemoteSourceSyncStatus) -> RemoteSourceSyncStatus,
+    ) {
+        syncStateMutex.withLock {
+            if (activeSyncRuns[sourceInstanceId]?.runId != runId) return
+            val current = mutableSyncStatuses.value[sourceInstanceId] ?: return
+            mutableSyncStatuses.value = mutableSyncStatuses.value + (sourceInstanceId to transform(current))
+        }
     }
 
     private suspend fun <T> withSourceCatalogSyncLock(
@@ -498,6 +772,7 @@ internal class RemoteSourceManager internal constructor(
         val ref = credentialRefProvider(current.id).trim()
         require(ref.isNotBlank() && ref != current.credentialRef)
         val updated = current.copy(credentialRef = ref)
+        cancelSync(current.id, message = null)
         commitCredential(updated, material, expected)
         if (updated.enabled && updated.type != RemoteSourceType.SMB) automaticSyncRequest()
         return updated
