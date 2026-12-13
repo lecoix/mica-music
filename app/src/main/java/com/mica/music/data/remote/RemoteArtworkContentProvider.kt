@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.mica.music.MicaApp
+import com.mica.music.data.remote.emby.EmbyProtocol
 import com.mica.music.data.remote.emby.EmbyArtworkLoader
 import com.mica.music.data.remote.emby.EmbyArtworkRequestResolver
 import com.mica.music.data.remote.navidrome.NavidromeArtworkHttpStreamer
@@ -94,7 +95,9 @@ class RemoteArtworkContentProvider : ContentProvider() {
         val cacheKey = RemoteArtworkCacheKey(
             sourceInstanceId = request.sourceInstanceId,
             sourceConfigRevision = request.sourceConfigRevision,
-            catalogRevision = catalogRevision,
+            catalogRevision = catalogRevision.takeUnless { request.taggedPrimary },
+            // Revalidate unversioned artwork on the first open in each six-hour window.
+            validationWindow = if (request.taggedPrimary) 0L else System.currentTimeMillis() / 21_600_000L,
             credentialRevision = request.credentialRevision,
             opaqueArtworkId = ref.opaqueArtworkId,
         )
@@ -104,13 +107,9 @@ class RemoteArtworkContentProvider : ContentProvider() {
         scope.launch {
             ParcelFileDescriptor.AutoCloseOutputStream(writeSide).use { output ->
                 runCatching {
-                    val bytes = artworkCache.getOrLoad(cacheKey) {
-                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
-                        val loaded = request.load()
-                        check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
-                        loaded
-                    }
-                    check(app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(ref, request.sourceConfigRevision) != null)
+                    val bytes = artworkCache.loadPublished(cacheKey, { publish ->
+                        app.remoteCatalogRepository.publishArtwork(cacheKey, publish)
+                    }, request.load)
                     output.write(bytes)
                     output.flush()
                 }.onFailure { failure ->
@@ -152,6 +151,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 sourceConfigRevision = emby.sourceConfigRevision,
                 credentialRevision = emby.credentialRevision,
                 load = { embyArtworkLoader.load(emby) },
+                taggedPrimary = EmbyProtocol.isTaggedPrimary(ref.opaqueArtworkId),
             )
         }
         val webDav = WebDavArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
@@ -197,4 +197,5 @@ private data class RemoteArtworkLoadPlan(
     val sourceConfigRevision: Long,
     val credentialRevision: Long,
     val load: suspend () -> ByteArray,
+    val taggedPrimary: Boolean = false,
 )

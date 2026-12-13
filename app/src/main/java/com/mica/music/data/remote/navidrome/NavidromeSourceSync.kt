@@ -30,6 +30,7 @@ internal class NavidromeSourceSync(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
+        expectedRevision: Long? = null,
     ): NavidromeSyncResult {
         val owner = catalogRepository.sourceOwner(sourceInstanceId)
             ?: throw NavidromeException(
@@ -42,6 +43,9 @@ internal class NavidromeSourceSync(
             executor = executor,
             requestFactory = requestFactory,
         ).beginSession(advanceCatalogRefresh = true)
+        check(expectedRevision == null || session.operation.token.configRevision == expectedRevision) {
+            "Remote source changed before automatic sync"
+        }
         val tracks = NavidromeCatalogPager(session, pageSize).listSongs(limit)
         val summaries = tracks.map { it.toRemoteTrackSummary(sourceInstanceId) }
         val published = catalogRepository.publishCatalogIfCurrent(

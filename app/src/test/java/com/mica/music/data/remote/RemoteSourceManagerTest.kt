@@ -48,6 +48,149 @@ class RemoteSourceManagerTest {
     }
 
     @Test
+    fun databaseRejectingRotationRestoresOldCredentialAndRemovesNewSecret() = runTest {
+        val manager = manager(NavidromeHttpExecutor { error("No network") })
+        val source = manager.createEmby("Home", "https://home.example", "original")
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_change BEFORE UPDATE ON remote_sources " +
+                "BEGIN SELECT RAISE(ABORT, 'injected failure'); END",
+        )
+        assertTrue(runCatching { manager.rotateEmbyApiKey(source.id, "new") }.isFailure)
+        assertEquals(source, repository.source(source.id))
+        assertEquals(source, repository.sourceSnapshot(source.id)!!.instance)
+        assertEquals(setOf(source.credentialRef), credentials.refs())
+    }
+
+    @Test
+    fun mixedBatchSchedulesOnlyTransientFailuresAndTargetedWorkerStopsAtBudget() = runTest {
+        val target = RemoteSyncTarget("retry", 1L, 0L)
+        val result = RemoteAutoSyncResult(3, 1, listOf("retry", "login"), listOf(target), listOf("login"))
+        val scheduled = mutableListOf<RemoteSyncTarget>()
+        suspend fun finish(only: RemoteSyncTarget?, attempt: Int) =
+            result.workerResult(only, attempt) { scheduled.add(it) }
+        assertEquals(androidx.work.ListenableWorker.Result.failure(), finish(null, 0))
+        assertEquals(listOf(target), scheduled)
+        assertEquals(androidx.work.ListenableWorker.Result.retry(), finish(target, 0))
+        assertEquals(androidx.work.ListenableWorker.Result.failure(), finish(target, 1))
+        assertEquals(listOf(target), scheduled)
+    }
+
+    @Test
+    fun automaticRetryOnlyRunsFailedRevisionAndNeverRepeatsAuthOrFreshSource() = runTest {
+        val calls = mutableListOf<String>()
+        var offline = true
+        val manager = manager(NavidromeHttpExecutor { request ->
+            val host = java.net.URI(request.url).host
+            calls += host
+            when {
+                host == "auth.example" -> """{"subsonic-response":{"status":"failed","error":{"code":40}}}"""
+                host == "retry.example" && offline -> throw java.io.IOException("offline")
+                else -> searchResponse()
+            }
+        })
+        for (id in listOf("auth", "retry", "ok")) {
+            credentials.put(id, RemoteCredentialMaterial.UsernamePassword("alice", "password"))
+            repository.upsertSource(RemoteSourceInstance(
+                id = id, type = RemoteSourceType.NAVIDROME, displayName = id,
+                endpoint = "https://$id.example", credentialRef = id,
+            ))
+        }
+        val first = manager.syncEnabledSourcesIfStale(10_000, 2_000)
+        assertEquals(listOf("auth"), first.authorizationRequiredIds)
+        val target = first.retryTargets.single()
+        assertEquals("retry", target.sourceId)
+        assertEquals(0L, repository.sourceStatus("retry")!!.lastSyncAtMs)
+        calls.clear()
+        offline = false
+        assertEquals(1, manager.syncEnabledSourcesIfStale(10_000, 2_000, target).succeeded)
+        assertEquals(listOf("retry.example"), calls)
+        assertEquals(0, manager.syncEnabledSourcesIfStale(10_000, 2_000, target).attempted)
+        manager.updateSourceConfig("retry", "Changed", "https://new.example", true)
+        assertEquals(0, manager.syncEnabledSourcesIfStale(20_000, 2_000, target).attempted)
+        assertEquals(listOf("retry.example"), calls)
+    }
+
+    @Test
+    fun lateFailureAfterDisableIsObsoleteAndCancellationIsNeverRetried() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var cancel = false
+        val manager = manager(NavidromeHttpExecutor {
+            if (cancel) throw kotlinx.coroutines.CancellationException("stop")
+            entered.complete(Unit)
+            release.await()
+            throw java.io.IOException("offline")
+        })
+        val source = manager.createNavidrome("Home", "https://home.example", "alice", "password")
+        val old = async { manager.syncEnabledSourcesIfStale(10_000, 2_000) }
+        entered.await()
+        manager.setEnabled(source.id, false)
+        release.complete(Unit)
+        val result = old.await()
+        assertTrue(result.retryTargets.isEmpty())
+        assertTrue(result.failedSourceIds.isEmpty())
+        assertEquals(0L, repository.sourceStatus(source.id)!!.lastSyncAtMs)
+        manager.setEnabled(source.id, true)
+        cancel = true
+        val error = runCatching { manager.syncEnabledSourcesIfStale(10_000, 2_000) }.exceptionOrNull()
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
+    fun restoredSourceRequiresNewCredentialBeforeUse() = runTest {
+        val manager = manager(NavidromeHttpExecutor { error("No network") })
+        val source = manager.createEmby("Home", "https://home.example", "original")
+        credentials.delete(source.credentialRef)
+        assertTrue(manager.statuses().single().authorizationRequired)
+        manager.rotateEmbyApiKey(source.id, "replacement")
+        assertFalse(manager.statuses().single().authorizationRequired)
+    }
+
+    @Test
+    fun delayedCredentialRotationCannotResurrectDeletedSourceOrLeaveSecrets() = runTest {
+        val manager = manager(NavidromeHttpExecutor { okResponse() })
+        val source = manager.createNavidrome("Home", "https://home.example", "alice", "password")
+        val entered = CompletableDeferred<String>()
+        val release = CompletableDeferred<Unit>()
+        credentials.onPut = { ref, _ ->
+            entered.complete(ref)
+            release.await()
+        }
+        val old = async { runCatching { manager.rotateNavidromeCredentials(source.id, "alice", "new") } }
+        val pending = entered.await()
+        manager.deleteSource(source.id)
+        release.complete(Unit)
+        assertTrue(old.await().isFailure)
+        assertEquals(null, repository.source(source.id))
+        assertEquals(null, credentials.resolve(pending))
+        assertEquals(null, credentials.resolve(source.credentialRef))
+    }
+
+    @Test
+    fun losingRotationKeepsNewEditAndOriginalSecretAndCreationCannotOverwrite() = runTest {
+        val manager = manager(NavidromeHttpExecutor { okResponse() })
+        val source = manager.createEmby("Home", "https://home.example", "original")
+        credentials.onPut = { _, _ -> manager.setEnabled(source.id, false) }
+        assertTrue(runCatching { manager.rotateEmbyApiKey(source.id, "rotated") }.isFailure)
+        credentials.onPut = null
+        assertTrue(runCatching { manager.createEmby("Duplicate", source.endpoint, "duplicate") }.isFailure)
+        assertEquals(source.copy(enabled = false), repository.source(source.id))
+        assertEquals(setOf(source.credentialRef), credentials.refs())
+        assertEquals("original", (credentials.resolve(source.credentialRef)!!.material as RemoteCredentialMaterial.BearerToken).token)
+    }
+
+    @Test
+    fun selectedOnlySmbLyricsAreInvalidatedWhenCredentialsChange() = runTest {
+        val manager = manager(NavidromeHttpExecutor { error("No network") })
+        val source = manager.createSmb("Home", "smb://router/music", "", "")
+        val track = RemoteTrackSummary(ref = RemoteTrackRef(source.id, "a"), title = "A", artist = "B")
+        assertTrue(repository.registerSelectedTracks(repository.beginOperation(source.id)!!.token, listOf(track)))
+        SharedLyricsMemoryCache.load(track.mediaId, "v1", 1) { LyricsDocument() }
+        manager.rotateSmbCredentials(source.id, "alice", "password")
+        assertEquals(null, SharedLyricsMemoryCache.get(track.mediaId, "v1", 1))
+    }
+
+    @Test
     fun smbAnonymousConnectionNeverSchedulesFullScan() = runTest {
         var requests = 0
         val manager = manager(NavidromeHttpExecutor { error("No network expected") }) { requests++ }
@@ -407,6 +550,7 @@ class RemoteSourceManagerTest {
 
     private class FakeCredentialStore : MutableSecureRemoteCredentialStore {
         private val values = linkedMapOf<String, RemoteCredentialSnapshot>()
+        fun refs() = values.keys.toSet()
         var onPut: (suspend (String, RemoteCredentialMaterial) -> Unit)? = null
 
         override suspend fun resolve(credentialRef: String): RemoteCredentialSnapshot? = values[credentialRef]

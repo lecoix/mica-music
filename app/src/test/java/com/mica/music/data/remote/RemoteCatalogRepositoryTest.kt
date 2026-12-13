@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +38,31 @@ class RemoteCatalogRepositoryTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun embyImageTagAloneReplacesPublishedArtworkDuringAutomaticRefresh() = runTest {
+        val source = source("emby").copy(type = RemoteSourceType.EMBY)
+        repository.upsertSource(source)
+        val credentials = SecureRemoteCredentialStore {
+            RemoteCredentialSnapshot(it, 1L, RemoteCredentialMaterial.BearerToken("", "test"))
+        }
+        var tag = "v1"
+        val sync = EmbySourceSync(repository, credentials, EmbyJsonTransport { _, _ ->
+            """{"Items":[{"Id":"a","Type":"Audio","ImageTags":{"Primary":"$tag"}}],"TotalRecordCount":1}"""
+        })
+        suspend fun refresh(): RemoteArtworkRef {
+            sync.sync(source.id, 10_000, false)
+            return RemoteArtworkRef(source.id, repository.tracksForSource(source.id).single().artworkOpaqueId)
+        }
+        val first = refresh()
+        assertEquals(first, refresh())
+        assertEquals(1L, repository.artworkCatalogRevisionIfPublishedForConfig(first, 1))
+        tag = "v2"
+        val second = refresh()
+        assertTrue(first != second)
+        assertNull(repository.artworkCatalogRevisionIfPublishedForConfig(first, 1))
+        assertEquals(2L, repository.artworkCatalogRevisionIfPublishedForConfig(second, 1))
     }
 
     @Test

@@ -20,10 +20,8 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.preferences.LyricsPreferences
 import com.mica.music.util.DiagnosticLog
-import kotlinx.coroutines.coroutineScope
+import com.mica.music.data.observeLyricsRefresh
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
 
 internal data class HydratedLyricsPayload(
     val document: LyricsDocument,
@@ -77,49 +75,25 @@ internal fun rememberSongWithLyrics(
         lyricsDataVersion,
         priority,
     ) {
-        suspend fun hydrateWithRetry(): HydratedLyricsPayload {
+        hydrator.invalidations.observeLyricsRefresh(song.id) { current ->
             var attempt = 0
-            while (true) {
+            while (current()) {
                 val target = latestSong
-                when (val outcome = hydrator.hydrate(target, priority, isPrefetch = false)) {
+                val outcome = hydrator.hydrate(target, priority, isPrefetch = false)
+                if (!current()) return@observeLyricsRefresh
+                when (outcome) {
                     is LyricsHydrationResult.Settled -> {
-                        val hydratedSong = target.copy(
-                            lyricsDocument = outcome.document,
-                            lyricsLoaded = true,
-                        )
-                        if (target.id == song.id) {
-                            logLyricsRenderInput(context, hydratedSong)
-                        }
-                        return HydratedLyricsPayload(
-                            document = outcome.document,
-                            loaded = true,
-                        )
+                        logLyricsRenderInput(context, target.copy(lyricsDocument = outcome.document, lyricsLoaded = true))
+                        hydratedLyrics = HydratedLyricsPayload(outcome.document, loaded = true)
+                        return@observeLyricsRefresh
                     }
                     is LyricsHydrationResult.TransientUnavailable -> {
-                        if (attempt >= retryDelaysMs.size) {
-                            return HydratedLyricsPayload(
-                                document = LyricsDocument(),
-                                loaded = false,
-                            )
-                        }
-                        hydratedLyrics = HydratedLyricsPayload(
-                            document = LyricsDocument(),
-                            loaded = false,
-                        )
-                        delay(retryDelaysMs[attempt])
-                        attempt += 1
+                        hydratedLyrics = HydratedLyricsPayload(LyricsDocument(), loaded = false)
+                        if (attempt >= retryDelaysMs.size) return@observeLyricsRefresh
+                        delay(retryDelaysMs[attempt++])
                     }
                 }
             }
-        }
-
-        coroutineScope {
-            launch {
-                hydrator.invalidations.collect { songIds ->
-                    if (song.id in songIds) hydratedLyrics = hydrateWithRetry()
-                }
-            }
-            hydratedLyrics = hydrateWithRetry()
         }
     }
     LaunchedEffect(

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="mica_remote_credentials_v1.xml" />
         <exclude
             domain="file"
             path="diagnostics/" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="mica_remote_credentials_v1.xml" />
         <exclude
             domain="file"
             path="diagnostics/" />

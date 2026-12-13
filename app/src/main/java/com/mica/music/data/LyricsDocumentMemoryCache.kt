@@ -2,8 +2,8 @@ package com.mica.music.data
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -94,11 +94,37 @@ internal class LyricsCacheCoordinator(
     private val cache = LyricsDocumentMemoryCache(maxBytes)
     private val generations = mutableMapOf<String, Long>()
     private val inFlight = mutableMapOf<LyricsCacheKey, CompletableDeferred<LoadResult>>()
-    private val invalidationEvents = MutableSharedFlow<Set<String>>()
+    private class Subscriber {
+        val pending = mutableSetOf<String>()
+        val signal = Channel<Unit>(Channel.CONFLATED)
+    }
+    private val subscribers = mutableSetOf<Subscriber>()
     private val loadPermits = Semaphore(maxConcurrentLoads)
     private val prefetchPermits = Semaphore(1)
 
-    val invalidations = invalidationEvents.asSharedFlow()
+    // Conflate wakeups only. Each subscriber retains distinct IDs until its next drain.
+    val invalidations = flow {
+        val subscriber = Subscriber()
+        synchronized(lock) { subscribers.add(subscriber) }
+        try {
+            for (signal in subscriber.signal) {
+                val ids = synchronized(lock) {
+                    subscriber.pending.toSet().also { subscriber.pending.clear() }
+                }
+                if (ids.isNotEmpty()) emit(ids)
+            }
+        } finally {
+            synchronized(lock) { subscribers.remove(subscriber) }
+            subscriber.signal.close()
+        }
+    }
+
+    private fun notifyInvalidated(ids: Set<String>) {
+        val targets = synchronized(lock) {
+            subscribers.onEach { it.pending.addAll(ids) }.toList()
+        }
+        targets.forEach { it.signal.trySend(Unit) }
+    }
 
     fun get(songId: String, revision: String, lyricsDataVersion: Int): LyricsDocument? = synchronized(lock) {
         cache.get(key(songId, revision, lyricsDataVersion))
@@ -109,6 +135,7 @@ internal class LyricsCacheCoordinator(
         revision: String,
         lyricsDataVersion: Int,
         isPrefetch: Boolean = false,
+        publishIfCurrent: suspend (() -> Unit) -> Unit = { it() },
         loader: suspend () -> LyricsDocument,
     ): LyricsDocument = checkNotNull(
         loadOrNull(
@@ -116,6 +143,7 @@ internal class LyricsCacheCoordinator(
             revision = revision,
             lyricsDataVersion = lyricsDataVersion,
             isPrefetch = isPrefetch,
+            publishIfCurrent = publishIfCurrent,
             loader = loader,
         ),
     )
@@ -125,6 +153,7 @@ internal class LyricsCacheCoordinator(
         revision: String,
         lyricsDataVersion: Int,
         isPrefetch: Boolean = false,
+        publishIfCurrent: suspend (() -> Unit) -> Unit = { it() },
         loader: suspend () -> LyricsDocument?,
     ): LyricsDocument? {
         while (true) {
@@ -149,24 +178,28 @@ internal class LyricsCacheCoordinator(
                     LoadResult.Uncached, LoadResult.Stale -> continue
                 }
             }
-            val document = try {
-                if (isPrefetch) {
+            val key = checkNotNull(decision.key)
+            val result = try {
+                val document = if (isPrefetch) {
                     prefetchPermits.withPermit { loadPermits.withPermit { loader() } }
                 } else {
                     loadPermits.withPermit { loader() }
                 }
+                if (document == null) {
+                    finishUncachedLoad(key, deferred)
+                    return null
+                }
+                var published: LoadResult? = null
+                publishIfCurrent { published = finishLoad(key, deferred, document) }
+                checkNotNull(published)
             } catch (error: CancellationException) {
-                abandonLoad(checkNotNull(decision.key), deferred)
+                abandonLoad(key, deferred)
                 throw error
             } catch (error: Throwable) {
-                failLoad(checkNotNull(decision.key), deferred, error)
+                failLoad(key, deferred, error)
                 throw error
             }
-            if (document == null) {
-                finishUncachedLoad(checkNotNull(decision.key), deferred)
-                return null
-            }
-            when (val result = finishLoad(checkNotNull(decision.key), deferred, document)) {
+            when (result) {
                 is LoadResult.Fresh -> return result.document
                 LoadResult.Uncached, LoadResult.Stale -> continue
             }
@@ -184,7 +217,7 @@ internal class LyricsCacheCoordinator(
             cache.removeSongs(affected)
             pruneGenerations()
         }
-        invalidationEvents.emit(affected)
+        notifyInvalidated(affected)
     }
 
     fun clear() {
@@ -194,7 +227,7 @@ internal class LyricsCacheCoordinator(
     suspend fun clearAndInvalidate(extraSongIds: Collection<String> = emptyList()) {
         val affected = clearReturningAffected() + extraSongIds
         if (affected.isNotEmpty()) {
-            invalidationEvents.emit(affected)
+            notifyInvalidated(affected)
         }
     }
 

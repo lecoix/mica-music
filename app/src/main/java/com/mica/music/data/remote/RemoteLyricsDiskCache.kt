@@ -25,6 +25,18 @@ internal class RemoteLyricsDiskCache(
         )
     }
 
+    suspend fun putGuarded(
+        songId: String, revision: String, lyricsDataVersion: Int, document: LyricsDocument,
+        guard: suspend (() -> Unit) -> Unit,
+    ) {
+        if (document.lines.isEmpty()) return
+        storage.putGuarded(
+            key(songId, revision, lyricsDataVersion),
+            LyricsDocumentCodec.encode(document).toByteArray(Charsets.UTF_8),
+            guard,
+        )
+    }
+
     private fun key(songId: String, revision: String, lyricsDataVersion: Int): String =
         "remote-lyrics-disk-v1|$lyricsDataVersion|$songId|$revision"
 

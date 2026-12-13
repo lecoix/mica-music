@@ -5,7 +5,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,7 +60,7 @@ class LyricsHydrationCoordinator internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val prefetchScope: CoroutineScope? = null,
 ) {
-    val invalidations: SharedFlow<Set<String>>
+    val invalidations: Flow<Set<String>>
         get() = cache.invalidations
 
     /**
@@ -200,4 +204,22 @@ class LyricsHydrationCoordinator internal constructor(
             return if (rawRevision.endsWith(suffix)) rawRevision else rawRevision + suffix
         }
     }
+}
+
+/** Called on the UI dispatcher. Subscribe before starting the first load, including retry waits. */
+internal suspend fun Flow<Set<String>>.observeLyricsRefresh(
+    songId: String,
+    refresh: suspend (current: () -> Boolean) -> Unit,
+) = coroutineScope {
+    var generation = 0L
+    var loading: Job? = null
+    fun replace() {
+        val request = ++generation
+        loading?.cancel()
+        loading = launch { refresh { request == generation && isActive } }
+    }
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        collect { ids -> if (songId in ids) replace() }
+    }
+    replace()
 }

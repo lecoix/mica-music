@@ -104,7 +104,7 @@ private fun remoteTrackLyricsRevisionFromMatches(
             append(separator).append(sizeBytes)
         }
     }
-    return "lyrics-v1:" + sha256(material)
+    return "lyrics-v1:" + remoteRevisionDigest(material)
 }
 
 private val HEX_DIGITS = charArrayOf(
@@ -116,7 +116,7 @@ private val SHA256_THREAD_LOCAL = ThreadLocal.withInitial {
     MessageDigest.getInstance("SHA-256")
 }
 
-private fun sha256(value: String): String {
+internal fun remoteRevisionDigest(value: String): String {
     val digest = SHA256_THREAD_LOCAL.get()!!.run {
         reset()
         digest(value.toByteArray(Charsets.UTF_8))

@@ -23,7 +23,7 @@ internal sealed interface NotificationLyricsLoadState {
     data class Ready(val song: Song) : NotificationLyricsLoadState
     data object Loading : NotificationLyricsLoadState
     data object Absent : NotificationLyricsLoadState
-    data class Failed(val error: Throwable) : NotificationLyricsLoadState
+    data class Failed(val error: Throwable?) : NotificationLyricsLoadState
 }
 
 private data class LyricsLoadKey(
@@ -139,13 +139,8 @@ internal class NotificationLyricsSongCache(
                             )
                         val result = when (outcome) {
                             is LyricsHydrationResult.Settled -> outcome.toNotificationState(decoded)
-                            is LyricsHydrationResult.TransientUnavailable -> {
-                                if (outcome.error != null) {
-                                    NotificationLyricsLoadState.Failed(outcome.error)
-                                } else {
-                                    NotificationLyricsLoadState.Absent
-                                }
-                            }
+                            is LyricsHydrationResult.TransientUnavailable ->
+                                NotificationLyricsLoadState.Failed(outcome.error)
                         }
                         dispatch(key, result, launchedJob)
                     } catch (error: CancellationException) {

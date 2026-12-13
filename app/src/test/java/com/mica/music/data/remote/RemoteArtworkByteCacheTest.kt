@@ -12,6 +12,49 @@ import org.junit.Test
 
 class RemoteArtworkByteCacheTest {
     @Test
+    fun lateArtworkCannotReachOutputOrDiskAndUnrelatedChangesReuseTaggedArt() = runBlocking {
+        val directory = Files.createTempDirectory("mica-art-race").toFile()
+        try {
+            fun reopen() = RemoteArtworkByteCache(diskCache = RevisionedDiskCache(directory, 4096, 8))
+            val cache = reopen()
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val output = java.io.ByteArrayOutputStream()
+            var revision = 1L
+            val old = key().copy(catalogRevision = revision)
+            fun guard(key: RemoteArtworkCacheKey): suspend (() -> Unit) -> Unit = { publish ->
+                key.requirePublished(revision)
+                publish()
+            }
+            val late = async {
+                runCatching {
+                    output.write(cache.loadPublished(old, guard(old)) {
+                        entered.complete(Unit)
+                        release.await()
+                        byteArrayOf(1)
+                    })
+                }
+            }
+            entered.await()
+            revision++
+            val fresh = old.copy(catalogRevision = revision)
+            output.write(cache.loadPublished(fresh, guard(fresh)) { byteArrayOf(2) })
+            release.complete(Unit)
+            assertTrue(late.await().isFailure)
+            assertArrayEquals(byteArrayOf(2), output.toByteArray())
+            assertArrayEquals(byteArrayOf(2), reopen().getOrLoad(fresh) { error("disk miss") })
+            assertArrayEquals(byteArrayOf(3), reopen().getOrLoad(old) { byteArrayOf(3) })
+            val tagged = fresh.copy(catalogRevision = null, opaqueArtworkId = "tagged")
+            cache.loadPublished(tagged, guard(tagged)) { byteArrayOf(4) }
+            revision++
+            assertArrayEquals(byteArrayOf(4), reopen().loadPublished(tagged, guard(tagged)) { error("miss") })
+            assertTrue(runCatching { cache.loadPublished(tagged, { tagged.requirePublished(null) }) { byteArrayOf(5) } }.isFailure)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `same revisioned artwork key loads once`() = runBlocking {
         val cache = RemoteArtworkByteCache(maxBytes = 1024)
         val key = key()
@@ -66,7 +109,7 @@ class RemoteArtworkByteCacheTest {
         val original = key()
         val changedCredential = original.copy(credentialRevision = original.credentialRevision + 1)
         val changedConfig = original.copy(sourceConfigRevision = original.sourceConfigRevision + 1)
-        val changedCatalog = original.copy(catalogRevision = original.catalogRevision + 1)
+        val changedCatalog = original.copy(catalogRevision = checkNotNull(original.catalogRevision) + 1)
 
         cache.getOrLoad(original) { byteArrayOf(loads.incrementAndGet().toByte()) }
         cache.getOrLoad(changedCredential) { byteArrayOf(loads.incrementAndGet().toByte()) }

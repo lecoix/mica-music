@@ -15,6 +15,17 @@ class RemoteAutoSyncTest {
     )
 
     @Test
+    fun retryBudgetCountsInitialBatchAndTwoTargetedAttempts() {
+        assertTrue(remoteRetryAvailable(0, targeted = true))
+        assertFalse(remoteRetryAvailable(1, targeted = true))
+        assertTrue(remoteRetryAvailable(1, targeted = false))
+        assertFalse(remoteRetryAvailable(2, targeted = false))
+        assertTrue(RemoteAuthorizationException().syncFailure() == SyncFailure.AUTH)
+        assertTrue(java.net.SocketTimeoutException().syncFailure() == SyncFailure.TRANSIENT)
+        assertTrue(IllegalArgumentException().syncFailure() == SyncFailure.PERMANENT)
+    }
+
+    @Test
     fun neverSyncedAndStaleEnabledSourcesNeedAutomaticSync() {
         assertTrue(status(enabled, lastSyncAtMs = 0L).needsAutomaticSync(nowMs = 10_000L, staleAfterMs = 5_000L))
         assertTrue(status(enabled, lastSyncAtMs = 5_000L).needsAutomaticSync(nowMs = 10_000L, staleAfterMs = 5_000L))

@@ -81,19 +81,32 @@ class RemoteCatalogRepository internal constructor(
         ownerForLocked(sourceInstanceId)?.snapshot()
     }
 
+    internal suspend fun mediaIdsForSource(id: String): Set<String> =
+        trackDao.mediaTrackIds(id).mapTo(linkedSetOf()) { RemoteMediaIdCodec.encode(RemoteTrackRef(id, it)) }
+
+    // A null expectation means create-only. Manager edits must never fall back to insertion.
+    internal suspend fun commitSource(expected: RemoteSourceSnapshot?, next: RemoteSourceInstance) = mutex.withLock {
+        check(ownerForLocked(next.id)?.snapshot() == expected) { "Remote source changed during edit" }
+        upsertSourceLocked(next)
+    }
+
     suspend fun upsertSource(instance: RemoteSourceInstance): RemoteSourceSnapshot = mutex.withLock {
+        upsertSourceLocked(instance)
+    }
+
+    private suspend fun upsertSourceLocked(instance: RemoteSourceInstance): RemoteSourceSnapshot {
         val current = sourceDao.getById(instance.id)
         if (current == null) {
             val entity = instance.toEntity(configRevision = 1L)
             sourceDao.insert(entity)
-            return@withLock RemoteSourceOwner(instance).also { owners[instance.id] = it }.snapshot()
+            return RemoteSourceOwner(instance).also { owners[instance.id] = it }.snapshot()
         }
 
         require(current.type == instance.type.name) {
             "Remote source type cannot change for existing id=${instance.id}"
         }
         if (current.toRemoteSourceInstance() == instance) {
-            return@withLock ownerForEntityLocked(current).snapshot()
+            return ownerForEntityLocked(current).snapshot()
         }
 
         val owner = ownerForEntityLocked(current)
@@ -139,13 +152,25 @@ class RemoteCatalogRepository internal constructor(
             owner.replace(current.toRemoteSourceInstance())
             throw failure
         }
-        snapshot
+        return snapshot
+    }
+
+    internal suspend fun deleteSourceIfCurrent(expected: RemoteSourceSnapshot): Set<String> = mutex.withLock {
+        val id = expected.instance.id
+        check(ownerForLocked(id)?.snapshot() == expected) { "Remote source changed during deletion" }
+        val affected = mediaIdsForSource(id)
+        check(deleteSourceLocked(id))
+        affected
     }
 
     suspend fun deleteSource(sourceInstanceId: String): Boolean = mutex.withLock {
+        deleteSourceLocked(sourceInstanceId)
+    }
+
+    private suspend fun deleteSourceLocked(sourceInstanceId: String): Boolean {
         val persisted = sourceDao.getById(sourceInstanceId) ?: run {
             owners.remove(sourceInstanceId)
-            return@withLock false
+            return false
         }
         ownerForEntityLocked(persisted).invalidateOperations()
         folderRequests.remove(sourceInstanceId)?.valid = false
@@ -154,8 +179,9 @@ class RemoteCatalogRepository internal constructor(
         }
         check(deleted == 1) { "Remote source disappeared during deletion" }
         owners.remove(sourceInstanceId)
-        true
+        return true
     }
+
     suspend fun beginOperation(sourceInstanceId: String): RemoteOperationSnapshot? = mutex.withLock {
         ownerForLocked(sourceInstanceId)?.beginOperationSnapshot()
     }
@@ -567,13 +593,21 @@ class RemoteCatalogRepository internal constructor(
     internal suspend fun artworkCatalogRevisionIfPublishedForConfig(
         ref: RemoteArtworkRef,
         sourceConfigRevision: Long,
-    ): Long? = mutex.withLock {
-        val source = sourceDao.getById(ref.sourceInstanceId) ?: return@withLock null
+    ): Long? = mutex.withLock { artworkRevisionLocked(ref, sourceConfigRevision) }
+
+    internal suspend fun publishArtwork(key: RemoteArtworkCacheKey, publish: () -> Unit) = mutex.withLock {
+        val ref = RemoteArtworkRef(key.sourceInstanceId, key.opaqueArtworkId)
+        key.requirePublished(artworkRevisionLocked(ref, key.sourceConfigRevision))
+        publish()
+    }
+
+    private suspend fun artworkRevisionLocked(ref: RemoteArtworkRef, sourceConfigRevision: Long): Long? {
+        val source = sourceDao.getById(ref.sourceInstanceId) ?: return null
         if (
             !source.enabled ||
             source.configRevision != sourceConfigRevision
         ) {
-            return@withLock null
+            return null
         }
         val publishedCatalog =
             source.catalogConfigRevision == sourceConfigRevision &&
@@ -590,7 +624,7 @@ class RemoteCatalogRepository internal constructor(
             sourceConfigRevision,
             ref.opaqueArtworkId,
         )
-        source.catalogRevision.takeIf { publishedCatalog || managedSmbScope || selectedTrack }
+        return source.catalogRevision.takeIf { publishedCatalog || managedSmbScope || selectedTrack }
     }
 
     /**
@@ -621,6 +655,21 @@ class RemoteCatalogRepository internal constructor(
         trackDao.observeForEnabledSources().map { entities ->
             entities.map { it.toRemoteTrackSummary() }
         }
+
+    internal suspend fun requireCurrentLyrics(
+        status: RemoteSourceStatus,
+        ref: RemoteTrackRef,
+        expected: RemoteTrackSummary?,
+        publish: () -> Unit = {},
+    ) = mutex.withLock {
+        val source = sourceDao.getById(ref.sourceInstanceId)
+        check(source != null && source.enabled && source.configRevision == status.configRevision &&
+            source.catalogRevision == status.catalogRevision && source.credentialRef == status.instance.credentialRef
+        ) { "Remote lyrics source changed" }
+        // Selected SMB items can change without incrementing the full catalog revision.
+        check(find(listOf(ref))[ref] == expected) { "Remote lyrics track changed" }
+        publish()
+    }
 
     override suspend fun find(refs: List<RemoteTrackRef>): Map<RemoteTrackRef, RemoteTrackSummary> {
         if (refs.isEmpty()) return emptyMap()

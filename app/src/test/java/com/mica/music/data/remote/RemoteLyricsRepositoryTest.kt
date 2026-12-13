@@ -6,6 +6,8 @@ import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.remote.navidrome.NavidromeHttpExecutor
 import com.mica.music.data.remote.navidrome.NavidromeRequestFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import org.junit.After
@@ -56,6 +58,38 @@ class RemoteLyricsRepositoryTest {
     fun tearDown() {
         SharedLyricsMemoryCache.clear()
         database.close()
+    }
+
+    @Test
+    fun staleNetworkLyricsCannotPopulateDiskOrReplaceNewDocument() = runTest {
+        publishCatalog()
+        val directory = Files.createTempDirectory("mica-lyrics-race").toFile()
+        try {
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var calls = 0
+            val repo = repository(NavidromeHttpExecutor {
+                if (++calls == 1) {
+                    entered.complete(Unit)
+                    release.await()
+                    structuredResponse("Old")
+                } else structuredResponse("New")
+            }, RemoteLyricsDiskCache(directory))
+            val song = track.toPlaybackSong()
+            val old = async { repo.songWithLyrics(song) }
+            entered.await()
+            publishCatalog()
+            val fresh = repo.songWithLyrics(song)
+            release.complete(Unit)
+            assertFalse(old.await().lyricsLoaded)
+            assertEquals("New", fresh.lyricsDocument.lines.single().parts.single().text)
+            assertEquals(1, directory.listFiles()!!.size)
+            SharedLyricsMemoryCache.clear()
+            assertEquals(fresh, repo.songWithLyrics(song))
+            assertEquals(2, calls)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test

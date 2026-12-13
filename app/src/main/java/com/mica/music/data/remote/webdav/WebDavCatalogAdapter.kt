@@ -136,9 +136,13 @@ internal class WebDavSourceSync(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
+        expectedRevision: Long? = null,
     ): WebDavSyncResult {
         require(limit >= 0) { "limit must not be negative" }
         val session = beginSession(sourceInstanceId, advanceCatalogRefresh = true)
+        check(expectedRevision == null || session.operation.token.configRevision == expectedRevision) {
+            "Remote source changed before automatic sync"
+        }
         val reusableCatalog = catalogRepository.reusableCatalogIfCurrent(session.operation.token).orEmpty()
         ensureCurrent(session)
         val scan = if (limit == 0) ScanResult(emptyList(), 0, 0) else scan(session, limit, reusableCatalog)

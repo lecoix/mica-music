@@ -1,5 +1,9 @@
 package com.mica.music.data
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -14,6 +18,80 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LyricsDocumentMemoryCacheTest {
+
+    @Test
+    fun failedPublicationGuardDoesNotCacheOrStrandTheNextLoad() = runTest {
+        val cache = LyricsCacheCoordinator()
+        val old = async {
+            runCatching {
+                cache.load("a", "v1", 1, publishIfCurrent = {
+                    cache.load("a", "v2", 1) { document("new") }
+                    error("revision replaced")
+                }) { document("old") }
+            }
+        }
+        assertTrue(old.await().isFailure)
+        assertNull(cache.get("a", "v1", 1))
+        assertEquals(document("new"), cache.get("a", "v2", 1))
+        assertEquals(document("retry"), cache.load("a", "v1", 1) { document("retry") })
+    }
+
+    @Test
+    fun slowSubscriberDoesNotBlockWritersOrLoseUnrelatedIds() = runTest {
+        val cache = LyricsCacheCoordinator()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val delivered = CompletableDeferred<Set<String>>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            cache.invalidations.collect {
+                if (it == setOf("a")) {
+                    entered.complete(Unit)
+                    release.await()
+                } else delivered.complete(it)
+            }
+        }
+        cache.invalidateSongs(listOf("a"))
+        entered.await()
+        val writer = async(start = CoroutineStart.UNDISPATCHED) {
+            cache.invalidateSongs(listOf("b"))
+            cache.invalidateSongs(listOf("b", "c"))
+        }
+        assertTrue(writer.isCompleted)
+        release.complete(Unit)
+        assertEquals(setOf("b", "c"), delivered.await())
+    }
+
+    @Test
+    fun lateInitialLyricsCannotOverwriteReplacement() = runTest {
+        val cache = LyricsCacheCoordinator()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val finished = CompletableDeferred<Unit>()
+        val fresh = CompletableDeferred<Unit>()
+        val published = mutableListOf<String>()
+        var calls = 0
+        backgroundScope.launch {
+            cache.invalidations.observeLyricsRefresh("a") { current ->
+                if (++calls == 1) {
+                    withContext(NonCancellable) {
+                        entered.complete(Unit)
+                        release.await()
+                    }
+                    if (current()) published += "old"
+                    finished.complete(Unit)
+                } else {
+                    if (current()) published += "new"
+                    fresh.complete(Unit)
+                }
+            }
+        }
+        entered.await()
+        cache.invalidateSongs(listOf("a"))
+        fresh.await()
+        release.complete(Unit)
+        finished.await()
+        assertEquals(listOf("new"), published)
+    }
 
     @Test
     fun rubyPayloadCountsTowardTheCacheBudgetAcrossTenThousandSongs() {

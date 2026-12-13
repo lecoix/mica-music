@@ -12,6 +12,9 @@ internal class RevisionedDiskCache(
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
+    // Android file timestamps may have only second precision. Order live accesses explicitly.
+    private val recent = linkedMapOf<String, Long>()
+    private var accessSequence = 0L
 
     init {
         require(maxBytes >= 0L) { "Disk cache byte budget must be non-negative" }
@@ -25,46 +28,72 @@ internal class RevisionedDiskCache(
             file.delete()
             return@synchronized null
         }
-        file.setLastModified(nowMs())
+        touchLocked(file)
         bytes
     }
 
-    fun put(key: String, bytes: ByteArray) = synchronized(lock) {
-        runCatching {
-            if (maxEntries == 0 || bytes.size.toLong() > maxBytes) return@runCatching
-            if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) return@runCatching
+    fun put(key: String, bytes: ByteArray) = stage(key, bytes) { it() }
 
-            val target = fileFor(key)
-            val temp = File(directory, ".${target.name}.${System.nanoTime()}.tmp")
-            try {
+    suspend fun putGuarded(key: String, bytes: ByteArray, guard: suspend (() -> Unit) -> Unit) =
+        stage(key, bytes) { publish -> guard(publish) }
+
+    // The owner can revalidate after fsync without holding the catalog lock during the write.
+    private inline fun stage(key: String, bytes: ByteArray, guard: (() -> Unit) -> Unit) {
+        if (maxEntries == 0 || bytes.size.toLong() > maxBytes) return
+        val target = fileFor(key)
+        val temp = runCatching {
+            directory.mkdirs()
+            File.createTempFile(".mica-", ".tmp", directory)
+        }.getOrNull() ?: return
+        try {
+            runCatching {
                 FileOutputStream(temp).use { output ->
                     output.write(bytes)
                     output.fd.sync()
                 }
-                if (target.exists() && !target.delete()) return@runCatching
-                if (!temp.renameTo(target)) {
-                    temp.copyTo(target, overwrite = true)
-                    temp.delete()
+            }.getOrElse { return }
+            guard {
+                synchronized(lock) {
+                    runCatching {
+                        // Same directory on Android. A failed atomic replacement leaves the old entry intact.
+                        if (temp.renameTo(target)) {
+                            touchLocked(target)
+                            trimLocked()
+                        }
+                    }
                 }
-                target.setLastModified(nowMs())
-                trimLocked()
-            } finally {
-                if (temp.exists()) temp.delete()
             }
+        } finally {
+            temp.delete()
         }
     }
 
+    private fun touchLocked(file: File) {
+        file.setLastModified(nowMs())
+        recent.remove(file.name)
+        recent[file.name] = ++accessSequence
+        // One extra entry for the incoming file, even if another process removed files.
+        if (recent.size.toLong() > maxEntries.toLong() + 1) recent.remove(recent.keys.first())
+    }
+
     private fun trimLocked() {
-        val files = directory.listFiles()
-            .orEmpty()
-            .filter { it.isFile && it.name.endsWith(FILE_SUFFIX) }
-            .sortedWith(compareBy<File>({ it.lastModified() }, { it.name }))
-            .toMutableList()
+        val files = directory.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(FILE_SUFFIX) }
+        var count = files.size
         var totalBytes = files.sumOf(File::length)
-        while (files.isNotEmpty() && (files.size > maxEntries || totalBytes > maxBytes)) {
-            val victim = files.removeAt(0)
+        if (count <= maxEntries && totalBytes <= maxBytes) return
+        // Previously unopened entries precede this instance's touches. Stat each cold entry once.
+        val oldestFirst = files.map { file ->
+            val sequence = recent[file.name]
+            Triple(file, sequence != null, sequence ?: file.lastModified())
+        }.sortedWith(compareBy({ it.second }, { it.third }, { it.first.name }))
+        for ((victim, _) in oldestFirst) {
+            if (count <= maxEntries && totalBytes <= maxBytes) break
             val bytes = victim.length()
-            if (victim.delete()) totalBytes -= bytes
+            if (victim.delete()) {
+                recent.remove(victim.name)
+                totalBytes -= bytes
+                count--
+            }
         }
     }
 

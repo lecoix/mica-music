@@ -58,7 +58,7 @@ class EmbyProtocolTest {
         assertEquals(1, page.tracks.size)
         assertEquals("Artist", page.tracks[0].artist)
         assertEquals(72, page.tracks[0].durationSec)
-        assertEquals("track-1", page.tracks[0].artworkOpaqueId)
+        assertEquals(EmbyProtocol.primaryArtworkId("track-1", "v1"), page.tracks[0].artworkOpaqueId)
         assertTrue(requests.single().contains("IncludeItemTypes=Audio"))
         assertFalse(requests.single().contains(token))
         source.replace(source.snapshot().instance.copy(displayName = "Updated"))
@@ -130,10 +130,12 @@ class EmbyProtocolTest {
             ],"TotalRecordCount":3}"""
         }
         val page = EmbyCatalogClient(owner(), credentials, transport).beginSession().page(0, 3)
-        assertEquals("album-37", page.tracks[0].artworkOpaqueId)
+        assertEquals(EmbyProtocol.primaryArtworkId("album-37", "album-v1"), page.tracks[0].artworkOpaqueId)
         assertEquals("", page.tracks[1].artworkOpaqueId)
         assertEquals("", page.tracks[2].artworkOpaqueId)
         assertTrue(requests.single().contains("AlbumPrimaryImageTag"))
+        assertEquals(EmbyProtocol.artwork(owner().snapshot(), "album-37"),
+            EmbyProtocol.artwork(owner().snapshot(), page.tracks[0].artworkOpaqueId))
         assertFalse(requests.single().contains(token))
         assertTrue(EmbyProtocol.artwork(owner().snapshot(), page.tracks[0].artworkOpaqueId)
             .endsWith("/emby/Items/album-37/Images/Primary?maxWidth=800"))
@@ -146,7 +148,7 @@ class EmbyProtocolTest {
                 "ImageTags":{"Primary":"track-v1"},"AlbumPrimaryImageTag":"album-v1"}],"TotalRecordCount":1}"""
         }
         val page = EmbyCatalogClient(owner(), credentials, transport).beginSession().page(0, 1)
-        assertEquals("tone-1", page.tracks.single().artworkOpaqueId)
+        assertEquals(EmbyProtocol.primaryArtworkId("tone-1", "track-v1"), page.tracks.single().artworkOpaqueId)
         assertTrue(EmbyProtocol.artwork(owner().snapshot(), page.tracks.single().artworkOpaqueId)
             .endsWith("/emby/Items/tone-1/Images/Primary?maxWidth=800"))
     }
@@ -168,7 +170,7 @@ class EmbyProtocolTest {
         assertEquals("real-flac", embedded?.resourceId)
         assertEquals(28542419L, embedded?.sizeBytes)
         assertEquals("", page.tracks[1].artworkOpaqueId)
-        assertEquals("album-3", page.tracks[2].artworkOpaqueId)
+        assertEquals(EmbyProtocol.primaryArtworkId("album-3", "v1"), page.tracks[2].artworkOpaqueId)
         val request = EmbyArtworkRequestResolver({ source }, credentials)
             .resolve(RemoteArtworkRef("emby-1", page.tracks[0].artworkOpaqueId))!!
         assertEquals(28542419L, request.embeddedSizeBytes)

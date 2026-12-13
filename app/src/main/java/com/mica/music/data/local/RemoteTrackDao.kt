@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RemoteTrackDao {
+    @Query("SELECT opaqueTrackId FROM remote_tracks WHERE sourceInstanceId = :id " +
+        "UNION SELECT opaqueTrackId FROM remote_selected_tracks WHERE sourceInstanceId = :id")
+    suspend fun mediaTrackIds(id: String): List<String>
+
     @Query(
         "SELECT * FROM remote_tracks WHERE sourceInstanceId = :sourceInstanceId " +
             "ORDER BY catalogPosition ASC",

@@ -3,6 +3,7 @@ package com.mica.music.data.remote.emby
 import com.mica.music.data.remote.RemoteCredentialMaterial
 import com.mica.music.data.remote.RemoteCredentialSnapshot
 import com.mica.music.data.remote.RemoteSourceSnapshot
+import com.mica.music.data.remote.remoteRevisionDigest
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -34,8 +35,18 @@ internal object EmbyProtocol {
     fun stream(source: RemoteSourceSnapshot, itemId: String): String =
         url(source, "/emby/Audio/${encodePath(itemId)}/stream", mapOf("static" to "true"))
 
-    fun artwork(source: RemoteSourceSnapshot, itemId: String): String =
-        url(source, "/emby/Items/${encodePath(itemId)}/Images/Primary", mapOf("maxWidth" to "800"))
+    private val primaryPattern = Regex("emby-primary-v1:[0-9a-f]{64}:(.+)")
+
+    fun primaryArtworkId(itemId: String, tag: String): String =
+        "emby-primary-v1:${remoteRevisionDigest(tag)}:$itemId"
+
+    fun isTaggedPrimary(opaqueId: String): Boolean = primaryPattern.matches(opaqueId)
+
+    fun artwork(source: RemoteSourceSnapshot, itemId: String): String {
+        // Older catalogs persist the plain item ID. Only the local identity includes the tag.
+        val id = primaryPattern.matchEntire(itemId)?.groupValues?.get(1) ?: itemId
+        return url(source, "/emby/Items/${encodePath(id)}/Images/Primary", mapOf("maxWidth" to "800"))
+    }
 
     /** Emby exports music lyrics through its subtitle endpoint, including sidecar LRC. */
     fun lyricsSubtitle(source: RemoteSourceSnapshot, itemId: String, mediaSourceId: String, index: Int): String {

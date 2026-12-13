@@ -17,6 +17,12 @@ import com.mica.music.data.remote.smb.SmbSourceSync
 import com.mica.music.data.remote.smb.SmbSyncResult
 import java.net.URI
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -60,7 +66,18 @@ internal class RemoteSourceManager internal constructor(
         automaticSyncRequest = automaticSyncRequest,
     )
 
-    suspend fun statuses(): List<RemoteSourceStatus> = catalogRepository.sourceStatuses()
+    suspend fun statuses(): List<RemoteSourceStatus> = withContext(Dispatchers.IO) {
+        catalogRepository.sourceStatuses().map { status ->
+            val missing = try {
+                credentialStore.resolve(status.instance.credentialRef) == null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: IllegalStateException) {
+                true // Legacy backup restored without the corresponding Android Keystore key.
+            }
+            status.copy(authorizationRequired = missing)
+        }
+    }
 
     suspend fun createNavidrome(
         displayName: String,
@@ -81,14 +98,13 @@ internal class RemoteSourceManager internal constructor(
             credentialRef = credentialRef,
             enabled = enabled,
         )
-        credentialStore.put(
-            credentialRef,
+        commitCredential(
+            instance,
             RemoteCredentialMaterial.UsernamePassword(
                 username = normalizeUsername(username),
                 password = normalizePassword(password),
             ),
         )
-        catalogRepository.upsertSource(instance)
         if (instance.enabled) automaticSyncRequest()
         return instance
     }
@@ -111,28 +127,18 @@ internal class RemoteSourceManager internal constructor(
             credentialRef = credentialRef,
             enabled = enabled,
         )
-        credentialStore.put(credentialRef, RemoteCredentialMaterial.BearerToken("", apiKey.trim().also {
+        commitCredential(instance, RemoteCredentialMaterial.BearerToken("", apiKey.trim().also {
             require(it.isNotBlank()) { "Emby API Key must not be blank" }
         }))
-        catalogRepository.upsertSource(instance)
         if (enabled) automaticSyncRequest()
         return instance
     }
 
     suspend fun rotateEmbyApiKey(sourceInstanceId: String, apiKey: String): RemoteSourceInstance {
-        val current = requireSource(sourceInstanceId)
-        require(current.type == RemoteSourceType.EMBY) { "Source is not Emby" }
-        val ref = credentialRefProvider(current.id).trim()
-        require(ref.isNotBlank() && ref != current.credentialRef)
-        credentialStore.put(ref, RemoteCredentialMaterial.BearerToken("", apiKey.trim().also {
-            require(it.isNotBlank()) { "Emby API Key must not be blank" }
-        }))
-        val updated = current.copy(credentialRef = ref)
-        catalogRepository.upsertSource(updated)
-        credentialStore.delete(current.credentialRef)
-        invalidateSourceLyrics(current.id)
-        if (updated.enabled) automaticSyncRequest()
-        return updated
+        val expected = requireSnapshot(sourceInstanceId)
+        require(expected.instance.type == RemoteSourceType.EMBY) { "Source is not Emby" }
+        require(apiKey.isNotBlank()) { "Emby API Key must not be blank" }
+        return rotateCredential(expected, RemoteCredentialMaterial.BearerToken("", apiKey.trim()))
     }
 
     suspend fun createWebDav(
@@ -154,14 +160,13 @@ internal class RemoteSourceManager internal constructor(
             credentialRef = credentialRef,
             enabled = enabled,
         )
-        credentialStore.put(
-            credentialRef,
+        commitCredential(
+            instance,
             RemoteCredentialMaterial.UsernamePassword(
                 username = normalizeUsername(username),
                 password = normalizePassword(password),
             ),
         )
-        catalogRepository.upsertSource(instance)
         if (instance.enabled) automaticSyncRequest()
         return instance
     }
@@ -184,14 +189,13 @@ internal class RemoteSourceManager internal constructor(
             credentialRef = credentialRef,
             enabled = enabled,
         )
-        credentialStore.put(
-            credentialRef,
+        commitCredential(
+            instance,
             if (username.isBlank()) RemoteCredentialMaterial.Anonymous else RemoteCredentialMaterial.UsernamePassword(
                 username = normalizeUsername(username),
                 password = password,
             ),
         )
-        catalogRepository.upsertSource(instance)
 
         return instance
     }
@@ -201,47 +205,53 @@ internal class RemoteSourceManager internal constructor(
         endpoint: String,
         enabled: Boolean,
     ): RemoteSourceInstance {
-        val current = requireSource(sourceInstanceId)
+        val expected = requireSnapshot(sourceInstanceId)
+        val current = expected.instance
         require(current.type != RemoteSourceType.SMB || normalizeEndpoint(current.type, endpoint) == current.endpoint) { "更换 SMB 地址请添加新连接，以保留旧歌单的来源身份" }
         val updated = current.copy(
             displayName = normalizeDisplayName(displayName),
             endpoint = normalizeEndpoint(current.type, endpoint),
             enabled = enabled,
         )
-        catalogRepository.upsertSource(updated)
-        invalidateSourceLyrics(sourceInstanceId)
+        withContext(NonCancellable) {
+            catalogRepository.commitSource(expected, updated)
+            invalidateSourceLyrics(sourceInstanceId)
+        }
         if (updated.enabled && updated.type != RemoteSourceType.SMB) automaticSyncRequest()
         return updated
     }
 
     suspend fun setEnabled(sourceInstanceId: String, enabled: Boolean): RemoteSourceInstance {
-        val current = requireSource(sourceInstanceId)
+        val expected = requireSnapshot(sourceInstanceId)
+        val current = expected.instance
         if (current.enabled == enabled) return current
         val updated = current.copy(enabled = enabled)
-        catalogRepository.upsertSource(updated)
-        invalidateSourceLyrics(sourceInstanceId)
+        withContext(NonCancellable) {
+            catalogRepository.commitSource(expected, updated)
+            invalidateSourceLyrics(sourceInstanceId)
+        }
         if (updated.enabled && updated.type != RemoteSourceType.SMB) automaticSyncRequest()
         return updated
     }
 
     suspend fun deleteSource(sourceInstanceId: String) {
-        val current = requireSource(sourceInstanceId)
-        val mediaIds = catalogRepository.tracksForSource(sourceInstanceId)
-            .map(RemoteTrackSummary::mediaId)
-        check(catalogRepository.deleteSource(sourceInstanceId)) {
-            "Remote source disappeared during deletion"
+        val expected = requireSnapshot(sourceInstanceId)
+        withContext(NonCancellable) {
+            val mediaIds = catalogRepository.deleteSourceIfCurrent(expected)
+            SharedLyricsMemoryCache.invalidateSongs(mediaIds)
+            forgetSourceCatalogSyncLock(sourceInstanceId)
+            credentialStore.delete(expected.instance.credentialRef)
         }
-        SharedLyricsMemoryCache.invalidateSongs(mediaIds)
-        credentialStore.delete(current.credentialRef)
-        forgetSourceCatalogSyncLock(sourceInstanceId)
     }
+
     suspend fun rotateNavidromeCredentials(
         sourceInstanceId: String,
         username: String,
         password: String,
     ): RemoteSourceInstance {
-        val current = requireNavidromeSource(sourceInstanceId)
-        return rotateUsernamePasswordCredentials(current, username, password)
+        val expected = requireSnapshot(sourceInstanceId)
+        require(expected.instance.type == RemoteSourceType.NAVIDROME)
+        return rotateUsernamePasswordCredentials(expected, username, password)
     }
 
     suspend fun rotateWebDavCredentials(
@@ -249,29 +259,32 @@ internal class RemoteSourceManager internal constructor(
         username: String,
         password: String,
     ): RemoteSourceInstance {
-        val current = requireWebDavSource(sourceInstanceId)
-        return rotateUsernamePasswordCredentials(current, username, password)
+        val expected = requireSnapshot(sourceInstanceId)
+        require(expected.instance.type == RemoteSourceType.WEBDAV)
+        return rotateUsernamePasswordCredentials(expected, username, password)
     }
     suspend fun rotateSmbCredentials(
         sourceInstanceId: String,
         username: String,
         password: String,
     ): RemoteSourceInstance {
-        val current = requireSmbSource(sourceInstanceId)
-        return rotateUsernamePasswordCredentials(current, username, password)
+        val expected = requireSnapshot(sourceInstanceId)
+        require(expected.instance.type == RemoteSourceType.SMB)
+        return rotateUsernamePasswordCredentials(expected, username, password)
     }
     suspend fun syncSource(sourceInstanceId: String) {
-        syncSourceInternal(sourceInstanceId, bumpRevisionWhenUnchanged = true)
+        withSourceCatalogSyncLock(sourceInstanceId) { syncSourceLocked(sourceInstanceId, true) }
     }
 
-    private suspend fun syncSourceInternal(
+    private suspend fun syncSourceLocked(
         sourceInstanceId: String,
         bumpRevisionWhenUnchanged: Boolean,
+        expectedRevision: Long? = null,
     ) {
         when (requireSource(sourceInstanceId).type) {
-            RemoteSourceType.NAVIDROME -> syncNavidrome(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged)
-            RemoteSourceType.EMBY -> syncEmby(sourceInstanceId, EmbySourceSync.MAX_TRACKS, bumpRevisionWhenUnchanged)
-            RemoteSourceType.WEBDAV -> syncWebDav(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged)
+            RemoteSourceType.NAVIDROME -> syncNavidromeLocked(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged, expectedRevision)
+            RemoteSourceType.EMBY -> syncEmbyLocked(sourceInstanceId, EmbySourceSync.MAX_TRACKS, bumpRevisionWhenUnchanged, expectedRevision)
+            RemoteSourceType.WEBDAV -> syncWebDavLocked(sourceInstanceId, Int.MAX_VALUE, bumpRevisionWhenUnchanged, expectedRevision)
             RemoteSourceType.SMB -> error("SMB uses directory browsing; full-source sync is disabled")
         }
     }
@@ -279,21 +292,46 @@ internal class RemoteSourceManager internal constructor(
     suspend fun syncEnabledSourcesIfStale(
         nowMs: Long = System.currentTimeMillis(),
         staleAfterMs: Long,
+        only: RemoteSyncTarget? = null,
     ): RemoteAutoSyncResult {
-        val candidates = statuses().filter { it.needsAutomaticSync(nowMs, staleAfterMs) }
-        val failed = ArrayList<String>()
+        val candidates = if (only == null) catalogRepository.sourceStatuses()
+        else listOfNotNull(catalogRepository.sourceStatus(only.sourceId)).filter { it.syncTarget() == only }
+        val failed = mutableListOf<String>()
+        val retries = mutableListOf<RemoteSyncTarget>()
+        val auth = mutableListOf<String>()
+        var attempted = 0
         var succeeded = 0
-        candidates.forEach { status ->
-            runCatching { syncSourceInternal(status.instance.id, bumpRevisionWhenUnchanged = false) }
-                .onSuccess { succeeded += 1 }
-                .onFailure { failed += status.instance.id }
+        for (status in candidates) {
+            if (!status.needsAutomaticSync(nowMs, staleAfterMs)) continue
+            val target = status.syncTarget()
+            val id = target.sourceId
+            currentCoroutineContext().ensureActive()
+            try {
+                withSourceCatalogSyncLock(id) {
+                    val latest = catalogRepository.sourceStatus(id)
+                    if (latest?.syncTarget() != target || !latest.instance.enabled) return@withSourceCatalogSyncLock
+                    attempted++
+                    syncSourceLocked(id, bumpRevisionWhenUnchanged = false, expectedRevision = target.configRevision)
+                    succeeded++
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                val latest = catalogRepository.sourceStatus(id)
+                if (latest?.syncTarget() != target || !latest.instance.enabled) continue
+                when (error.syncFailure()) {
+                    SyncFailure.OBSOLETE -> continue
+                    SyncFailure.AUTH -> auth += id
+                    SyncFailure.TRANSIENT -> retries += target
+                    SyncFailure.PERMANENT -> Unit
+                }
+                failed += id
+            }
         }
-        return RemoteAutoSyncResult(
-            attempted = candidates.size,
-            succeeded = succeeded,
-            failedSourceIds = failed,
-        )
+        return RemoteAutoSyncResult(attempted, succeeded, failed, retries, auth)
     }
+
     suspend fun testConnection(sourceInstanceId: String) {
         val source = requireSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
@@ -322,87 +360,86 @@ internal class RemoteSourceManager internal constructor(
     suspend fun syncNavidrome(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
-    ): NavidromeSyncResult = syncNavidrome(
-        sourceInstanceId = sourceInstanceId,
-        limit = limit,
-        bumpRevisionWhenUnchanged = true,
-    )
+    ): NavidromeSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
+        syncNavidromeLocked(sourceInstanceId, limit, bumpRevisionWhenUnchanged = true)
+    }
 
-    private suspend fun syncNavidrome(
+    private suspend fun syncNavidromeLocked(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
-    ): NavidromeSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
+        expectedRevision: Long? = null,
+    ): NavidromeSyncResult {
         val source = requireNavidromeSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
         val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
-            .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
+        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
         val result = NavidromeSourceSync(
             catalogRepository = catalogRepository,
             credentialStore = credentialStore,
             executor = navidromeExecutor,
             requestFactory = navidromeRequestFactory,
-        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
+        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
         val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
         if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
             invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
         }
-        result
+        return result
     }
 
-    suspend fun syncEmby(sourceInstanceId: String, limit: Int = EmbySourceSync.MAX_TRACKS): EmbySyncResult =
-        syncEmby(sourceInstanceId, limit, bumpRevisionWhenUnchanged = true)
+    suspend fun syncEmby(
+        sourceInstanceId: String,
+        limit: Int = EmbySourceSync.MAX_TRACKS,
+    ): EmbySyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
+        syncEmbyLocked(sourceInstanceId, limit, bumpRevisionWhenUnchanged = true)
+    }
 
-    private suspend fun syncEmby(
+    private suspend fun syncEmbyLocked(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
-    ): EmbySyncResult =
-        withSourceCatalogSyncLock(sourceInstanceId) {
-            val source = requireSource(sourceInstanceId)
-            require(source.type == RemoteSourceType.EMBY && source.enabled) { "Emby source is unavailable" }
-            val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-            val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
-                .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
-            val result = EmbySourceSync(catalogRepository, credentialStore)
-                .sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
-            val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-            if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
-                invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
-            }
-            result
+        expectedRevision: Long? = null,
+    ): EmbySyncResult {
+        val source = requireSource(sourceInstanceId)
+        require(source.type == RemoteSourceType.EMBY && source.enabled) { "Emby source is unavailable" }
+        val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
+        val result = EmbySourceSync(catalogRepository, credentialStore)
+            .sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
+        val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
+        if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
+            invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
         }
+        return result
+    }
 
     suspend fun syncWebDav(
         sourceInstanceId: String,
         limit: Int = Int.MAX_VALUE,
-    ): WebDavSyncResult = syncWebDav(
-        sourceInstanceId = sourceInstanceId,
-        limit = limit,
-        bumpRevisionWhenUnchanged = true,
-    )
+    ): WebDavSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
+        syncWebDavLocked(sourceInstanceId, limit, bumpRevisionWhenUnchanged = true)
+    }
 
-    private suspend fun syncWebDav(
+    private suspend fun syncWebDavLocked(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
-    ): WebDavSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
+        expectedRevision: Long? = null,
+    ): WebDavSyncResult {
         val source = requireWebDavSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
         val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
-        val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
-            .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
+        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
         val result = WebDavSourceSync(
             catalogRepository = catalogRepository,
             credentialStore = credentialStore,
             metadataProbe = fileMetadataProbe,
-        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged)
+        ).sync(sourceInstanceId, limit, bumpRevisionWhenUnchanged, expectedRevision)
         val afterRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
         if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
             invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
         }
-        result
+        return result
     }
 
     suspend fun syncSmb(
@@ -411,8 +448,7 @@ internal class RemoteSourceManager internal constructor(
     ): SmbSyncResult = withSourceCatalogSyncLock(sourceInstanceId) {
         val source = requireSmbSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
-        val previousMediaIds = catalogRepository.tracksForSource(sourceInstanceId)
-            .mapTo(linkedSetOf(), RemoteTrackSummary::mediaId)
+        val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
         val result = SmbSourceSync(
             catalogRepository = catalogRepository,
             credentialStore = credentialStore,
@@ -438,37 +474,73 @@ internal class RemoteSourceManager internal constructor(
         }
     }
 
+    private suspend fun requireSnapshot(id: String) =
+        requireNotNull(catalogRepository.sourceSnapshot(id)) { "Unknown remote source" }
+
     private suspend fun rotateUsernamePasswordCredentials(
-        current: RemoteSourceInstance,
+        expected: RemoteSourceSnapshot,
         username: String,
         password: String,
     ): RemoteSourceInstance {
-        val nextCredentialRef = credentialRefProvider(current.id).trim()
-        require(nextCredentialRef.isNotBlank()) { "Generated credentialRef must not be blank" }
-        require(nextCredentialRef != current.credentialRef) {
-            "Credential rotation must allocate a new credentialRef"
-        }
-        credentialStore.put(
-            nextCredentialRef,
-            if (current.type == RemoteSourceType.SMB && username.isBlank()) RemoteCredentialMaterial.Anonymous else RemoteCredentialMaterial.UsernamePassword(
-                username = normalizeUsername(username),
-                password = if (current.type == RemoteSourceType.SMB) password else normalizePassword(password),
-            ),
+        val smb = expected.instance.type == RemoteSourceType.SMB
+        val material = if (smb && username.isBlank()) RemoteCredentialMaterial.Anonymous
+        else RemoteCredentialMaterial.UsernamePassword(
+            normalizeUsername(username), if (smb) password else normalizePassword(password),
         )
-        val updated = current.copy(credentialRef = nextCredentialRef)
-        catalogRepository.upsertSource(updated)
-        credentialStore.delete(current.credentialRef)
-        invalidateSourceLyrics(current.id)
+        return rotateCredential(expected, material)
+    }
+
+    private suspend fun rotateCredential(
+        expected: RemoteSourceSnapshot,
+        material: RemoteCredentialMaterial,
+    ): RemoteSourceInstance {
+        val current = expected.instance
+        val ref = credentialRefProvider(current.id).trim()
+        require(ref.isNotBlank() && ref != current.credentialRef)
+        val updated = current.copy(credentialRef = ref)
+        commitCredential(updated, material, expected)
         if (updated.enabled && updated.type != RemoteSourceType.SMB) automaticSyncRequest()
         return updated
     }
+
+    private val credentialWrites = Mutex()
+
+    private suspend fun commitCredential(
+        next: RemoteSourceInstance,
+        material: RemoteCredentialMaterial,
+        expected: RemoteSourceSnapshot? = null,
+    ) = credentialWrites.withLock {
+        val ref = next.credentialRef
+        check(credentialStore.resolve(ref) == null && catalogRepository.sources().none { it.credentialRef == ref })
+        var committed = false
+        try {
+            credentialStore.put(ref, material)
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                catalogRepository.commitSource(expected, next)
+                committed = true
+                if (expected != null) {
+                    try {
+                        invalidateSourceLyrics(next.id)
+                    } finally {
+                        credentialStore.delete(expected.instance.credentialRef)
+                    }
+                }
+            }
+        } catch (failure: Throwable) {
+            if (!committed) withContext(NonCancellable) {
+                runCatching { credentialStore.delete(ref) }.onFailure { failure.addSuppressed(it) }
+            }
+            throw failure
+        }
+    }
+
     private suspend fun invalidateSourceLyrics(
         sourceInstanceId: String,
         additionalMediaIds: Collection<String> = emptyList(),
     ) {
         val mediaIds = additionalMediaIds.toMutableSet()
-        catalogRepository.tracksForSource(sourceInstanceId)
-            .mapTo(mediaIds, RemoteTrackSummary::mediaId)
+        mediaIds.addAll(catalogRepository.mediaIdsForSource(sourceInstanceId))
         SharedLyricsMemoryCache.invalidateSongs(mediaIds)
     }
 

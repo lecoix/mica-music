@@ -2,16 +2,20 @@ package com.mica.music.data.remote
 
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 internal data class RemoteArtworkCacheKey(
     val sourceInstanceId: String,
     val sourceConfigRevision: Long,
-    val catalogRevision: Long = 0L,
+    // Null only for immutable, tag-qualified resources. Still require a published reference.
+    val catalogRevision: Long? = 0L,
+    val validationWindow: Long = 0L,
     val credentialRevision: Long,
     val opaqueArtworkId: String,
-)
+) {
+    fun requirePublished(current: Long?) {
+        check(current != null && (catalogRevision == null || current == catalogRevision))
+    }
+}
 
 /**
  * Bounded in-process cache for authenticated remote artwork bytes.
@@ -24,7 +28,7 @@ internal class RemoteArtworkByteCache(
     private val maxBytes: Long = DEFAULT_MAX_BYTES,
     private val diskCache: RevisionedDiskCache? = null,
 ) {
-    private val lock = Mutex()
+    private val lock = Any()
     private val entries = LinkedHashMap<RemoteArtworkCacheKey, ByteArray>(16, 0.75f, true)
     private val inFlight = mutableMapOf<RemoteArtworkCacheKey, CompletableDeferred<ByteArray>>()
     private var residentBytes = 0L
@@ -33,16 +37,26 @@ internal class RemoteArtworkByteCache(
         require(maxBytes >= 0L) { "Remote artwork cache budget must be non-negative" }
     }
 
+    suspend fun loadPublished(
+        key: RemoteArtworkCacheKey,
+        guard: suspend (() -> Unit) -> Unit,
+        loader: suspend () -> ByteArray,
+    ): ByteArray {
+        val bytes = getOrLoad(key, guard, loader)
+        // RAM/disk hits and followers of a shared request need their own output check.
+        guard {}
+        return bytes
+    }
+
     suspend fun getOrLoad(
         key: RemoteArtworkCacheKey,
+        guard: suspend (() -> Unit) -> Unit = { it() },
         loader: suspend () -> ByteArray,
     ): ByteArray {
         var ownsLoad = false
-        val pending = lock.withLock {
-            entries[key]?.let { cached ->
-                return cached
-            }
-            inFlight[key]?.let { return@withLock it }
+        val pending = synchronized(lock) {
+            entries[key]?.let { return it }
+            inFlight[key]?.let { return@synchronized it }
             CompletableDeferred<ByteArray>().also { created ->
                 inFlight[key] = created
                 ownsLoad = true
@@ -51,30 +65,25 @@ internal class RemoteArtworkByteCache(
         if (!ownsLoad) return pending.await()
 
         return try {
-            diskCache?.get(key.diskKey())?.takeIf(ByteArray::isNotEmpty)?.let { cached ->
-                lock.withLock {
+            val bytes = diskCache?.get(key.diskKey())?.takeIf(ByteArray::isNotEmpty) ?: run {
+                guard {}
+                val loaded = loader()
+                if (loaded.isEmpty()) throw IOException("Remote artwork payload is empty")
+                guard {}
+                diskCache?.putGuarded(key.diskKey(), loaded, guard)
+                loaded
+            }
+            guard {
+                synchronized(lock) {
+                    cacheLocked(key, bytes)
                     inFlight.remove(key)
-                    cacheLocked(key, cached)
-                    pending.complete(cached)
                 }
-                return cached
             }
-            val loaded = loader()
-            if (loaded.isEmpty()) {
-                throw IOException("Remote artwork payload is empty")
-            }
-            diskCache?.put(key.diskKey(), loaded)
-            lock.withLock {
-                inFlight.remove(key)
-                cacheLocked(key, loaded)
-                pending.complete(loaded)
-            }
-            loaded
+            pending.complete(bytes)
+            bytes
         } catch (failure: Throwable) {
-            lock.withLock {
-                inFlight.remove(key)
-                pending.completeExceptionally(failure)
-            }
+            synchronized(lock) { inFlight.remove(key) }
+            pending.completeExceptionally(failure)
             throw failure
         }
     }
@@ -100,6 +109,6 @@ internal class RemoteArtworkByteCache(
     }
 
     private fun RemoteArtworkCacheKey.diskKey(): String =
-        "remote-art-v1|$sourceInstanceId|$sourceConfigRevision|$catalogRevision|" +
+        "remote-art-v2|$validationWindow|$sourceInstanceId|$sourceConfigRevision|$catalogRevision|" +
             "$credentialRevision|$opaqueArtworkId"
 }

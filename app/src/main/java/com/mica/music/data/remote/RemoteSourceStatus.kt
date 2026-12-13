@@ -8,4 +8,5 @@ data class RemoteSourceStatus(
     val catalogConfigRevision: Long,
     val lastSyncAtMs: Long,
     val trackCount: Int,
+    val authorizationRequired: Boolean = false,
 )

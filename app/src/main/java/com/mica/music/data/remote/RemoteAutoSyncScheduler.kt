@@ -2,7 +2,10 @@ package com.mica.music.data.remote
 
 import android.content.Context
 import android.os.Build
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.await
+import androidx.work.workDataOf
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -18,6 +21,11 @@ internal object RemoteAutoSyncScheduler {
     private const val PERIOD_HOURS = 6L
     private const val PERIODIC_WORK_NAME = "remote-music-periodic-sync"
     private const val STARTUP_WORK_NAME = "remote-music-startup-sync"
+
+    private const val RETRY_TAG = "remote-music-retry"
+    const val SOURCE_ID = "sourceId"
+    const val CONFIG_REVISION = "configRevision"
+    const val LAST_SYNC = "lastSyncAtMs"
 
     private val networkConstraints = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -58,8 +66,27 @@ internal object RemoteAutoSyncScheduler {
         workManagerOrNull(context)?.let { workManager ->
             workManager.cancelUniqueWork(PERIODIC_WORK_NAME)
             workManager.cancelUniqueWork(STARTUP_WORK_NAME)
+            workManager.cancelAllWorkByTag(RETRY_TAG)
         }
     }
+
+    suspend fun scheduleRetry(context: Context, target: RemoteSyncTarget) {
+        if (!RemoteAutoSyncPreferences.enabled(context)) return
+        val request = OneTimeWorkRequestBuilder<RemoteAutoSyncWorker>()
+            .setConstraints(networkConstraints)
+            .addTag(RETRY_TAG)
+            .setInputData(workDataOf(
+                SOURCE_ID to target.sourceId,
+                CONFIG_REVISION to target.configRevision,
+                LAST_SYNC to target.lastSyncAtMs,
+            ))
+            .setInitialDelay(30, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 60, TimeUnit.SECONDS)
+            .build()
+        val name = "$RETRY_TAG-${target.sourceId}-${target.configRevision}-${target.lastSyncAtMs}"
+        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request).await()
+    }
+
     private fun requestCatchUp(workManager: WorkManager) {
         val request = OneTimeWorkRequestBuilder<RemoteAutoSyncWorker>()
             .setConstraints(networkConstraints)

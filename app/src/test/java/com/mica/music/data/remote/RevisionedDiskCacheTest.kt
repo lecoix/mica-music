@@ -8,6 +8,41 @@ import org.junit.Test
 
 class RevisionedDiskCacheTest {
     @Test
+    fun tiedFileTimestampsStillEvictTheLeastRecentlyUsedEntry() {
+        val directory = Files.createTempDirectory("mica-coarse-time").toFile()
+        try {
+            val cache = RevisionedDiskCache(directory, 32, 2) { 1_000L }
+            cache.put("a", byteArrayOf(1))
+            cache.put("b", byteArrayOf(2))
+            assertArrayEquals(byteArrayOf(1), cache.get("a"))
+            cache.put("c", byteArrayOf(3))
+            assertNull(cache.get("b"))
+            assertArrayEquals(byteArrayOf(3), cache.get("c"))
+            assertArrayEquals(byteArrayOf(1), cache.get("a"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun staleStagedFileCannotReplaceNewerBytes() = kotlinx.coroutines.runBlocking {
+        val directory = Files.createTempDirectory("mica-stale-stage").toFile()
+        try {
+            val disk = RevisionedDiskCache(directory, 1024, 8)
+            var revision = 1
+            disk.putGuarded("a", byteArrayOf(1)) { publish ->
+                revision++
+                disk.put("a", byteArrayOf(2))
+                if (revision == 1) publish()
+            }
+            assertArrayEquals(byteArrayOf(2), disk.get("a"))
+            assertEquals(1, directory.listFiles()!!.size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `cache survives a new cache instance and revision key changes miss`() {
         val directory = Files.createTempDirectory("mica-remote-cache").toFile()
         try {

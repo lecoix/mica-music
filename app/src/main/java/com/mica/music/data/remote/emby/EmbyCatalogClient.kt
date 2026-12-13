@@ -1,5 +1,6 @@
 package com.mica.music.data.remote.emby
 
+import com.mica.music.data.remote.RemoteAuthorizationException
 import com.mica.music.data.remote.RemoteCredentialSnapshot
 import com.mica.music.data.remote.RemoteOperationSnapshot
 import com.mica.music.data.remote.RemoteSourceOwner
@@ -27,7 +28,7 @@ internal class OkHttpEmbyJsonTransport(
         val request = Request.Builder().url(url).header(EmbyProtocol.TOKEN_HEADER, apiKey)
             .header("Accept", "application/json").get().build()
         client.newCall(request).execute().use { response ->
-            if (response.code in listOf(401, 403)) throw IOException("Emby authentication failed (${response.code})")
+            if (response.code in listOf(401, 403)) throw RemoteAuthorizationException()
             if (!response.isSuccessful) throw IOException("Emby HTTP ${response.code}")
             val body = response.body ?: throw IOException("Emby response has no body")
             if (body.contentLength() > maxResponseBytes) throw IOException("Emby page is too large")
@@ -65,7 +66,7 @@ internal class EmbyCatalogClient(
             "Emby source is unavailable"
         }
         val credential = credentials.resolve(operation.source.instance.credentialRef)
-            ?: throw IOException("Emby credentials are missing")
+            ?: throw RemoteAuthorizationException()
         EmbyProtocol.apiKey(credential)
         check(owner.isCurrent(operation.token)) { "Emby source was modified" }
         return Session(owner, operation, credential, transport)
@@ -112,8 +113,8 @@ internal class EmbyCatalogClient(
                 val audioStream = source?.audioStream()
                 val suffix = path.substringAfterLast('.', "").takeIf { it.length in 1..8 }.orEmpty()
                 val albumId = item.optString("AlbumId")
-                val hasTrackArtwork = item.optJSONObject("ImageTags")?.optString("Primary").orEmpty().isNotBlank()
-                val hasAlbumArtwork = item.optString("AlbumPrimaryImageTag").isNotBlank()
+                val trackTag = item.optJSONObject("ImageTags")?.optString("Primary").orEmpty()
+                val albumTag = item.optString("AlbumPrimaryImageTag")
                 // Emby can expose a real embedded picture only as a media stream,
                 // without publishing ImageTags.Primary or AlbumPrimaryImageTag.
                 val hasEmbeddedPicture = source?.optJSONArray("MediaStreams")?.let { streams ->
@@ -123,8 +124,8 @@ internal class EmbyCatalogClient(
                 } == true
                 val sizeBytes = source?.optLong("Size", 0L)?.coerceAtLeast(0L) ?: 0L
                 val artworkId = when {
-                    hasTrackArtwork -> id
-                    hasAlbumArtwork && albumId.isNotBlank() -> albumId
+                    trackTag.isNotBlank() -> EmbyProtocol.primaryArtworkId(id, trackTag)
+                    albumTag.isNotBlank() && albumId.isNotBlank() -> EmbyProtocol.primaryArtworkId(albumId, albumTag)
                     hasEmbeddedPicture && sizeBytes > 0L ->
                         RemoteEmbeddedArtworkIdCodec.encode(id, source?.optString("ETag").orEmpty(), sizeBytes)
                     else -> ""

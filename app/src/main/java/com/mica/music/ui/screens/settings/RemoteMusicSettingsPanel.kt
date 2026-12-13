@@ -486,7 +486,9 @@ private fun buildSourceSubtitle(status: RemoteSourceStatus): String {
         RemoteSourceType.SMB -> "SMB"
         RemoteSourceType.EMBY -> "Emby"
     }
-    val syncLabel = if (status.lastSyncAtMs > 0L) {
+    val syncLabel = if (status.authorizationRequired) {
+        "请更新登录信息以重新授权"
+    } else if (status.lastSyncAtMs > 0L) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(status.lastSyncAtMs))
     } else {
         "尚未同步"

@@ -19,6 +19,8 @@ import com.mica.music.data.remote.webdav.WebDavLyricsLoader
 import com.mica.music.data.remote.webdav.WebDavStreamRequestResolver
 import com.mica.music.util.DiagnosticLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** On-demand remote lyric hydration. Remote catalog synchronization never downloads lyric payloads. */
 class RemoteLyricsRepository internal constructor(
@@ -126,17 +128,23 @@ class RemoteLyricsRepository internal constructor(
                 append(effectivePriority.joinToString(",") { it.name })
             }
         }
+        suspend fun current(publish: () -> Unit = {}) =
+            catalogRepository.requireCurrentLyrics(status, ref, persistedTrack, publish)
         val document = try {
             SharedLyricsMemoryCache.load(
                 songId = song.id,
                 revision = revision,
                 lyricsDataVersion = REMOTE_LYRICS_DATA_VERSION,
                 isPrefetch = isPrefetch,
+                publishIfCurrent = ::current,
             ) {
-                if (persistentRevisionReady) {
-                    persistentCache?.get(song.id, revision, REMOTE_LYRICS_DATA_VERSION)?.let {
-                        return@load it
+                current()
+                if (persistentRevisionReady && persistentCache != null) {
+                    val cached = withContext(Dispatchers.IO) {
+                        persistentCache.get(song.id, revision, REMOTE_LYRICS_DATA_VERSION)
                     }
+                    if (cached != null) return@load cached
+                    current()
                 }
                 val loaded = when (status.instance.type) {
                     RemoteSourceType.NAVIDROME -> navidromeLoader.load(targetSong)
@@ -149,11 +157,14 @@ class RemoteLyricsRepository internal constructor(
                         smbLoader?.load(targetSong, effectivePriority) ?: LyricsDocument()
                     }
                 }
-                if (persistentRevisionReady) {
-                    persistentCache?.put(song.id, revision, REMOTE_LYRICS_DATA_VERSION, loaded)
+                if (persistentRevisionReady && persistentCache != null) {
+                    current()
+                    withContext(Dispatchers.IO) {
+                        persistentCache.putGuarded(song.id, revision, REMOTE_LYRICS_DATA_VERSION, loaded, ::current)
+                    }
                 }
                 loaded
-            }
+            }.also { current() }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {

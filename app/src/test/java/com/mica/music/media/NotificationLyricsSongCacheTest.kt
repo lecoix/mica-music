@@ -337,7 +337,7 @@ class NotificationLyricsSongCacheTest {
         scope.advanceUntilIdle()
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertTrue(firstResult is NotificationLyricsLoadState.Absent)
+        assertTrue(firstResult is NotificationLyricsLoadState.Failed)
         assertEquals(
             null,
             SharedLyricsMemoryCache.get(spec.songId, spec.lyricsRevision, spec.lyricsDataVersion),

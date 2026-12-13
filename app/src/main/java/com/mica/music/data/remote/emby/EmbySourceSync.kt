@@ -62,10 +62,14 @@ internal class EmbySourceSync(
         sourceInstanceId: String,
         limit: Int,
         bumpRevisionWhenUnchanged: Boolean,
+        expectedRevision: Long? = null,
     ): EmbySyncResult {
         val owner = repository.sourceOwner(sourceInstanceId) ?: throw IOException("Unknown Emby source")
         val session = EmbyCatalogClient(owner, credentials, transport)
             .beginSession(advanceCatalogRefresh = true)
+        check(expectedRevision == null || session.operation.token.configRevision == expectedRevision) {
+            "Remote source changed before automatic sync"
+        }
         require(limit > 0) { "Emby catalog limit must be positive" }
         val hardCap = minOf(limit, MAX_TRACKS)
         val tracks = ArrayList<RemoteTrackSummary>(minOf(hardCap, pageSize))
