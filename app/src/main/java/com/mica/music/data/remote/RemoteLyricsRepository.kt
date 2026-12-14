@@ -110,7 +110,8 @@ class RemoteLyricsRepository internal constructor(
             ?.takeIf(String::isNotBlank)
             ?: persistedTrack?.contentRevision.orEmpty()
         val persistentRevisionReady =
-            status.instance.type != RemoteSourceType.SMB || persistedTrack?.lyricsRevision?.isNotBlank() == true
+            (status.instance.type != RemoteSourceType.SMB && status.instance.type != RemoteSourceType.WEBDAV) ||
+                persistedTrack?.lyricsRevision?.isNotBlank() == true
         val revision = buildString {
             append("remote-lyrics-v2:")
             append(status.instance.type.name)

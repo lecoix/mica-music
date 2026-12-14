@@ -83,4 +83,24 @@ class RemoteSourceOwner(
         operationGeneration += 1L
         RemoteSourceSnapshot(instance, configRevision, operationGeneration)
     }
+
+    /**
+     * Restores the persisted source definition and persisted [persistedConfigRevision] after a Room
+     * transaction rollback, while still advancing [operationGeneration] and
+     * [catalogRefreshGeneration] so tokens minted before or during the failed edit remain fenced
+     * out and fresh tokens minted afterwards match Room's `configRevision`.
+     */
+    internal fun restoreAfterFailedCommit(
+        persisted: RemoteSourceInstance,
+        persistedConfigRevision: Long,
+    ): RemoteSourceSnapshot = synchronized(lock) {
+        require(persisted.id == instance.id) { "RemoteSourceOwner cannot change source identity" }
+        require(persisted.type == instance.type) { "RemoteSourceOwner cannot change source type" }
+        require(persistedConfigRevision >= 1L) { "persistedConfigRevision must be positive" }
+        instance = persisted
+        configRevision = persistedConfigRevision
+        operationGeneration += 1L
+        catalogRefreshGeneration += 1L
+        RemoteSourceSnapshot(instance, configRevision, operationGeneration)
+    }
 }

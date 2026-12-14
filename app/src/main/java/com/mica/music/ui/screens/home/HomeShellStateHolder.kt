@@ -60,8 +60,15 @@ internal class HomeShellStateHolder(
         return mergeLibrarySearchResults(local, remoteMatches)
     }
 
-    fun sortedRemoteSongs(sort: RemoteSongSort): List<Song> =
-        SongSorter.sort(remoteSongs, sort.field, sort.direction)
+    fun sortedRemoteSongs(
+        sort: RemoteSongSort,
+        prebuiltOrder: RemoteSortedOrder? = null,
+    ): List<Song> {
+        if (prebuiltOrder != null && prebuiltOrder.sort == sort) {
+            return prebuiltOrder.project(remoteSongs)
+        }
+        return SongSorter.sort(remoteSongs, sort.field, sort.direction)
+    }
 
     fun customOrderLock(requested: SongSortField, current: SongSortField, locked: Boolean): Boolean? =
         if (requested == SongSortField.CUSTOM) current == SongSortField.CUSTOM && !locked else null
@@ -135,6 +142,57 @@ internal class RemoteSongSearchIndex(songs: List<Song>, private val locale: Loca
     private val index = LibraryBrowse.searchIndex(songs, locale)
 
     fun search(query: String): List<Song> = LibraryBrowse.search(index, query.trim().lowercase(locale))
+}
+
+/**
+ * Caches remote catalog sort permutation across play-statistics ticks.
+ *
+ * Remote sort fields ([REMOTE_SONG_SORT_FIELDS]) depend exclusively on static catalog metadata,
+ * never on `playCount` / `lastPlayedAtMs` / `totalListenSeconds`. Keying this order by
+ * [RemoteSongList.metadataRevision] + [RemoteSongSort] lets live stats ticks project the updated
+ * [RemoteSongList] in `O(1)` without re-running `O(N log N)` `SongSorter.sort` on 10,000 tracks.
+ */
+internal class RemoteSortedOrder(
+    songs: List<Song>,
+    val sort: RemoteSongSort,
+) {
+    private val sortedAtBuild: List<Song> = SongSorter.sort(songs, sort.field, sort.direction)
+    private val sortedPositions: IntArray? = (songs as? RemoteSongList)?.let { remote ->
+        val positions = IntArray(sortedAtBuild.size) { index ->
+            remote.positionOf(sortedAtBuild[index].id) ?: -1
+        }
+        positions.takeIf { arr -> arr.all { it >= 0 } }
+    }
+
+    fun project(currentSongs: List<Song>): List<Song> {
+        val positions = sortedPositions
+        if (currentSongs is RemoteSongList && positions != null && currentSongs.size == positions.size) {
+            return ProjectedRemoteSongList(currentSongs, positions)
+        }
+        if (currentSongs === sortedAtBuild || currentSongs.isEmpty()) return sortedAtBuild
+        val byId = currentSongs.associateBy(Song::id)
+        if (byId.size != sortedAtBuild.size) {
+            return SongSorter.sort(currentSongs, sort.field, sort.direction)
+        }
+        return sortedAtBuild.map { song -> byId[song.id] ?: song }
+    }
+}
+
+private class ProjectedRemoteSongList(
+    private val source: RemoteSongList,
+    private val sortedPositions: IntArray,
+) : AbstractList<Song>(), RandomAccess {
+    override val size: Int get() = sortedPositions.size
+    override fun get(index: Int): Song = source[sortedPositions[index]]
+
+    override fun equals(other: Any?): Boolean =
+        if (other is ProjectedRemoteSongList) {
+            sortedPositions === other.sortedPositions && source == other.source
+        } else {
+            super.equals(other)
+        }
+
+    override fun hashCode(): Int = 31 * System.identityHashCode(sortedPositions) + source.hashCode()
 }
 
 internal fun mergeLibrarySearchResults(localResults: List<Song>, remoteResults: List<Song>): List<Song> =

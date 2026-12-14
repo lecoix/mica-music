@@ -15,6 +15,7 @@ import com.mica.music.data.scanner.ScanResult
 import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -129,6 +130,10 @@ class LoudnessScanFencingTest {
             val persistedB = db.songDao().getById("song-b")!!
             assertNull(persistedA.loudnessIntegratedLufs)
             assertEquals(-16.0f, persistedB.loudnessIntegratedLufs)
+            val revisionBeforeIdempotentRecommit = library.queueMetadataRevision
+            assertTrue(library.commitLoudnessAnalysis(songB.id, validAnalysisB))
+            assertEquals(revisionBeforeIdempotentRecommit, library.queueMetadataRevision)
+            assertEquals(-16.0f, db.songDao().getById(songB.id)!!.loudnessIntegratedLufs)
 
             // Pause another stale loudness commit, clear the library, and verify neither Room nor memory resurrects it.
             val beforeClearReady = CompletableDeferred<Unit>()
@@ -223,6 +228,91 @@ class LoudnessScanFencingTest {
         } finally {
             releaseStore.complete(Unit)
             library.release()
+        }
+    }
+
+    @Test
+    fun loudnessPublicationDispatchesOnMainDispatcherAndPreservesConcurrentPlayStats() = runBlocking {
+        val song = SongFixtures.song(id = "song-stats", title = "Stats").copy(
+            sizeBytes = 2_048L,
+            dateModifiedMs = 300L,
+        )
+        val storeEntered = CompletableDeferred<Unit>()
+        val releaseStore = CompletableDeferred<Unit>()
+        val backingStore = RoomLibraryStore(LibraryRepository(db))
+        val gatedStore = object : LibraryStore by backingStore {
+            override suspend fun updateLoudnessAnalyses(updates: Map<String, LoudnessAnalysis>) {
+                storeEntered.complete(Unit)
+                releaseStore.await()
+                backingStore.updateLoudnessAnalyses(updates)
+            }
+        }
+        val scanner = object : LibraryScanner {
+            override suspend fun scanDevice(
+                cachedSongs: List<Song>,
+                onProgress: (Int, Int) -> Unit,
+                forceRefreshLyrics: Boolean,
+                forceRefreshArtwork: Boolean,
+                onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+            ): ScanResult = ScanResult(
+                songs = listOf(song),
+                totalSizeMb = 1,
+                discoveryReport = completeDeviceReport(),
+            )
+
+            override suspend fun scanFolder(
+                treeUri: Uri,
+                cachedSongs: List<Song>,
+                onProgress: (Int, Int) -> Unit,
+                forceRefreshLyrics: Boolean,
+                forceRefreshArtwork: Boolean,
+                onLyricsBatch: (suspend (LyricsScanBatch) -> Unit)?,
+            ): ScanResult = error("unused")
+        }
+        val singleMainExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "test-library-main").apply { isDaemon = true }
+        }
+        val singleMain = singleMainExecutor.asCoroutineDispatcher()
+        val library = MusicLibrary(
+            context = context,
+            libraryScanner = scanner,
+            libraryStore = gatedStore,
+            scanEnvironment = TestScanEnvironment(),
+            mainDispatcher = singleMain,
+            ioDispatcher = Dispatchers.IO,
+        )
+        try {
+            kotlinx.coroutines.withContext(singleMain) {
+                library.updatePermission(true)
+            }
+            library.scanDeviceWide()
+
+            val analysis = validAnalysis(sizeBytes = 2_048L, modifiedMs = 300L, lufs = -13.5f)
+            val loudnessJob = async(Dispatchers.Default) {
+                library.commitLoudnessAnalysis(song.id, analysis)
+            }
+            withTimeout(5_000) { storeEntered.await() }
+
+            // Play stats update arrives on mainDispatcher while Room loudness write is in flight.
+            kotlinx.coroutines.withContext(singleMain) {
+                library.applyPlayStats(
+                    song.id,
+                    PlayStats(count = 7, lastPlayedAtMs = 55_000L, totalListenSeconds = 210L),
+                )
+            }
+            releaseStore.complete(Unit)
+            assertTrue(withTimeout(5_000) { loudnessJob.await() })
+
+            val updated = requireNotNull(library.songById(song.id))
+            assertEquals(analysis, updated.loudnessAnalysis)
+            assertEquals(7, updated.playCount)
+            assertEquals(55_000L, updated.lastPlayedAtMs)
+            assertEquals(210L, updated.totalListenSeconds)
+        } finally {
+            releaseStore.complete(Unit)
+            library.release()
+            singleMain.close()
+            singleMainExecutor.shutdown()
         }
     }
 

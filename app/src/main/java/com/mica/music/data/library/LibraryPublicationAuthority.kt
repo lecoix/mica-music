@@ -65,6 +65,7 @@ internal class LibraryPublicationAuthority(
                     } else {
                         val result = withContext(backing.ioDispatcher) { storeBlock() }
                         publishBlock(result)
+                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
                         result
                     }
                 }
@@ -126,6 +127,7 @@ internal class LibraryPublicationAuthority(
                         val storeFinishedNs = SystemClock.elapsedRealtimeNanos()
                         val memoryAdoptStartedNs = storeFinishedNs
                         publishBlock(result, changeSet)
+                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
                         backing.adoptCommittedAutoSyncChangeSet(changeSet)
                         val finishedNs = SystemClock.elapsedRealtimeNanos()
                         backing.recordAutoPublicationTiming(
@@ -264,17 +266,19 @@ internal class LibraryPublicationAuthority(
                     val validAtStore = filterCurrentLocked(validBeforeStore)
                     if (validAtStore.isEmpty()) return@withLock emptySet()
                     withContext(backing.ioDispatcher) { storeBlock(validAtStore) }
-                    if (
-                        !backing.isActiveGeneration(expectedGeneration) ||
-                        !isLatestStoreRevision(storeRevision)
-                    ) {
-                        return@withLock emptySet()
-                    }
-                    val validAtPublish = filterCurrentLocked(validAtStore)
-                    if (validAtPublish.isEmpty()) {
-                        emptySet()
-                    } else {
-                        publishBlock(validAtPublish)
+                    withContext(backing.mainDispatcher) {
+                        if (
+                            !backing.isActiveGeneration(expectedGeneration) ||
+                            !isLatestStoreRevision(storeRevision)
+                        ) {
+                            return@withContext emptySet()
+                        }
+                        val validAtPublish = filterCurrentLocked(validAtStore)
+                        if (validAtPublish.isEmpty()) {
+                            emptySet()
+                        } else {
+                            publishBlock(validAtPublish)
+                        }
                     }
                 }
             }
@@ -407,10 +411,34 @@ internal class LibraryPublicationAuthority(
                     if (!isLatestStoreRevision(storeRevision)) null else {
                         val result = withContext(backing.ioDispatcher) { storeBlock() }
                         publishBlock(result, generation)
+                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
                         result
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun reconcilePersistedPresentationLockedIfChanged(
+        expectedPresentationRevision: Long?,
+    ) {
+        if (
+            expectedPresentationRevision == null ||
+            backing.presentationRevision == expectedPresentationRevision
+        ) {
+            return
+        }
+        val reconciledSongIds = backing.songIds
+        val reconciledField = backing.sortField
+        val reconciledDirection = backing.sortDirection
+        val reconciledSections = backing.songFastScrollSectionTargets
+        withContext(backing.ioDispatcher) {
+            backing.libraryStore.updatePresentation(
+                reconciledSongIds,
+                reconciledField,
+                reconciledDirection,
+                reconciledSections,
+            )
         }
     }
 

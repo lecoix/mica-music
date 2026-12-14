@@ -76,6 +76,7 @@ internal sealed interface UsbOutputEvent {
     ) : UsbOutputEvent
     data object AndroidSharedRouteReady : UsbOutputEvent
     data object AndroidSharedRouteUnavailable : UsbOutputEvent
+    data class SharedBuildFailed(val generation: Long, val message: String) : UsbOutputEvent
 }
 
 internal sealed interface UsbOutputEffect {
@@ -117,6 +118,7 @@ internal object UsbOutputStateMachine {
         is UsbOutputEvent.ExclusiveOpenFailed -> openFailed(state, event)
         UsbOutputEvent.AndroidSharedRouteReady -> sharedRouteReady(state)
         UsbOutputEvent.AndroidSharedRouteUnavailable -> sharedRouteUnavailable(state)
+        is UsbOutputEvent.SharedBuildFailed -> sharedBuildFailed(state, event)
     }
 
     private fun userPlayIntentChanged(
@@ -441,6 +443,24 @@ internal object UsbOutputStateMachine {
                 sharedReturnRequiresReconnect = true,
             ),
             listOf(UsbOutputEffect.ShowReconnectRequired),
+        )
+    }
+
+    private fun sharedBuildFailed(
+        state: UsbOutputState,
+        event: UsbOutputEvent.SharedBuildFailed,
+    ): UsbOutputReduction {
+        if (
+            event.generation != state.generation ||
+            state.desiredMode != DesiredUsbOutput.Shared ||
+            state.phase != UsbOutputPhase.SharedActive
+        ) {
+            return UsbOutputReduction(state)
+        }
+        val failure = UsbOutputPhase.Failed("SHARED_PLAYER_BUILD_FAILED", event.message)
+        return UsbOutputReduction(
+            state.copy(phase = failure),
+            listOf(UsbOutputEffect.ShowError(failure.code, failure.message)),
         )
     }
 }

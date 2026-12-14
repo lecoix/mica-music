@@ -27,6 +27,8 @@ import com.mica.music.data.remote.AndroidTagLibRemoteTrackMetadataProbe
 import com.mica.music.data.remote.RemoteAutoSyncScheduler
 import com.mica.music.data.remote.RemoteCatalogRepository
 import com.mica.music.data.remote.RemoteLyricsRepository
+import com.mica.music.data.remote.RemoteRuntimeHost
+import com.mica.music.data.remote.RemoteRuntimeServices
 import com.mica.music.data.remote.RemoteSourceManager
 import com.mica.music.data.scanner.ScanCacheManager
 import com.mica.music.externallyrics.ExternalLyricsOverlayControl
@@ -60,7 +62,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.collectLatest
 
-class MicaApp : Application(), InProcessPlaybackBridgeOwner {
+class MicaApp : Application(), InProcessPlaybackBridgeOwner, RemoteRuntimeHost {
     /** Process-lifetime scope for playback behavior that must outlive Activity/ViewModel owners. */
     private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -107,6 +109,14 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner {
             AndroidTagLibRemoteTrackMetadataProbe(this),
             automaticSyncRequest = { RemoteAutoSyncScheduler.requestCatchUp(this) },
             processScope = processScope,
+        )
+    }
+
+    override val remoteRuntimeServices: RemoteRuntimeServices by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        RemoteRuntimeServices(
+            catalogRepository = remoteCatalogRepository,
+            credentialStore = remoteCredentialStore,
+            sourceManager = remoteSourceManager,
         )
     }
 

@@ -69,59 +69,80 @@ internal object LoudnessScanManager {
                 }
             }
             _state.value = LoudnessScanState(running = true, total = songs.size)
-            for (song in songs) {
-                val liveSong = library.songById(song.id)
-                if (liveSong == null) {
-                    skipped++
-                    completed++
-                    _state.value = _state.value.copy(completed = completed, skipped = skipped)
-                    continue
-                }
-                _state.value = _state.value.copy(
-                    currentSongId = liveSong.id,
-                    currentTitle = liveSong.title,
-                    lastError = null,
-                )
-                if (missingOnly && liveSong.loudnessAnalysis.matches(liveSong)) {
-                    skipped++
-                    completed++
-                    _state.value = _state.value.copy(completed = completed, skipped = skipped)
-                    continue
-                }
-                val result = analyzeSong(appContext, liveSong)
-                result.onSuccess { analysis ->
-                    succeeded++
-                    pendingBatch[liveSong.id] = analysis
-                    if (pendingBatch.size >= LOUDNESS_COMMIT_BATCH_SIZE) {
-                        flushPendingBatch()
+            try {
+                for (song in songs) {
+                    val liveSong = library.songById(song.id)
+                    if (liveSong == null) {
+                        skipped++
+                        completed++
+                        _state.value = _state.value.copy(completed = completed, skipped = skipped)
+                        continue
                     }
-                }.onFailure { error ->
-                    failed++
-                    _state.value = _state.value.copy(lastError = error.message ?: error.javaClass.simpleName)
+                    _state.value = _state.value.copy(
+                        currentSongId = liveSong.id,
+                        currentTitle = liveSong.title,
+                        lastError = null,
+                    )
+                    if (missingOnly && liveSong.loudnessAnalysis.matches(liveSong)) {
+                        skipped++
+                        completed++
+                        _state.value = _state.value.copy(completed = completed, skipped = skipped)
+                        continue
+                    }
+                    val result = analyzeSong(appContext, liveSong)
+                    result.onSuccess { analysis ->
+                        pendingBatch[liveSong.id] = analysis
+                        val flushError = if (pendingBatch.size >= LOUDNESS_COMMIT_BATCH_SIZE) {
+                            runCatching { flushPendingBatch() }.exceptionOrNull()
+                        } else {
+                            null
+                        }
+                        if (flushError != null) {
+                            if (flushError is kotlinx.coroutines.CancellationException) throw flushError
+                            failed++
+                            _state.value = _state.value.copy(
+                                lastError = flushError.message ?: flushError.javaClass.simpleName,
+                            )
+                        } else {
+                            succeeded++
+                        }
+                    }.onFailure { error ->
+                        failed++
+                        _state.value = _state.value.copy(lastError = error.message ?: error.javaClass.simpleName)
+                    }
+                    completed++
+                    _state.value = _state.value.copy(
+                        completed = completed,
+                        succeeded = succeeded,
+                        skipped = skipped,
+                        failed = failed,
+                    )
                 }
-                completed++
+                flushPendingBatch()
+                if (anyCommitted) {
+                    withContext(Dispatchers.Main.immediate) {
+                        library.notifyLoudnessScanCompleted()
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failed++
                 _state.value = _state.value.copy(
+                    failed = failed,
+                    lastError = error.message ?: error.javaClass.simpleName,
+                )
+            } finally {
+                _state.value = _state.value.copy(
+                    running = false,
                     completed = completed,
                     succeeded = succeeded,
                     skipped = skipped,
                     failed = failed,
+                    currentSongId = null,
+                    currentTitle = "",
                 )
             }
-            flushPendingBatch()
-            if (anyCommitted) {
-                withContext(Dispatchers.Main.immediate) {
-                    library.notifyLoudnessScanCompleted()
-                }
-            }
-            _state.value = _state.value.copy(
-                running = false,
-                completed = completed,
-                succeeded = succeeded,
-                skipped = skipped,
-                failed = failed,
-                currentSongId = null,
-                currentTitle = "",
-            )
         }
         return true
     }

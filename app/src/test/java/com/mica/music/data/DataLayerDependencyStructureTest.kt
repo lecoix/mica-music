@@ -274,6 +274,45 @@ class DataLayerDependencyStructureTest {
         )
     }
 
+    @Test
+    fun foundationAndDataPackagesDoNotImportRootApplicationClasses() {
+        val mainRoot = File(findMainSourceRoot(), "com/mica/music")
+        val decoupledPackages = listOf(
+            "actions",
+            "audio",
+            "audiofx",
+            "data",
+            "diagnostics",
+            "externallyrics",
+            "imaging",
+            "lyrics",
+            "usb",
+            "util",
+        )
+        val rootClassImport = Regex("""^import\s+com\.mica\.music\.([A-Z][a-zA-Z0-9_]*)\b""")
+        val allowedGeneratedSymbols = setOf("BuildConfig", "R")
+        val violations = decoupledPackages
+            .map { pkg -> pkg to File(mainRoot, pkg) }
+            .filter { (_, dir) -> dir.isDirectory }
+            .flatMap { (_, dir) ->
+                dir.walkTopDown()
+                    .filter { it.isFile && it.extension == "kt" }
+                    .flatMap { file ->
+                        file.readLines().asSequence().mapNotNull { line ->
+                            val symbol = rootClassImport.find(line)?.groupValues?.get(1) ?: return@mapNotNull null
+                            if (symbol in allowedGeneratedSymbols) null
+                            else "${file.relativeTo(mainRoot).invariantSeparatorsPath}: $line"
+                        }
+                    }
+            }
+
+        assertTrue(
+            "Foundation and data packages must not import root application classes (MicaApp, MicaMainActivity, etc.):\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
     private fun findMainSourceRoot(): File {
         val userDir = requireNotNull(System.getProperty("user.dir"))
         var current = File(userDir).absoluteFile

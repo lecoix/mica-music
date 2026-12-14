@@ -327,7 +327,7 @@ class MusicLibrary internal constructor(
                 storeBlock = {
                     if (followupItem != null) {
                         backing.libraryStore.commitManualDeleteAuthority(
-                            songs = prepared.scanned,
+                            songs = prepared.visible,
                             lastScanAtMs = lastScanAtMs,
                             lastScanSource = sourceIdentity.source,
                             totalSizeMb = remainingTotalSizeMb,
@@ -339,7 +339,7 @@ class MusicLibrary internal constructor(
                         )
                     } else if (exclusion != null) {
                         backing.libraryStore.commitUserExclusionAuthority(
-                            songs = prepared.scanned,
+                            songs = prepared.visible,
                             lastScanAtMs = lastScanAtMs,
                             lastScanSource = sourceIdentity.source,
                             totalSizeMb = remainingTotalSizeMb,
@@ -350,7 +350,7 @@ class MusicLibrary internal constructor(
                         )
                     } else {
                         backing.libraryStore.commitScan(
-                            songs = prepared.scanned,
+                            songs = prepared.visible,
                             lastScanAtMs = lastScanAtMs,
                             lastScanSource = sourceIdentity.source,
                             totalSizeMb = remainingTotalSizeMb,

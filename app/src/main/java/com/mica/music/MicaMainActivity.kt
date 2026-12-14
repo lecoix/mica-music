@@ -107,6 +107,7 @@ class MicaMainActivity : ComponentActivity(), LyricoTagEditorHost {
     private lateinit var navigationCoordinator: AppNavigationCoordinator
     private var overlayComposeView: ComposeView? = null
     private var externalAudioOpenJob: Job? = null
+    private val externalAudioOpenGate = ExternalAudioOpenGenerationGate()
     private var pendingLyricoSongId: String? = null
     private var externalAudioOpenActive by mutableStateOf(false)
 
@@ -413,31 +414,38 @@ override fun onConfigurationChanged(newConfig: Configuration) {
         val request = parseExternalAudioOpenRequest(intent) ?: return
         val restorable = persistExternalAudioUriPermission(this, intent, request)
         val transientCatalog = (application as MicaApp).transientPlaybackCatalog
+        val openGeneration = externalAudioOpenGate.nextGeneration()
+        val librarySnapshot = viewModel.library.songs
         externalAudioOpenJob?.cancel()
         externalAudioOpenJob = lifecycleScope.launch {
-            val song = withContext(Dispatchers.IO) {
+            val resolved = withContext(Dispatchers.IO) {
                 ExternalAudioSongResolver.resolve(
                     context = this@MicaMainActivity,
                     request = request,
-                    librarySongs = viewModel.library.songs,
-                    transientCatalog = transientCatalog,
+                    librarySongs = librarySnapshot,
                 )
             }
-            if (song == null) {
-                DiagnosticLog.important(
-                    "ExternalOpen",
-                    "unreadable uri=${request.uri} mime=${request.mimeType.orEmpty()}",
-                )
-                android.widget.Toast.makeText(
-                    this@MicaMainActivity,
-                    "无法读取所选音乐文件",
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
-                return@launch
-            }
-            transientCatalog.markRestorable(song.id, restorable)
-            viewModel.playerController.playSingleSong(song)
-            navigationCoordinator.playerExpanded = true
+            externalAudioOpenGate.commitResolvedIfCurrent(
+                generation = openGeneration,
+                resolvedSong = resolved,
+                restorable = restorable,
+                transientCatalog = transientCatalog,
+                onPlayPublished = { published ->
+                    viewModel.playerController.playSingleSong(published)
+                    navigationCoordinator.playerExpanded = true
+                },
+                onUnreadable = {
+                    DiagnosticLog.important(
+                        "ExternalOpen",
+                        "unreadable uri=${request.uri} mime=${request.mimeType.orEmpty()}",
+                    )
+                    android.widget.Toast.makeText(
+                        this@MicaMainActivity,
+                        "无法读取所选音乐文件",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
         }
     }
 

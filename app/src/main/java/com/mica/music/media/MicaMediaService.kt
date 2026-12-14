@@ -288,7 +288,8 @@ class MicaMediaService : MediaSessionService() {
             ?: return
         sessionScope?.launch {
             val snapshot = readColdSnapshot()
-            val bootstrap = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
+            val resolution = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
+            val bootstrap = (resolution as? ServiceBootstrapResolution.Ready)?.bootstrap
             mainHandler.post sharedRestore@{
                 if (usbOutputDestroyed || !playbackStackLifecycle.isActive(stack)) {
                     coldRestoreGate.abortSharedRestore()
@@ -300,6 +301,13 @@ class MicaMediaService : MediaSessionService() {
                 }
                 if (coldRestoreGate.isGenerationCurrent(capturedGeneration)) {
                     playbackStateCoordinator?.acceptColdSnapshot(snapshot)
+                }
+                if (resolution is ServiceBootstrapResolution.ReadFailed) {
+                    coldRestoreGate.abortSharedRestore()
+                    if (stack.compositePlayer.mediaItemCount == 0) {
+                        widgetCommandCoordinator.fail("bootstrap-read-failed")
+                    }
+                    return@sharedRestore
                 }
                 val applied = coldRestoreGate.finishSharedRestore(
                     capturedGeneration = capturedGeneration,
@@ -340,20 +348,39 @@ class MicaMediaService : MediaSessionService() {
             ServicePlaybackStateStore(this@MicaMediaService).load()?.takeIf { it.queueSongIds.isNotEmpty() }
         }
 
+    private sealed interface ServiceBootstrapResolution {
+        data class Ready(val bootstrap: ServicePlaybackBootstrap) : ServiceBootstrapResolution
+        data object Empty : ServiceBootstrapResolution
+        data class ReadFailed(val cause: Throwable) : ServiceBootstrapResolution
+    }
+
     private suspend fun resolveServicePlaybackBootstrap(
         snapshot: ServicePlaybackSnapshot,
         libraryRepository: LibraryRepository,
         micaApp: MicaApp,
-    ): ServicePlaybackBootstrap? {
+    ): ServiceBootstrapResolution {
         // A restored external item must be eligible for persistence before the first queue save.
         if (snapshot.externalSongs.isNotEmpty()) micaApp.awaitExternalRestore()
         val libraryIds = snapshot.queueSongIds
             .filterNot(TransientPlaybackCatalog::isTransientId)
             .filterNot(RemoteMediaIdCodec::isRemoteId)
             .distinct()
-        val librarySongs = runCatching {
-            libraryRepository.songSummariesByIds(libraryIds)
-        }.getOrDefault(emptyMap())
+        val librarySongs = if (libraryIds.isEmpty()) {
+            emptyMap()
+        } else {
+            try {
+                libraryRepository.songSummariesByIds(libraryIds)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                DiagnosticLog.important(
+                    "PlaybackRestore",
+                    "library summary lookup failed count=${libraryIds.size}; preserving saved queue snapshot",
+                    error,
+                )
+                return ServiceBootstrapResolution.ReadFailed(error)
+            }
+        }
         val persistedExternalSongs = snapshot.externalSongs
             .mapNotNull { external ->
                 val uri = runCatching { android.net.Uri.parse(external.mediaUri) }.getOrNull()
@@ -375,7 +402,9 @@ class MicaMediaService : MediaSessionService() {
                 micaApp.transientPlaybackCatalog.songById(id)?.let { put(id, it) }
             }
         }
-        return ServicePlaybackBootstrapResolver.resolve(snapshot, songsById)
+        val bootstrap = ServicePlaybackBootstrapResolver.resolve(snapshot, songsById)
+            ?: return ServiceBootstrapResolution.Empty
+        return ServiceBootstrapResolution.Ready(bootstrap)
     }
 
     private fun serviceBootstrapMediaItem(song: com.mica.music.data.Song): MediaItem =
@@ -406,14 +435,13 @@ class MicaMediaService : MediaSessionService() {
                     retirePlaybackStackBeforeUsbRequest()
                 }
 
-                override fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String) {
+                override fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String): Boolean =
                     rebuildPlaybackStack(
                         AudioOutputPathConfig.PRODUCTION,
                         null,
                         reason,
                         handoff,
                     )
-                }
 
                 override fun rebuildExclusive(
                     mode: DesiredUsbOutput,
@@ -445,7 +473,8 @@ class MicaMediaService : MediaSessionService() {
         val capturedGeneration = coldRestoreGate.currentGeneration
         sessionScope?.launch {
             val snapshot = readColdSnapshot()
-            val bootstrap = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
+            val resolution = snapshot?.let { resolveServicePlaybackBootstrap(it, libraryRepository, micaApp) }
+            val bootstrap = (resolution as? ServiceBootstrapResolution.Ready)?.bootstrap
             if (usbOutputDestroyed) return@launch
             mainHandler.post usbBootstrap@{
                 if (usbOutputDestroyed) return@usbBootstrap
@@ -531,13 +560,13 @@ class MicaMediaService : MediaSessionService() {
         usbBinding: UsbHybridPlaybackBinding?,
         reason: String,
         handoffOverride: PlaybackStackHandoff? = null,
-    ) {
+    ): Boolean {
         val requestedUsbEpoch = usbBinding?.epoch?.value
-        if (exoPlayer != null && target == activeOutputPath && requestedUsbEpoch == activeUsbEpoch) return
+        if (exoPlayer != null && target == activeOutputPath && requestedUsbEpoch == activeUsbEpoch) return true
         val micaApp = application as MicaApp
         val handoff = handoffOverride ?: playbackStackLifecycle.captureHandoff()
         usbBinding?.owner?.awaitIdle()
-        if (usbBinding != null && usbBinding.owner.currentEpoch() != usbBinding.epoch) return
+        if (usbBinding != null && usbBinding.owner.currentEpoch() != usbBinding.epoch) return false
         playbackStackLifecycle.retire(detachOwners = ::releasePlaybackStackOwners)
         val newStack = runCatching {
             ExoPlaybackStackFactory.build(
@@ -554,7 +583,7 @@ class MicaMediaService : MediaSessionService() {
                     "AudioOutputPath",
                     "rebuild-failed reason=$reason target=${target.outputMode} error=${error.message}",
                 )
-                return
+                return false
             }
         activeOutputPath = target
         activeUsbEpoch = requestedUsbEpoch
@@ -566,6 +595,7 @@ class MicaMediaService : MediaSessionService() {
                 "items=${handoff?.items?.size ?: 0} index=${handoff?.currentIndex ?: 0} " +
                 "positionMs=${handoff?.positionMs ?: 0} resume=${handoff?.playWhenReady == true}",
         )
+        return true
     }
 
     private fun installPlaybackStackOwners(

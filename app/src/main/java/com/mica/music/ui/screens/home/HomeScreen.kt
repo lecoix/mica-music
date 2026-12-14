@@ -153,6 +153,9 @@ fun HomeScreen(
     val remoteSearchIndex = remember(remoteMetadataKey, locale) {
         RemoteSongSearchIndex(remoteSongs, locale)
     }
+    val remoteSortedOrder = remember(remoteMetadataKey, remoteSort) {
+        RemoteSortedOrder(remoteSongs, remoteSort)
+    }
     val shell = remember(
         library,
         library.songs,
@@ -1130,7 +1133,9 @@ fun HomeScreen(
                     )
                     HomePaneKey.Remote -> RemoteLibraryPane(
                         playerOverlayOpen = playerOverlayOpen,
-                        songs = remember(remoteSongs, remoteSort) { shell.sortedRemoteSongs(remoteSort) },
+                        songs = remember(remoteSongs, remoteSortedOrder) {
+                            shell.sortedRemoteSongs(remoteSort, remoteSortedOrder)
+                        },
                         currentSongId = currentSong?.id,
                         isPlaying = playbackState.isPlaying,
                         onQueueSongClick = onQueueSongClick,

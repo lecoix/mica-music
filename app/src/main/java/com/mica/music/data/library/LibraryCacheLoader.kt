@@ -149,9 +149,10 @@ internal class LibraryCacheLoader(
             } else {
                 withContext(backing.ioDispatcher) { prepareBrowse() }
             }
+            var presentationReconciled = false
             val adopted = backing.withPublicationGenerationIfCurrent(generation) {
                 backing.restorePersistedState(effectiveState)
-                catalog.adoptPrepared(prepared)
+                presentationReconciled = catalog.adoptPrepared(prepared)
                 backing.adoptCachedCatalogMetadata(
                     totalSizeMb = cached.totalSizeMb,
                     lastScanAtMs = cached.lastScanAtMs,
@@ -167,7 +168,7 @@ internal class LibraryCacheLoader(
                 )
                 return null
             }
-            if (!sortCanUseStoredOrder || cached.fastScrollSectionTargets == null) {
+            if (!sortCanUseStoredOrder || cached.fastScrollSectionTargets == null || presentationReconciled) {
                 catalog.persistPresentationAsync()
             }
             return cachedBrowse

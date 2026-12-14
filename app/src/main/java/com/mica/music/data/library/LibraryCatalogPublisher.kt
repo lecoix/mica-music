@@ -25,9 +25,15 @@ internal class LibraryCatalogPublisher(
 
     fun scannedSongsSnapshot(): List<Song> = scannedSongs
 
-    fun adoptPrepared(prepared: PreparedLibrarySongs) {
+    fun adoptPrepared(prepared: PreparedLibrarySongs): Boolean {
         scannedSongs = prepared.scanned
-        publishVisibleSongs(prepared.visible, prepared.fastScrollIndex)
+        return if (backing.presentationRevision == prepared.presentationRevision) {
+            publishVisibleSongs(prepared.visible, prepared.fastScrollIndex)
+            false
+        } else {
+            applyCurrentSort(diagnosticReason = "reconcileConcurrentPresentation")
+            true
+        }
     }
 
     fun clearCatalog() {
@@ -265,10 +271,12 @@ internal class LibraryCatalogPublisher(
         notifyQueueMetadata: Boolean,
     ): Set<String> {
         if (updates.isEmpty() || scannedSongs.isEmpty()) return emptySet()
+        val acceptedIds = LinkedHashSet<String>(updates.size)
         val updatedById = LinkedHashMap<String, Song>(updates.size)
         val nextScanned = scannedSongs.map { current ->
             val analysis = updates[current.id]
             if (analysis != null && analysis.matches(current)) {
+                acceptedIds += current.id
                 val next = current.copy(loudnessAnalysis = analysis)
                 if (next != current) {
                     updatedById[current.id] = next
@@ -280,11 +288,12 @@ internal class LibraryCatalogPublisher(
                 current
             }
         }
-        if (updatedById.isEmpty()) return emptySet()
-        scannedSongs = nextScanned
-        val visibleChanged = backing.replaceSongsById(updatedById)
-        backing.recordCatalogMutation(notifyQueueMetadata = visibleChanged && notifyQueueMetadata)
-        return updatedById.keys
+        if (updatedById.isNotEmpty()) {
+            scannedSongs = nextScanned
+            val visibleChanged = backing.replaceSongsById(updatedById)
+            backing.recordCatalogMutation(notifyQueueMetadata = visibleChanged && notifyQueueMetadata)
+        }
+        return acceptedIds
     }
 
     fun applyLoudnessAnalysis(

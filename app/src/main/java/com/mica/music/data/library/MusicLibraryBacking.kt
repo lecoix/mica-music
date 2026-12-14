@@ -41,7 +41,7 @@ internal class MusicLibraryBacking(
     val libraryScanner: LibraryScanner,
     val libraryStore: LibraryStore,
     val scanEnvironment: ScanEnvironment,
-    mainDispatcher: CoroutineDispatcher,
+    val mainDispatcher: CoroutineDispatcher,
     val ioDispatcher: CoroutineDispatcher,
     val deviceAutoSyncShadow: DeviceAutoSyncShadow = NoopDeviceAutoSyncShadow,
     val deviceShadowProbeRuntime: DeviceShadowProbeRuntime = NoopDeviceShadowProbeRuntime,

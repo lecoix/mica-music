@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.ListenableWorker.Result
-import com.mica.music.MicaApp
 import com.mica.music.data.preferences.RemoteAutoSyncPreferences
 import com.mica.music.util.DiagnosticLog
 import kotlinx.coroutines.CancellationException
@@ -17,7 +16,8 @@ internal class RemoteAutoSyncWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         if (!RemoteAutoSyncPreferences.enabled(applicationContext)) return Result.success()
-        val app = applicationContext as? MicaApp ?: return Result.failure()
+        val host = applicationContext as? RemoteRuntimeHost ?: return Result.failure()
+        val services = host.remoteRuntimeServices
         val target = inputData.getString(RemoteAutoSyncScheduler.SOURCE_ID)?.let { id ->
             RemoteSyncTarget(
                 id,
@@ -26,7 +26,7 @@ internal class RemoteAutoSyncWorker(
             )
         }
         val result = try {
-            app.remoteSourceManager.syncEnabledSourcesIfStale(
+            services.sourceManager.syncEnabledSourcesIfStale(
                 staleAfterMs = RemoteAutoSyncScheduler.STALE_AFTER_MS,
                 only = target,
             )

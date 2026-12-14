@@ -8,8 +8,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.mica.music.audio.AudioQualityMode
 import com.mica.music.data.ScanSource
 import com.mica.music.data.local.LibraryRepository
+import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.playback.ServicePlaybackSnapshot
 import com.mica.music.data.playback.ServicePlaybackStateStore
+import com.mica.music.data.playback.ServiceRemoteSongSnapshot
+import com.mica.music.data.remote.RemoteTrackRef
+import com.mica.music.data.remote.RemoteTrackSummary
+import com.mica.music.data.remote.toPlaybackSong
 import com.mica.music.testutil.SongFixtures
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -265,6 +270,109 @@ class ServiceColdRestoreInterleavingTest {
 
         val persistedIds = stateStore.load()?.queueSongIds.orEmpty()
         assertTrue("Expected persisted snapshot to be cleared, got $persistedIds", persistedIds.isEmpty())
+    }
+
+    @Test
+    fun localReadFailurePreservesMixedQueueSnapshotWithoutPublishingPartialRemoteQueue() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = LibraryRepository(context)
+        val local = SongFixtures.song("cold-read-fail-local")
+        val remote = RemoteTrackSummary(RemoteTrackRef("audit-server", "item"), "Remote").toPlaybackSong()
+        runBlocking { repository.save(listOf(local), 1_000L, ScanSource.DEVICE, 2) }
+        val ids = listOf(local.id, remote.id)
+        val store = ServicePlaybackStateStore(context)
+        store.save(
+            ServicePlaybackSnapshot(
+                queueSongIds = ids,
+                currentIndex = 1,
+                positionMs = 8_000L,
+                repeatMode = Player.REPEAT_MODE_ALL,
+                shuffleEnabled = false,
+                playWhenReady = false,
+                qualityMode = AudioQualityMode.HIFI,
+                currentSongId = remote.id,
+                playbackOrderIds = ids,
+                sourceOrderIds = ids,
+                queueRevision = 55L,
+                remoteSongs = listOf(ServiceRemoteSongSnapshot.from(remote)),
+            ),
+        )
+        assertEquals(ids, store.load()?.queueSongIds)
+
+        val db = MicaDatabase.get(context).openHelper.writableDatabase
+        val controller = Robolectric.buildService(MicaMediaService::class.java)
+        val service = controller.get()
+        db.execSQL("ALTER TABLE songs RENAME TO songs_temporarily_unavailable")
+        try {
+            assertTrue(runBlocking { runCatching { repository.songSummariesByIds(listOf(local.id)) }.isFailure })
+            val player = service.startWithPendingRestore()
+            service.awaitRestoreCompletion()
+            assertEquals(0, player.mediaItemCount)
+        } finally {
+            db.execSQL("ALTER TABLE songs_temporarily_unavailable RENAME TO songs")
+            controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        assertTrue(runBlocking { repository.songSummariesByIds(listOf(local.id)).containsKey(local.id) })
+        assertEquals(ids, store.load()?.queueSongIds)
+    }
+
+    @Test
+    fun confirmedMissingLocalSongStillRestoresRemainingRemoteItem() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = LibraryRepository(context)
+        val deletedLocal = SongFixtures.song("cold-deleted-local")
+        val remote = RemoteTrackSummary(RemoteTrackRef("audit-server", "item-2"), "Remote 2").toPlaybackSong()
+        runBlocking { repository.save(emptyList(), 1_000L, ScanSource.DEVICE, 0) }
+        val ids = listOf(deletedLocal.id, remote.id)
+        val store = ServicePlaybackStateStore(context)
+        store.save(
+            ServicePlaybackSnapshot(
+                queueSongIds = ids,
+                currentIndex = 1,
+                positionMs = 6_000L,
+                repeatMode = Player.REPEAT_MODE_ALL,
+                shuffleEnabled = false,
+                playWhenReady = false,
+                qualityMode = AudioQualityMode.HIFI,
+                currentSongId = remote.id,
+                playbackOrderIds = ids,
+                sourceOrderIds = ids,
+                queueRevision = 56L,
+                remoteSongs = listOf(ServiceRemoteSongSnapshot.from(remote)),
+            ),
+        )
+
+        val controller = Robolectric.buildService(MicaMediaService::class.java)
+        val service = controller.get()
+        try {
+            val player = service.startWithPendingRestore()
+            service.awaitRestoreCompletion()
+            assertEquals(1, player.mediaItemCount)
+            assertEquals(remote.id, player.currentMediaItem?.mediaId)
+        } finally {
+            controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        assertEquals(listOf(remote.id), store.load()?.queueSongIds)
+    }
+
+    @Test
+    fun songSummariesByIdsChunksLargeLocalQueueAboveSqliteVariableLimit() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = LibraryRepository(context)
+        val songs = (1..1_250).map { index -> SongFixtures.song("cold-chunk-$index") }
+        runBlocking {
+            repository.save(songs, 1_000L, ScanSource.DEVICE, 25)
+            val summaries = repository.songSummariesByIds(songs.map { it.id })
+            assertEquals(1_250, summaries.size)
+            assertEquals(songs.first().title, summaries[songs.first().id]?.title)
+            assertEquals(songs.last().title, summaries[songs.last().id]?.title)
+        }
     }
 
     private fun MicaMediaService.startWithPendingRestore(): MicaCompositePlayer {

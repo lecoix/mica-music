@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import com.mica.music.MicaApp
 import com.mica.music.data.remote.emby.EmbyProtocol
 import com.mica.music.data.remote.emby.EmbyArtworkLoader
 import com.mica.music.data.remote.emby.EmbyArtworkRequestResolver
@@ -82,12 +81,13 @@ class RemoteArtworkContentProvider : ContentProvider() {
         if (mode != "r") throw FileNotFoundException("Remote artwork provider is read-only")
         val ref = RemoteArtworkUriCodec.decode(uri.toString())
             ?: throw FileNotFoundException("Invalid remote artwork URI")
-        val app = context?.applicationContext as? MicaApp
+        val host = context?.applicationContext as? RemoteRuntimeHost
             ?: throw FileNotFoundException("Remote artwork provider is unavailable")
-        val request = runBlocking(Dispatchers.IO) { resolveRequest(app, ref) }
+        val services = host.remoteRuntimeServices
+        val request = runBlocking(Dispatchers.IO) { resolveRequest(services, ref) }
             ?: throw FileNotFoundException("Remote artwork source is unavailable")
         val catalogRevision = runBlocking(Dispatchers.IO) {
-            app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(
+            services.catalogRepository.artworkCatalogRevisionIfPublishedForConfig(
                 ref,
                 request.sourceConfigRevision,
             )
@@ -104,12 +104,12 @@ class RemoteArtworkContentProvider : ContentProvider() {
                         initialKey = initialKey,
                         initialPlan = request,
                         publishGuard = { key, publish ->
-                            app.remoteCatalogRepository.publishArtwork(key, publish)
+                            services.catalogRepository.publishArtwork(key, publish)
                         },
                         rebindCurrentKey = {
-                            val freshPlan = resolveRequest(app, ref) ?: return@loadArtworkWithCatalogRevisionRetry null
+                            val freshPlan = resolveRequest(services, ref) ?: return@loadArtworkWithCatalogRevisionRetry null
                             val freshCatalogRevision =
-                                app.remoteCatalogRepository.artworkCatalogRevisionIfPublishedForConfig(
+                                services.catalogRepository.artworkCatalogRevisionIfPublishedForConfig(
                                     ref,
                                     freshPlan.sourceConfigRevision,
                                 ) ?: return@loadArtworkWithCatalogRevisionRetry null
@@ -144,13 +144,14 @@ class RemoteArtworkContentProvider : ContentProvider() {
     )
 
     private suspend fun resolveRequest(
-        app: MicaApp,
+        services: RemoteRuntimeServices,
         ref: RemoteArtworkRef,
     ): RemoteArtworkLoadPlan? {
         val ownerById: suspend (String) -> RemoteSourceOwner? = { sourceId ->
-            app.remoteCatalogRepository.sourceOwner(sourceId)
+            services.catalogRepository.sourceOwner(sourceId)
         }
-        val navidrome = NavidromeArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val credentialStore = services.credentialStore
+        val navidrome = NavidromeArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
         if (navidrome != null) {
             return RemoteArtworkLoadPlan(
                 sourceInstanceId = navidrome.sourceInstanceId,
@@ -164,7 +165,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 },
             )
         }
-        val emby = EmbyArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val emby = EmbyArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
         if (emby != null) {
             return RemoteArtworkLoadPlan(
                 sourceInstanceId = emby.sourceInstanceId,
@@ -174,7 +175,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 taggedPrimary = EmbyProtocol.isTaggedPrimary(ref.opaqueArtworkId),
             )
         }
-        val webDav = WebDavArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val webDav = WebDavArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
         if (webDav != null) {
             return RemoteArtworkLoadPlan(
                 sourceInstanceId = webDav.sourceInstanceId,
@@ -183,7 +184,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 load = { webDavLoader.load(webDav) },
             )
         }
-        val webDavEmbedded = WebDavEmbeddedArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val webDavEmbedded = WebDavEmbeddedArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
         if (webDavEmbedded != null) {
             return RemoteArtworkLoadPlan(
                 sourceInstanceId = webDavEmbedded.sourceInstanceId,
@@ -192,7 +193,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 load = { webDavEmbeddedLoader.load(webDavEmbedded) },
             )
         }
-        val smb = SmbArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val smb = SmbArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
         if (smb != null) {
             return RemoteArtworkLoadPlan(
                 sourceInstanceId = smb.sourceInstanceId,
@@ -201,7 +202,7 @@ class RemoteArtworkContentProvider : ContentProvider() {
                 load = { com.mica.music.data.remote.smb.SmbOptionalIo.runWhenSourceReady(smb.sourceInstanceId) { smbLoader.load(smb) } },
             )
         }
-        val smbEmbedded = SmbEmbeddedArtworkRequestResolver(ownerById, app.remoteCredentialStore).resolve(ref)
+        val smbEmbedded = SmbEmbeddedArtworkRequestResolver(ownerById, credentialStore).resolve(ref)
             ?: return null
         return RemoteArtworkLoadPlan(
             sourceInstanceId = smbEmbedded.sourceInstanceId,

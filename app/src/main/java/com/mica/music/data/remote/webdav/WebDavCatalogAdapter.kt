@@ -4,6 +4,8 @@ import com.mica.music.data.remote.RemoteCatalogRepository
 import com.mica.music.data.remote.RemoteCredentialMaterial
 import com.mica.music.data.remote.RemoteEmbeddedArtworkIdCodec
 import com.mica.music.data.remote.RemoteFileArtworkIdCodec
+import com.mica.music.data.remote.RemoteLyricsSidecarCandidate
+import com.mica.music.data.remote.RemoteLyricsSidecarIndex
 import com.mica.music.data.remote.REMOTE_METADATA_PROBE_REVISION
 import com.mica.music.data.remote.RemoteOperationSnapshot
 import com.mica.music.data.remote.RemoteSidecarArtworkCandidate
@@ -15,8 +17,10 @@ import com.mica.music.data.remote.RemoteTrackRef
 import com.mica.music.data.remote.RemoteTrackSummary
 import com.mica.music.data.remote.SecureRemoteCredentialStore
 import com.mica.music.data.remote.canUseRemoteFolderArtwork
+import com.mica.music.data.remote.isRemoteLyricsSidecarFile
 import com.mica.music.data.remote.isRemoteSidecarArtworkFile
 import com.mica.music.data.remote.remoteArtworkRevisionKey
+import com.mica.music.data.remote.remoteTrackLyricsRevision
 import com.mica.music.data.remote.selectRemoteFolderSidecarArtwork
 import com.mica.music.util.DiagnosticLog
 import com.thegrizzlylabs.sardineandroid.DavResource
@@ -78,6 +82,7 @@ internal sealed interface WebDavSyncProgress {
 
 internal enum class WebDavFailureKind {
     AUTH,
+    DIRECTORY_BUDGET_EXCEEDED,
     HTTP,
     PROTOCOL,
     RATE_LIMITED,
@@ -393,21 +398,32 @@ internal class WebDavSourceSync internal constructor(
         var metadataReusedCount = 0
         var truncated = false
 
-        while (pending.isNotEmpty() && tracks.size < limit) {
+        while (pending.isNotEmpty()) {
             currentCoroutineContext().ensureActive()
             ensureCurrent(session)
-            if (visitedDirectories.size >= maxVisitedDirectories) {
-                truncated = true
-                DiagnosticLog.event(
-                    "RemoteMusic",
-                    "webdav-discover truncated at maxVisitedDirectories=$maxVisitedDirectories tracks=${tracks.size}",
-                )
-                break
-            }
             val directoryUrl = pending.removeFirst()
             val directoryId = WebDavPathCodec.opaqueResourceId(source.endpoint, directoryUrl)
                 ?: throw WebDavException(WebDavFailureKind.PROTOCOL, "WebDAV directory escaped configured root")
-            if (!visitedDirectories.add(directoryId)) continue
+            if (directoryId in visitedDirectories) continue
+            if (visitedDirectories.size >= maxVisitedDirectories) {
+                if (tracks.size >= limit) {
+                    truncated = true
+                    DiagnosticLog.event(
+                        "RemoteMusic",
+                        "webdav-discover truncated after limit=$limit at maxVisitedDirectories=$maxVisitedDirectories",
+                    )
+                    break
+                }
+                DiagnosticLog.event(
+                    "RemoteMusic",
+                    "webdav-discover aborted at maxVisitedDirectories=$maxVisitedDirectories tracks=${tracks.size} pending=${pending.size + 1}",
+                )
+                throw WebDavException(
+                    kind = WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED,
+                    message = "WebDAV 目录数量超过上限（$maxVisitedDirectories），请将连接地址指向具体音乐子目录",
+                )
+            }
+            visitedDirectories.add(directoryId)
 
             val resources = listResourcesWithRateLimitRetry(session, directoryUrl, depth = 1)
             currentCoroutineContext().ensureActive()
@@ -423,6 +439,29 @@ internal class WebDavSourceSync internal constructor(
                     ?: return@mapNotNull null
                 if (resourceId == directoryId) return@mapNotNull null
                 ResolvedResource(resource, resolvedUrl, resourceId)
+            }
+            val audioResources = resolvedResources.filter { resolved ->
+                !resolved.resource.isDirectory && isAudioResource(resolved.resource, resolved.resourceId)
+            }
+            if (tracks.size >= limit) {
+                if (audioResources.isNotEmpty()) {
+                    truncated = true
+                    break
+                }
+                resolvedResources
+                    .filter { it.resource.isDirectory }
+                    .forEach { resolved ->
+                        if (resolved.resourceId !in visitedDirectories) {
+                            pending.addLast(WebDavPathCodec.asCollectionUrl(resolved.url).toString())
+                        }
+                    }
+                onProgress?.invoke(
+                    WebDavSyncProgress.Discovering(
+                        visitedDirectories = visitedDirectories.size,
+                        discoveredTracks = tracks.size,
+                    ),
+                )
+                continue
             }
             resolvedResources
                 .filter { it.resource.isDirectory }
@@ -443,11 +482,20 @@ internal class WebDavSourceSync internal constructor(
                     sizeBytes = sizeBytes,
                 )
             }
-            val artworkIndex = RemoteSidecarArtworkIndex.from(artworkCandidates)
-            val folderArtwork = selectRemoteFolderSidecarArtwork(artworkCandidates)
-            val audioResources = resolvedResources.filter { resolved ->
-                !resolved.resource.isDirectory && isAudioResource(resolved.resource, resolved.resourceId)
+            val lyricsCandidates = resolvedResources.mapNotNull { resolved ->
+                if (resolved.resource.isDirectory) return@mapNotNull null
+                val fileName = resourceFileName(resolved.resource, resolved.resourceId)
+                if (!isRemoteLyricsSidecarFile(fileName)) return@mapNotNull null
+                RemoteLyricsSidecarCandidate(
+                    fileName = fileName,
+                    resourceId = resolved.resourceId,
+                    contentRevision = resolved.resource.contentRevision(),
+                    sizeBytes = (resolved.resource.contentLength ?: 0L).coerceAtLeast(0L),
+                )
             }
+            val artworkIndex = RemoteSidecarArtworkIndex.from(artworkCandidates)
+            val lyricsIndex = RemoteLyricsSidecarIndex.from(lyricsCandidates)
+            val folderArtwork = selectRemoteFolderSidecarArtwork(artworkCandidates)
             val directoryComplete = tracks.size + audioResources.size <= limit
             val directoryStart = tracks.size
 
@@ -460,10 +508,18 @@ internal class WebDavSourceSync internal constructor(
                 val resourceId = resolved.resourceId
                 val fileName = resourceFileName(resource, resourceId)
                 val artwork = artworkIndex.selectForTrack(fileName)
-                val base = resource.toTrackSummary(source.id, resourceId).copy(
+                val summary = resource.toTrackSummary(source.id, resourceId)
+                val base = summary.copy(
                     artworkOpaqueId = artwork?.let { candidate ->
                         RemoteFileArtworkIdCodec.encode(candidate.resourceId, candidate.contentRevision)
                     }.orEmpty(),
+                    lyricsRevision = remoteTrackLyricsRevision(
+                        fileName = fileName,
+                        resourceId = resourceId,
+                        contentRevision = summary.contentRevision,
+                        sizeBytes = summary.sizeBytes,
+                        index = lyricsIndex,
+                    ),
                 )
                 val reusable = reusableCatalog[resourceId]
                 val trackIndex = tracks.size
@@ -490,6 +546,7 @@ internal class WebDavSourceSync internal constructor(
                     discoveredTracks = tracks.size,
                 ),
             )
+            if (truncated) break
         }
 
         return DiscoveryResult(
@@ -520,7 +577,33 @@ internal class WebDavSourceSync internal constructor(
         val updatedSincePublish = AtomicBoolean(false)
         val probeAborted = AtomicBoolean(false)
         val checkpointMutex = Mutex()
+        var lastPublishedTracks = initialTracks
         val workerCount = minOf(metadataConcurrency.coerceAtLeast(1), candidates.size)
+
+        suspend fun publishDeltaLocked(staleMessage: String) {
+            val snapshot = snapshotTracks(trackSlots, directoryGroups)
+            val delta = ArrayList<IndexedValue<RemoteTrackSummary>>()
+            for (index in snapshot.indices) {
+                val nextTrack = snapshot[index]
+                if (nextTrack != lastPublishedTracks[index]) {
+                    delta += IndexedValue(index, nextTrack)
+                }
+            }
+            if (delta.isEmpty()) return
+            val published = catalogRepository.publishCatalogEnrichmentIfCurrent(
+                token = session.operation.token,
+                expectedTrackCount = initialTracks.size,
+                updatedTracks = delta,
+                bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
+            )
+            if (!published) {
+                throw WebDavException(
+                    WebDavFailureKind.STALE_OPERATION,
+                    staleMessage,
+                )
+            }
+            lastPublishedTracks = snapshot
+        }
 
         coroutineScope {
             List(workerCount) {
@@ -571,18 +654,7 @@ internal class WebDavSourceSync internal constructor(
                                     currentCoroutineContext().ensureActive()
                                     ensureCurrent(session)
                                     if (updatedSincePublish.compareAndSet(true, false)) {
-                                        val snapshot = snapshotTracks(trackSlots, directoryGroups)
-                                        val published = catalogRepository.publishCatalogIfCurrent(
-                                            token = session.operation.token,
-                                            tracks = snapshot,
-                                            bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
-                                        )
-                                        if (!published) {
-                                            throw WebDavException(
-                                                WebDavFailureKind.STALE_OPERATION,
-                                                "WebDAV catalog became stale during metadata checkpoint",
-                                            )
-                                        }
+                                        publishDeltaLocked("WebDAV catalog became stale during metadata checkpoint")
                                     }
                                     onProgress?.invoke(
                                         WebDavSyncProgress.EnrichingMetadata(
@@ -609,19 +681,8 @@ internal class WebDavSourceSync internal constructor(
 
         currentCoroutineContext().ensureActive()
         ensureCurrent(session)
-        if (updatedSincePublish.get()) {
-            val finalSnapshot = snapshotTracks(trackSlots, directoryGroups)
-            val published = catalogRepository.publishCatalogIfCurrent(
-                token = session.operation.token,
-                tracks = finalSnapshot,
-                bumpRevisionWhenUnchanged = bumpRevisionWhenUnchanged,
-            )
-            if (!published) {
-                throw WebDavException(
-                    WebDavFailureKind.STALE_OPERATION,
-                    "WebDAV catalog became stale before final metadata publication",
-                )
-            }
+        checkpointMutex.withLock {
+            publishDeltaLocked("WebDAV catalog became stale before final metadata publication")
         }
         val probed = attemptedCount.get()
         onProgress?.invoke(
@@ -773,6 +834,7 @@ internal class WebDavSourceSync internal constructor(
             sizeBytes = base.sizeBytes,
             contentRevision = base.contentRevision,
             artworkOpaqueId = artworkId,
+            lyricsRevision = base.lyricsRevision,
         )
     }
 

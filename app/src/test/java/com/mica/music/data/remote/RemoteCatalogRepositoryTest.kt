@@ -86,6 +86,65 @@ class RemoteCatalogRepositoryTest {
     }
 
     @Test
+    fun duplicateEmbyPaginationAbortsAndPreservesExistingCatalog() = runTest {
+        val emby = source("emby-dup").copy(type = RemoteSourceType.EMBY)
+        repository.upsertSource(emby)
+        val credentials = SecureRemoteCredentialStore {
+            RemoteCredentialSnapshot(it, 1L, RemoteCredentialMaterial.BearerToken("", "test-key"))
+        }
+        val initial = EmbyJsonTransport { _, _ ->
+            """{"Items":[{"Id":"A","Type":"Audio"},{"Id":"B","Type":"Audio"},{"Id":"C","Type":"Audio"}],"TotalRecordCount":3}"""
+        }
+        EmbySourceSync(repository, credentials, initial).sync(emby.id)
+        assertEquals(listOf("A", "B", "C"), repository.tracksForSource(emby.id).map { it.ref.opaqueTrackId })
+        val before = requireNotNull(database.remoteSourceDao().getById(emby.id))
+
+        var pages = 0
+        val repeated = EmbyJsonTransport { _, _ ->
+            pages++
+            """{"Items":[{"Id":"A","Type":"Audio"}],"TotalRecordCount":5}"""
+        }
+        val failure = runCatching {
+            EmbySourceSync(repository, credentials, repeated, pageSize = 1).sync(emby.id)
+        }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        assertEquals(2, pages)
+        assertEquals(listOf("A", "B", "C"), repository.tracksForSource(emby.id).map { it.ref.opaqueTrackId })
+        assertEquals(before, database.remoteSourceDao().getById(emby.id))
+    }
+
+    @Test
+    fun failedEditRollbackFencesPreEditTokenAndKeepsSubsequentFreshTokensPublishable() = runTest {
+        val source = source("rollback-nav")
+        repository.upsertSource(source)
+        val preEditToken = repository.beginOperation(source.id)!!.token
+        val preEditRefreshToken = repository.beginCatalogRefresh(source.id)!!.token
+
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER refuse_edit BEFORE UPDATE ON remote_sources BEGIN SELECT RAISE(ABORT,'audit failure'); END",
+        )
+        try {
+            assertTrue(runCatching { repository.upsertSource(source.copy(displayName = "changed")) }.isFailure)
+        } finally {
+            database.openHelper.writableDatabase.execSQL("DROP TRIGGER refuse_edit")
+        }
+
+        val persisted = requireNotNull(database.remoteSourceDao().getById(source.id))
+        assertEquals(preEditToken.configRevision, persisted.configRevision)
+        assertEquals(source.displayName, repository.sourceSnapshot(source.id)?.instance?.displayName)
+
+        // Tokens minted before the failed edit attempt must remain invalidated.
+        assertFalse(repository.publishCatalogIfCurrent(preEditToken, listOf(track(source.id, "stale-op"))))
+        assertFalse(repository.publishCatalogIfCurrent(preEditRefreshToken, listOf(track(source.id, "stale-refresh"))))
+
+        // Fresh tokens minted after rollback must match Room's configRevision and publish cleanly.
+        val freshToken = repository.beginCatalogRefresh(source.id)!!.token
+        assertEquals(persisted.configRevision, freshToken.configRevision)
+        assertTrue(repository.publishCatalogIfCurrent(freshToken, listOf(track(source.id, "fresh"))))
+        assertEquals(listOf("fresh"), repository.tracksForSource(source.id).map { it.ref.opaqueTrackId })
+    }
+
+    @Test
     fun sourceAndCatalogRoundTripUsesStableRemoteIdentity() = runTest {
         val source = source("nav-1")
         val sourceSnapshot = repository.upsertSource(source)

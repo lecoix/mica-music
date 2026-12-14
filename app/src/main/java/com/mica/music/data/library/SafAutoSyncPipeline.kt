@@ -91,58 +91,46 @@ internal class SafAutoSyncPipeline(
                 return
             }
         }
-        for (treeUri in treeUris) {
-            if (!backing.scanEnvironment.canReadTree(treeUri)) {
-                val persistedGrant =
-                    backing.scanEnvironment.hasPersistedTreeReadAccess(treeUri)
-                val providerAcquired = persistedGrant &&
-                    backing.scanEnvironment.canAcquireTreeProvider(treeUri)
-                val recoveredAfterReacquire = providerAcquired &&
-                    backing.scanEnvironment.canReadTree(treeUri)
-                if (recoveredAfterReacquire) {
-                    DiagnosticLog.event(
-                        "LibraryAutoSync",
-                        "saf provider reacquired request=${operation.requestSequence} " +
-                            "persistedGrant=true uri=$treeUri",
-                    )
-                } else {
-                    val providerClientUnavailable = persistedGrant && !providerAcquired
-                    val failureDetail = if (providerClientUnavailable) {
-                        "provider-client-unavailable"
-                    } else {
-                        "cannot-read-tree"
-                    }
-                    val failure = safProviderDiscoveryBackoff.recordFailure(
-                        scopeKey = providerScopeKey,
-                        nowMs = backing.scanEnvironment.elapsedRealtimeMillis(),
-                        detail = failureDetail,
-                    )
-                    if (
-                        publishAuthority &&
-                        providerClientUnavailable &&
-                        failure.failureCount >= SAF_PROVIDER_RESELECT_FAILURE_THRESHOLD
-                    ) {
-                        backing.lastScanError = SAF_PROVIDER_RESELECT_REQUIRED_ERROR
-                        backing.launchAccessStateUpdate(LibraryAccessState.TEMP_UNAVAILABLE)
-                        DiagnosticLog.event(
-                            "LibraryAutoSync",
-                            "saf shadow unavailable request=${operation.requestSequence} " +
-                                "reason=$failureDetail failures=${failure.failureCount} " +
-                                "recovery=user-reselect-or-resume retryWake=false",
-                        )
-                        return
-                    }
-                    requestSafRetryWake(postCommit, token, publishAuthority, failure.delayMs)
-                    DiagnosticLog.event(
-                        "LibraryAutoSync",
-                        "saf shadow unavailable request=${operation.requestSequence} " +
-                            "reason=$failureDetail failures=${failure.failureCount} " +
-                            "persistedGrant=$persistedGrant providerAcquired=$providerAcquired " +
-                            "backoffMs=${failure.delayMs}",
-                    )
-                    return
-                }
+        val precheckOutcome = withContext(backing.ioDispatcher) {
+            checkSafTreesReadable(treeUris, operation.requestSequence)
+        }
+        if (!backing.isCurrentOperationToken(token)) return
+        if (precheckOutcome is SafTreePrecheckOutcome.Unavailable) {
+            val failureDetail = if (precheckOutcome.providerClientUnavailable) {
+                "provider-client-unavailable"
+            } else {
+                "cannot-read-tree"
             }
+            val failure = safProviderDiscoveryBackoff.recordFailure(
+                scopeKey = providerScopeKey,
+                nowMs = backing.scanEnvironment.elapsedRealtimeMillis(),
+                detail = failureDetail,
+            )
+            if (
+                publishAuthority &&
+                precheckOutcome.providerClientUnavailable &&
+                failure.failureCount >= SAF_PROVIDER_RESELECT_FAILURE_THRESHOLD
+            ) {
+                backing.lastScanError = SAF_PROVIDER_RESELECT_REQUIRED_ERROR
+                backing.launchAccessStateUpdate(LibraryAccessState.TEMP_UNAVAILABLE)
+                DiagnosticLog.event(
+                    "LibraryAutoSync",
+                    "saf shadow unavailable request=${operation.requestSequence} " +
+                        "reason=$failureDetail failures=${failure.failureCount} " +
+                        "recovery=user-reselect-or-resume retryWake=false",
+                )
+                return
+            }
+            requestSafRetryWake(postCommit, token, publishAuthority, failure.delayMs)
+            DiagnosticLog.event(
+                "LibraryAutoSync",
+                "saf shadow unavailable request=${operation.requestSequence} " +
+                    "reason=$failureDetail failures=${failure.failureCount} " +
+                    "persistedGrant=${precheckOutcome.persistedGrant} " +
+                    "providerAcquired=${precheckOutcome.providerAcquired} " +
+                    "backoffMs=${failure.delayMs}",
+            )
+            return
         }
 
         val targetedInitialAttempt = tryTargetedInitialDiscovery(
@@ -168,6 +156,7 @@ internal class SafAutoSyncPipeline(
             }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
+            if (!backing.isCurrentOperationToken(token)) return
             val detail = "metadata-walk:" +
                 error.javaClass.simpleName + ":" +
                 error.message.orEmpty().ifBlank { "no-message" }
@@ -186,6 +175,7 @@ internal class SafAutoSyncPipeline(
             )
             return
         }
+        if (!backing.isCurrentOperationToken(token)) return
         executeObservedSnapshot(
             operation = operation,
             token = token,
@@ -199,6 +189,45 @@ internal class SafAutoSyncPipeline(
             snapshot = snapshot,
             targetedInitialFolderPaths = targetedInitialFolderPaths,
         )
+    }
+
+    private sealed interface SafTreePrecheckOutcome {
+        data object Readable : SafTreePrecheckOutcome
+        data class Unavailable(
+            val persistedGrant: Boolean,
+            val providerAcquired: Boolean,
+        ) : SafTreePrecheckOutcome {
+            val providerClientUnavailable: Boolean
+                get() = persistedGrant && !providerAcquired
+        }
+    }
+
+    private fun checkSafTreesReadable(
+        treeUris: List<android.net.Uri>,
+        requestSequence: Long,
+    ): SafTreePrecheckOutcome {
+        for (treeUri in treeUris) {
+            if (!backing.scanEnvironment.canReadTree(treeUri)) {
+                val persistedGrant = backing.scanEnvironment.hasPersistedTreeReadAccess(treeUri)
+                val providerAcquired = persistedGrant &&
+                    backing.scanEnvironment.canAcquireTreeProvider(treeUri)
+                val recoveredAfterReacquire = providerAcquired &&
+                    backing.scanEnvironment.canReadTree(treeUri)
+                if (recoveredAfterReacquire) {
+                    DiagnosticLog.event(
+                        "LibraryAutoSync",
+                        "saf provider reacquired request=$requestSequence " +
+                            "persistedGrant=true uri=$treeUri",
+                    )
+                } else {
+                    return SafTreePrecheckOutcome.Unavailable(
+                        persistedGrant = persistedGrant,
+                        providerAcquired = providerAcquired,
+                    )
+                }
+            }
+        }
+        return SafTreePrecheckOutcome.Readable
     }
 
     private suspend fun executeObservedSnapshot(

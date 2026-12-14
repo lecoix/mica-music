@@ -22,6 +22,41 @@ internal data class ExternalAudioOpenRequest(
     val mimeType: String?,
 )
 
+/**
+ * Fences asynchronous external-audio probe completions so a slow older `ACTION_VIEW` resolution
+ * (including uncancellable native TagLib IO) can never pollute [TransientPlaybackCatalog], flip
+ * URI restorability, or hijack playback after a newer external open has already started.
+ */
+internal class ExternalAudioOpenGenerationGate {
+    @Volatile
+    private var latestGeneration: Long = 0L
+
+    fun nextGeneration(): Long = synchronized(this) {
+        ++latestGeneration
+    }
+
+    fun isCurrent(generation: Long): Boolean = generation == latestGeneration
+
+    fun commitResolvedIfCurrent(
+        generation: Long,
+        resolvedSong: Song?,
+        restorable: Boolean,
+        transientCatalog: TransientPlaybackCatalog,
+        onPlayPublished: (Song) -> Unit,
+        onUnreadable: () -> Unit,
+    ): Boolean {
+        if (!isCurrent(generation)) return false
+        if (resolvedSong == null) {
+            onUnreadable()
+            return true
+        }
+        val published = transientCatalog.replace(resolvedSong)
+        transientCatalog.markRestorable(published.id, restorable)
+        onPlayPublished(published)
+        return true
+    }
+}
+
 internal fun parseExternalAudioOpenRequest(intent: Intent?): ExternalAudioOpenRequest? {
     if (intent?.action != Intent.ACTION_VIEW) return null
     val mimeType = intent.type

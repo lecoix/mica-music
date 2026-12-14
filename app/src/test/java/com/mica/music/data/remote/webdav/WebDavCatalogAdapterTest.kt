@@ -2,19 +2,28 @@ package com.mica.music.data.remote.webdav
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.data.LyricsSlot
+import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.local.MicaDatabase
+import com.mica.music.data.remote.MutableSecureRemoteCredentialStore
 import com.mica.music.data.remote.RemoteArtworkRef
 import com.mica.music.data.remote.RemoteCatalogRepository
 import com.mica.music.data.remote.RemoteCredentialMaterial
 import com.mica.music.data.remote.RemoteCredentialSnapshot
 import com.mica.music.data.remote.RemoteEmbeddedArtworkIdCodec
 import com.mica.music.data.remote.RemoteFileArtworkIdCodec
+import com.mica.music.data.remote.RemoteLyricsRepository
 import com.mica.music.data.remote.REMOTE_METADATA_PROBE_REVISION
 import com.mica.music.data.remote.RemoteSourceInstance
+import com.mica.music.data.remote.RemoteSourceManager
 import com.mica.music.data.remote.RemoteSourceType
 import com.mica.music.data.remote.RemoteTrackMetadata
 import com.mica.music.data.remote.RemoteTrackMetadataProbe
 import com.mica.music.data.remote.SecureRemoteCredentialStore
+import com.mica.music.data.remote.SyncFailure
+import com.mica.music.data.remote.navidrome.NavidromeHttpExecutor
+import com.mica.music.data.remote.syncFailure
+import com.mica.music.data.remote.toPlaybackSong
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
@@ -740,6 +749,161 @@ class WebDavCatalogAdapterTest {
             assertEquals(2, result.metadataFailedCount)
             assertEquals(2, result.metadataSkippedCount)
             assertEquals(4, catalog.tracksForSource(sourceId).size)
+        }
+    }
+
+    @Test
+    fun directoryBudgetExhaustionAbortsWithoutReplacingExistingCatalog() = runBlocking {
+        TinyWebDavServer { request ->
+            if (request.target == "/music/") {
+                multistatus(
+                    collection("/music/", "music"),
+                    collection("/music/sub/", "sub"),
+                )
+            } else {
+                multistatus(
+                    collection("/music/sub/", "sub"),
+                    file("/music/sub/A.flac", "A.flac", 100, "audio/flac", etag = "a1"),
+                )
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            assertEquals(1, WebDavSourceSync(catalog, credentialStore()).sync(sourceId).trackCount)
+            val before = requireNotNull(database.remoteSourceDao().getById(sourceId))
+
+            val failure = runCatching {
+                WebDavSourceSync(
+                    catalogRepository = catalog,
+                    credentialStore = credentialStore(),
+                    maxVisitedDirectories = 1,
+                ).sync(sourceId)
+            }.exceptionOrNull()
+
+            assertTrue(failure is WebDavException)
+            assertEquals(WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED, (failure as WebDavException).kind)
+            assertEquals(SyncFailure.PERMANENT, failure.syncFailure())
+            assertEquals(listOf("A.flac"), catalog.tracksForSource(sourceId).map { it.fileName })
+            val after = requireNotNull(database.remoteSourceDao().getById(sourceId))
+            assertEquals(before.catalogRevision, after.catalogRevision)
+            assertEquals(before.lastSyncAtMs, after.lastSyncAtMs)
+        }
+    }
+
+    @Test
+    fun exactTrackLimitReportsTruncationOnlyWhenPendingDirectoriesContainMoreAudio() = runBlocking {
+        var subContainsAudio = true
+        TinyWebDavServer { request ->
+            when (request.target) {
+                "/music/" -> multistatus(
+                    collection("/music/", "music"),
+                    collection("/music/sub/", "sub"),
+                    file("/music/B.flac", "B.flac", 100, "audio/flac", etag = "b1"),
+                )
+                "/music/sub/" -> if (subContainsAudio) {
+                    multistatus(
+                        collection("/music/sub/", "sub"),
+                        file("/music/sub/A.flac", "A.flac", 100, "audio/flac", etag = "a1"),
+                    )
+                } else {
+                    multistatus(
+                        collection("/music/sub/", "sub"),
+                        file("/music/sub/cover.jpg", "cover.jpg", 40, "image/jpeg", etag = "c1"),
+                    )
+                }
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            assertEquals(2, WebDavSourceSync(catalog, credentialStore()).sync(sourceId).trackCount)
+
+            val truncatedResult = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                maxTracks = 1,
+            ).sync(sourceId)
+            assertEquals(1, catalog.tracksForSource(sourceId).size)
+            assertTrue(truncatedResult.truncated)
+
+            subContainsAudio = false
+            val exactResult = WebDavSourceSync(
+                catalogRepository = catalog,
+                credentialStore = credentialStore(),
+                maxTracks = 1,
+            ).sync(sourceId)
+            assertEquals(1, catalog.tracksForSource(sourceId).size)
+            assertFalse(exactResult.truncated)
+        }
+    }
+
+    @Test
+    fun webDavSidecarLyricsOnlyChangeRefreshesCachedLyricsAfterAutoSync() = runBlocking {
+        SharedLyricsMemoryCache.clear()
+        val version = java.util.concurrent.atomic.AtomicReference("Old")
+        val lyricReads = java.util.concurrent.atomic.AtomicInteger()
+        val audioRangeReads = java.util.concurrent.atomic.AtomicInteger()
+
+        TinyWebDavServer { request ->
+            when {
+                request.target == "/music/" -> multistatus(
+                    collection("/music/", "music"),
+                    file("/music/A.flac", "A.flac", 100, "audio/flac", etag = "audio-v1"),
+                    file("/music/A.lrc", "A.lrc", 20, "text/plain", etag = version.get()),
+                )
+                request.target == "/music/A.lrc" -> {
+                    lyricReads.incrementAndGet()
+                    TestResponse(
+                        status = 200,
+                        headers = mapOf("Content-Type" to "text/plain; charset=utf-8"),
+                        body = "[00:01.00]${version.get()}\n".toByteArray(Charsets.UTF_8),
+                    )
+                }
+                request.target == "/music/A.flac" && request.headers["range"] != null -> {
+                    audioRangeReads.incrementAndGet()
+                    TestResponse(status = 404)
+                }
+                else -> TestResponse(status = 404)
+            }
+        }.use { server ->
+            val sourceId = createSource("${server.baseUrl}/music")
+            val mutableCreds = object : MutableSecureRemoteCredentialStore {
+                override suspend fun resolve(credentialRef: String) = credentialStore().resolve(credentialRef)
+                override suspend fun put(
+                    credentialRef: String,
+                    material: RemoteCredentialMaterial,
+                ): RemoteCredentialSnapshot = error("unused")
+                override suspend fun delete(credentialRef: String): Boolean = error("unused")
+            }
+            val manager = RemoteSourceManager(
+                catalogRepository = catalog,
+                credentialStore = mutableCreds,
+                navidromeExecutor = NavidromeHttpExecutor { error("unused") },
+            )
+            manager.syncWebDav(sourceId)
+            val lyricRepo = RemoteLyricsRepository(
+                catalogRepository = catalog,
+                credentialStore = mutableCreds,
+                context = ApplicationProvider.getApplicationContext(),
+                persistentCache = null,
+            )
+
+            suspend fun currentLyricLine(): String {
+                val song = catalog.tracksForSource(sourceId).single().toPlaybackSong()
+                return lyricRepo.songWithLyrics(
+                    song = song,
+                    isPrefetch = false,
+                    priority = listOf(LyricsSlot.EXTERNAL_LRC),
+                ).lyricsDocument.lines.single().parts.single().text
+            }
+
+            assertEquals("Old", currentLyricLine())
+            assertEquals(1, lyricReads.get())
+
+            version.set("New")
+            val autoSyncResult = manager.syncEnabledSourcesIfStale(staleAfterMs = 0L)
+            assertEquals(1, autoSyncResult.succeeded)
+            assertEquals(0, audioRangeReads.get())
+            assertEquals("New", currentLyricLine())
+            assertEquals(2, lyricReads.get())
         }
     }
 

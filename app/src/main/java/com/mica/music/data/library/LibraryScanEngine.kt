@@ -456,7 +456,7 @@ internal class LibraryScanEngine(
                     backing.activateOperationSourceAfterFinalCommit(token)
                     catalog.adoptPrepared(prepared)
                     afterStoreCommitAdopt?.invoke()
-                    publishChangeSet(previousPublished, prepared.visible, token)
+                    publishChangeSet(previousPublished, backing.songs, token)
                     val userScanMeta = if (sideEffects.publishUserScanMetadata) {
                         backing.scanEnvironment.persistLastScanSource(source)
                         val summary = if (

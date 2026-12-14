@@ -74,7 +74,7 @@ internal interface UsbOutputPlaybackPort {
     fun currentPlayWhenReady(): Boolean
     fun currentAudioSessionId(): Int?
     fun retireBeforeUsbRequest()
-    fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String)
+    fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String): Boolean
     fun rebuildExclusive(
         mode: DesiredUsbOutput,
         binding: UsbHybridPlaybackBinding,
@@ -757,8 +757,22 @@ internal class DefaultUsbOutputCoordinator(
 
     private fun buildSharedPlayerForState() {
         if (state.desiredMode != DesiredUsbOutput.Shared || state.phase != UsbOutputPhase.SharedActive) return
-        playback.rebuildShared(outputHandoff, "usb-state-shared:$switchReason")
+        val currentGeneration = state.generation
+        val built = runCatching {
+            playback.rebuildShared(outputHandoff, "usb-state-shared:$switchReason")
+        }.getOrElse { error ->
+            DiagnosticLog.important("UsbOutputState", "shared-player build threw error=${error.message}", error)
+            false
+        }
         ownerEpoch = null
+        if (!built && !playback.hasPlaybackStack()) {
+            dispatch(
+                UsbOutputEvent.SharedBuildFailed(
+                    generation = currentGeneration,
+                    message = "共享音频输出初始化失败，请重试",
+                ),
+            )
+        }
     }
 
     private fun scheduleSharedRouteProbe(generation: Long) {

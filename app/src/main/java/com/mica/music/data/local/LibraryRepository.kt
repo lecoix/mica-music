@@ -390,8 +390,14 @@ class LibraryRepository internal constructor(
     suspend fun songSummariesByIds(ids: List<String>): Map<String, Song> {
         if (ids.isEmpty()) return emptyMap()
         ensureSongIdentityMigration()
-        return songDao.getSummariesByIds(ids)
-            .associate { summary -> summary.id to summary.toSong() }
+        val distinctIds = ids.distinct()
+        val summariesById = LinkedHashMap<String, Song>(distinctIds.size)
+        for (chunk in distinctIds.chunked(SONG_SUMMARY_QUERY_BATCH_SIZE)) {
+            for (summary in songDao.getSummariesByIds(chunk)) {
+                summariesById[summary.id] = summary.toSong()
+            }
+        }
+        return summariesById
     }
 
     suspend fun lyricsByIdIfSongExists(
@@ -1138,5 +1144,6 @@ private data class PersistedBrowseGroups(
     val artistConfigKey: String,
 )
 
+private const val SONG_SUMMARY_QUERY_BATCH_SIZE = 500
 private const val FOLLOWUP_OBJECT_KEY_DELETE_BATCH_SIZE = 500
 private const val PRESERVE_STAGED_LYRICS_SLOT_SENTINEL = "__MICA_PRESERVE_SLOT__"

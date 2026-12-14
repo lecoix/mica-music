@@ -885,6 +885,114 @@ class MusicLibraryTest {
         library.release()
     }
 
+    @Test
+    fun manualDeletePreservesSortedQueueOrderAcrossColdLoad() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PreferencesTestFixtures.clearMicaSettings(context)
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context,
+            com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        try {
+            val store = RoomLibraryStore(com.mica.music.data.local.LibraryRepository(db))
+            val scanner = ControlledScanner()
+            val library = library(scanner, store)
+            val input = listOf("C", "A", "B").map { SongFixtures.song(id = it, title = it) }
+            val scan = async { library.scanDeviceWide() }
+            while (scanner.deviceRequests.isEmpty()) kotlinx.coroutines.yield()
+            scanner.deviceRequests.single().result.complete(completeScanResult(input, 2))
+            scan.await()
+
+            assertEquals(listOf("A", "B", "C"), library.songIds)
+            assertTrue(library.removeSongFromLibraryWithFollowup(input.last(), persistExclusion = true).removed)
+            assertEquals(listOf("A", "C"), library.songIds)
+            library.release()
+
+            val cold = library(ControlledScanner(), store)
+            cold.loadCachedLibrary(StartupBrowseTarget.NONE)
+            assertEquals(listOf("A", "C"), cold.songIds)
+            cold.release()
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun sortChangeDuringFinalScanStoreCommitPreservesVisibleAndPersistedOrder() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PreferencesTestFixtures.clearMicaSettings(context)
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context,
+            com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val real = RoomLibraryStore(com.mica.music.data.local.LibraryRepository(db))
+        val reached = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val store = object : LibraryStore by real {
+            var commits = 0
+
+            override suspend fun commitScanAuthority(
+                songs: List<Song>,
+                lastScanAtMs: Long,
+                lastScanSource: ScanSource,
+                totalSizeMb: Int,
+                state: com.mica.music.data.library.PersistedLibraryState,
+                autoSyncStateMutation: com.mica.music.data.library.LibraryAutoSyncStateMutation?,
+                stagedLyricsId: String?,
+                sortField: SongSortField?,
+                sortDirection: SortDirection?,
+                fastScrollSectionTargets: Map<String, Int>?,
+            ): LibrarySyncResult {
+                if (++commits == 2) {
+                    reached.complete(Unit)
+                    release.await()
+                }
+                return real.commitScanAuthority(
+                    songs,
+                    lastScanAtMs,
+                    lastScanSource,
+                    totalSizeMb,
+                    state,
+                    autoSyncStateMutation,
+                    stagedLyricsId,
+                    sortField,
+                    sortDirection,
+                    fastScrollSectionTargets,
+                )
+            }
+        }
+        val scanner = ControlledScanner()
+        val library = library(scanner, store)
+        try {
+            val input = listOf("A", "B").map { SongFixtures.song(id = it, title = it) }
+            suspend fun submit(expectedRequestCount: Int) = async { library.scanDeviceWide() }.also {
+                while (scanner.deviceRequests.size < expectedRequestCount) kotlinx.coroutines.yield()
+                scanner.deviceRequests.last().result.complete(completeScanResult(input, 2))
+            }
+            submit(1).await()
+            val second = submit(2)
+            reached.await()
+            try {
+                library.updateSort(SongSortField.TITLE, SortDirection.DESC)
+                assertEquals(listOf("B", "A"), library.songIds)
+            } finally {
+                release.complete(Unit)
+            }
+            second.await()
+            runCurrent()
+
+            assertEquals(SortDirection.DESC, library.sortDirection)
+            assertEquals(listOf("B", "A"), library.songIds)
+            val saved = checkNotNull(real.loadCached())
+            assertEquals(SortDirection.DESC, saved.sortDirection)
+            assertEquals(listOf("B", "A"), saved.songs.map(Song::id))
+        } finally {
+            release.complete(Unit)
+            library.release()
+            db.close()
+        }
+    }
+
     private fun completeScanResult(
         songs: List<Song>,
         totalSizeMb: Int,

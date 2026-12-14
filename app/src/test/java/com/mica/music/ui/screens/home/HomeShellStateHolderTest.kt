@@ -157,4 +157,40 @@ class HomeShellStateHolderTest {
         assertEquals(180L, matched.totalListenSeconds)
         assertEquals(999L, matched.lastPlayedAtMs)
     }
+
+    @Test fun prebuiltRemoteSortedOrderSurvivesPlayStatsTicksOnTenThousandSongsWithoutResorting() {
+        val initialRemote = com.mica.music.data.remote.RemoteSongList.from(
+            List(10_000) { i ->
+                song("remote://nav/$i", "Track %05d".format(Locale.US, i), durationSec = i + 1)
+            },
+        )
+        val sort = RemoteSongSort(SongSortField.DURATION, SortDirection.DESC)
+        val cachedOrder = RemoteSortedOrder(initialRemote, sort)
+        val updatedRemote = initialRemote.withStats(
+            mapOf(
+                "remote://nav/9999" to com.mica.music.data.PlayStats(
+                    count = 11,
+                    lastPlayedAtMs = 42_000L,
+                    totalListenSeconds = 330L,
+                ),
+            ),
+        )
+        assertEquals(initialRemote.metadataRevision, updatedRemote.metadataRevision)
+
+        val holderAfterStatTick = HomeShellStateHolder(
+            localSongs = emptyList(),
+            remoteSongs = updatedRemote,
+            selectedRemoteSongs = emptyList(),
+            localById = { null },
+            searchLocal = { emptyList() },
+            locale = Locale.ROOT,
+        )
+        val projected = holderAfterStatTick.sortedRemoteSongs(sort, cachedOrder)
+        assertEquals(10_000, projected.size)
+        assertEquals("remote://nav/9999", projected.first().id)
+        assertEquals(11, projected.first().playCount)
+        assertEquals(330L, projected.first().totalListenSeconds)
+        assertEquals(42_000L, projected.first().lastPlayedAtMs)
+        assertEquals("remote://nav/0", projected.last().id)
+    }
 }

@@ -310,6 +310,28 @@ class MicaMediaServiceUsbOperationTest {
         }
     }
 
+    @Test fun sharedPlayerRebuildFailureTransitionsToFailedPhaseInsteadOfRemainingSharedActive() {
+        val outputStatusChannel = PlaybackOutputStatusChannel()
+        val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val coordinator = DefaultUsbOutputCoordinator(
+            context = application,
+            mainHandler = Handler(Looper.getMainLooper()),
+            outputStatusChannel = outputStatusChannel,
+            playback = FakePlaybackPort(rebuildSharedSucceeded = false),
+        )
+        try {
+            coordinator.setField("state", routeWaiting())
+            coordinator.dispatch(UsbOutputEvent.AndroidSharedRouteReady)
+
+            val phase = coordinator.stateForTest().phase
+            assertTrue("Expected Failed phase after shared rebuild failure, got $phase", phase is UsbOutputPhase.Failed)
+            assertEquals("SHARED_PLAYER_BUILD_FAILED", (phase as UsbOutputPhase.Failed).code)
+            assertEquals(PlaybackOutputAvailability.FAILED, outputStatusChannel.status.value.availability)
+        } finally {
+            coordinator.close()
+        }
+    }
+
     private fun exclusiveActive(generation: Long, sessionId: Long) = UsbOutputState(
         desiredMode = DesiredUsbOutput.ExactPcm,
         phase = UsbOutputPhase.ExclusiveActive(DesiredUsbOutput.ExactPcm),
@@ -355,14 +377,17 @@ class MicaMediaServiceUsbOperationTest {
         }
     }
 
-    private class FakePlaybackPort : UsbOutputPlaybackPort {
+    private class FakePlaybackPort(
+        private val rebuildSharedSucceeded: Boolean = true,
+    ) : UsbOutputPlaybackPort {
         override fun captureHandoff(): PlaybackStackHandoff? = null
         override fun hasPlaybackStack(): Boolean = false
         override fun isSharedOutputActive(): Boolean = true
         override fun currentPlayWhenReady(): Boolean = false
         override fun currentAudioSessionId(): Int? = null
         override fun retireBeforeUsbRequest() = Unit
-        override fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String) = Unit
+        override fun rebuildShared(handoff: PlaybackStackHandoff?, reason: String): Boolean =
+            rebuildSharedSucceeded
         override fun rebuildExclusive(
             mode: DesiredUsbOutput,
             binding: UsbHybridPlaybackBinding,

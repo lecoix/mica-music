@@ -147,9 +147,12 @@ class RemoteCatalogRepository internal constructor(
                 }
             }
         } catch (failure: Throwable) {
-            // Fail closed: restoring the previous public config also advances the in-memory revision,
-            // so work from either side of the failed edit cannot later publish as current.
-            owner.replace(current.toRemoteSourceInstance())
+            // Fail closed against tokens minted before or during the failed edit while restoring
+            // the exact persisted configRevision so subsequent fresh tokens remain publishable.
+            owner.restoreAfterFailedCommit(
+                persisted = current.toRemoteSourceInstance(),
+                persistedConfigRevision = current.configRevision,
+            )
             throw failure
         }
         return snapshot
@@ -295,6 +298,57 @@ class RemoteCatalogRepository internal constructor(
                 lastSyncAtMs = syncedAtMs.coerceAtLeast(0L),
             )
             check(updated == 1) { "Remote source changed during catalog publication" }
+            true
+        }
+    }
+
+    internal suspend fun publishCatalogEnrichmentIfCurrent(
+        token: RemoteOperationToken,
+        expectedTrackCount: Int,
+        updatedTracks: List<IndexedValue<RemoteTrackSummary>>,
+        bumpRevisionWhenUnchanged: Boolean,
+        syncedAtMs: Long = nowMs(),
+    ): Boolean = mutex.withLock {
+        val owner = ownerForLocked(token.sourceInstanceId) ?: return@withLock false
+        if (!owner.isCurrent(token)) return@withLock false
+        require(expectedTrackCount >= 0) { "expectedTrackCount must not be negative" }
+        require(updatedTracks.all { it.index in 0 until expectedTrackCount }) {
+            "Catalog enrichment index out of bounds"
+        }
+        require(updatedTracks.all { it.value.ref.sourceInstanceId == token.sourceInstanceId }) {
+            "Catalog enrichment cannot mix source instances"
+        }
+        require(updatedTracks.map { it.value.ref.opaqueTrackId }.toSet().size == updatedTracks.size) {
+            "Catalog enrichment contains duplicate opaque track ids"
+        }
+
+        database.withTransaction {
+            val source = sourceDao.getById(token.sourceInstanceId) ?: return@withTransaction false
+            if (source.configRevision != token.configRevision) return@withTransaction false
+            if (source.catalogRevision <= 0L || source.catalogConfigRevision != token.configRevision) {
+                return@withTransaction false
+            }
+            if (!owner.isCurrent(token)) return@withTransaction false
+            if (trackDao.countForSource(token.sourceInstanceId) != expectedTrackCount) {
+                return@withTransaction false
+            }
+
+            val entities = updatedTracks.map { indexed -> indexed.value.toEntity(indexed.index) }
+            if (entities.isNotEmpty()) {
+                entities.chunked(500).forEach { batch -> trackDao.insertAll(batch) }
+            }
+            val nextCatalogRevision = if (entities.isNotEmpty() || bumpRevisionWhenUnchanged) {
+                source.catalogRevision + 1L
+            } else {
+                source.catalogRevision
+            }
+            val updated = sourceDao.updateCatalogRevisionIfConfigCurrent(
+                sourceInstanceId = token.sourceInstanceId,
+                configRevision = token.configRevision,
+                catalogRevision = nextCatalogRevision,
+                lastSyncAtMs = syncedAtMs.coerceAtLeast(0L),
+            )
+            check(updated == 1) { "Remote source changed during catalog enrichment publication" }
             true
         }
     }
