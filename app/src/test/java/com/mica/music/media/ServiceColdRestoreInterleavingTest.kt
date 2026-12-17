@@ -2,10 +2,13 @@ package com.mica.music.media
 
 import android.content.Context
 import android.os.Looper
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
 import androidx.test.core.app.ApplicationProvider
 import com.mica.music.audio.AudioQualityMode
+import com.mica.music.data.PlaybackSongResolver
 import com.mica.music.data.ScanSource
 import com.mica.music.data.local.LibraryRepository
 import com.mica.music.data.local.MicaDatabase
@@ -15,8 +18,16 @@ import com.mica.music.data.playback.ServiceRemoteSongSnapshot
 import com.mica.music.data.remote.RemoteTrackRef
 import com.mica.music.data.remote.RemoteTrackSummary
 import com.mica.music.data.remote.toPlaybackSong
+import com.mica.music.playback.MediaControllerConnector
+import com.mica.music.playback.PlaybackSessionStorage
+import com.mica.music.playback.PlayerController
 import com.mica.music.testutil.SongFixtures
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -270,6 +281,65 @@ class ServiceColdRestoreInterleavingTest {
 
         val persistedIds = stateStore.load()?.queueSongIds.orEmpty()
         assertTrue("Expected persisted snapshot to be cleared, got $persistedIds", persistedIds.isEmpty())
+    }
+
+    @Test
+    fun appWithUnloadedLibraryDoesNotReplacePendingServiceRestoreWithPartialQueue() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = LibraryRepository(context)
+        val local = SongFixtures.song("cold-app-local")
+        val remote = RemoteTrackSummary(RemoteTrackRef("server", "item"), "Remote").toPlaybackSong()
+        repository.save(listOf(local), 1_000L, ScanSource.DEVICE, 2)
+        val ids = listOf(local.id, remote.id)
+        val store = ServicePlaybackStateStore(context)
+        store.save(
+            ServicePlaybackSnapshot(
+                queueSongIds = ids, currentIndex = 1, positionMs = 8_000L,
+                repeatMode = Player.REPEAT_MODE_ALL, shuffleEnabled = false, playWhenReady = false,
+                qualityMode = AudioQualityMode.HIFI, currentSongId = remote.id,
+                playbackOrderIds = ids, sourceOrderIds = ids, queueRevision = 55L,
+                remoteSongs = listOf(ServiceRemoteSongSnapshot.from(remote)),
+            ),
+            sync = true,
+        )
+        val connected = slot<(MediaController) -> Unit>()
+        val connector = mockk<MediaControllerConnector>(relaxed = true)
+        every { connector.connect(capture(connected), any(), any(), any(), any()) } returns mockk(relaxed = true)
+        val storage = mockk<PlaybackSessionStorage>(relaxed = true)
+        every { storage.load() } returns null
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val app = PlayerController(
+            context, connector, storage, PlaybackSongResolver { null },
+            dispatcher = dispatcher, queueMirrorDispatcher = dispatcher, restoreDispatcher = dispatcher,
+        )
+        val controller = Robolectric.buildService(MicaMediaService::class.java)
+        val service = controller.get()
+        try {
+            val real = service.startWithPendingRestore()
+            // Only the controller transport is simulated. Forward any replacement to the real stack.
+            val bridge = mockk<MediaController>(relaxed = true)
+            every { bridge.mediaItemCount } answers { real.mediaItemCount }
+            every { bridge.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) } returns true
+            every { bridge.setMediaItems(any<List<MediaItem>>(), any(), any()) } answers {
+                real.setMediaItems(firstArg(), secondArg(), thirdArg())
+            }
+            app.connectIfNeeded()
+            connected.captured(bridge)
+            testScheduler.runCurrent()
+            val handled = app.bootstrapQueue { null }
+            testScheduler.runCurrent()
+            service.awaitRestoreCompletion()
+            assertTrue("Do not fall back to replacing the saved queue", handled)
+        } finally {
+            app.release()
+            controller.destroy()
+            PlaybackPersistence.barrier().get(5, java.util.concurrent.TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        val restored = checkNotNull(store.load())
+        assertEquals(ids, restored.queueSongIds)
+        assertEquals(remote.id, restored.currentSongId)
+        assertEquals(8_000L, restored.positionMs)
     }
 
     @Test

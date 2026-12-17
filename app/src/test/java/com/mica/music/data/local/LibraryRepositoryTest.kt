@@ -40,7 +40,12 @@ import com.mica.music.data.library.LibrarySourceState
 import com.mica.music.data.library.LyricsStagingMode
 import com.mica.music.data.library.SafMassDeletionConfirmationPlanner
 import com.mica.music.testutil.SongFixtures
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -88,6 +93,44 @@ class LibraryRepositoryTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun coldQueueSummaryBatchesReadOneCatalogDuringReplacement() = runBlocking {
+        val first = SongFixtures.song("first")
+        val last = SongFixtures.song("last")
+        val ids = listOf(first.id) + List(499) { "missing-$it" } + last.id
+        lateinit var db: MicaDatabase
+        var batches = 0
+        val writer = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            LibraryRepository(db).save(listOf(first), 2_000L, ScanSource.DEVICE, 1)
+        }
+        val callback = object : androidx.room.RoomDatabase.QueryCallback {
+            override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                if (!sqlQuery.contains("FROM songs WHERE id IN", ignoreCase = true)) return
+                if (++batches != 2) return
+                writer.start()
+                // Give an unfenced writer the gap between batches. A transaction already
+                // holding the snapshot must finish its read before the writer can proceed.
+                if (!db.inTransaction()) runBlocking { withTimeout(5_000L) { writer.join() } }
+            }
+        }
+        db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(), MicaDatabase::class.java,
+        ).allowMainThreadQueries().setQueryCallback(callback, java.util.concurrent.Executor { it.run() }).build()
+        try {
+            val reader = LibraryRepository(db)
+            reader.save(listOf(last), 1_000L, ScanSource.DEVICE, 1)
+            val result = reader.songSummariesByIds(ids)
+            assertTrue(batches >= 2)
+            withTimeout(5_000L) { writer.join() }
+            assertEquals(listOf(first.id), db.songDao().getAllSummariesOrdered().map { it.id })
+            assertEquals(setOf(last.id), result.keys)
+        } finally {
+            writer.cancel()
+            writer.join()
+            db.close()
+        }
     }
 
     @Test

@@ -5,7 +5,6 @@ import com.mica.music.data.preferences.LibraryBrowseSettings
 import com.mica.music.data.LibraryPresentationBuilder
 import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.PlayStats
-import com.mica.music.data.PlayStatsSnapshot
 import com.mica.music.data.Song
 import com.mica.music.data.SongChangeDiagnostics
 import com.mica.music.data.SongSortField
@@ -13,6 +12,8 @@ import com.mica.music.data.SortDirection
 import com.mica.music.data.scanner.canPersistCoverColor
 import com.mica.music.data.scanner.toDeviceShadowCanonicalSong
 import com.mica.music.util.DiagnosticLog
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -20,15 +21,40 @@ internal class LibraryCatalogPublisher(
     private val backing: MusicLibraryBacking,
 ) {
     private var scannedSongs: List<Song> = emptyList()
+    private val presentationRequest = AtomicLong()
+
+    // Owner-thread only. Keep at most one small delta per played ID, never a Song or lyrics.
+    private val liveStats = mutableMapOf<String, Pair<Long, PlayStats>>()
 
     fun hasScannedSongs(): Boolean = scannedSongs.isNotEmpty()
 
     fun scannedSongsSnapshot(): List<Song> = scannedSongs
 
     fun adoptPrepared(prepared: PreparedLibrarySongs): Boolean {
-        scannedSongs = prepared.scanned
+        // Retire queued order writes for the previous membership, even if a sort was
+        // requested earlier in this same scan generation and is already in the snapshot.
+        presentationRequest.incrementAndGet()
+        // The prepared catalog owns membership and metadata. Only stats received after
+        // preparation started can supersede its history snapshot during the Room await.
+        val patches = mutableMapOf<String, Song>()
+        if (liveStats.isNotEmpty() && backing.catalogRevision != prepared.catalogRevision) {
+            for (song in prepared.scanned) {
+                val (revision, stats) = liveStats[song.id] ?: continue
+                if (revision > prepared.catalogRevision) patches[song.id] = song.withPlayStats(stats)
+            }
+        }
+        liveStats.clear()
+        fun merge(songs: List<Song>) =
+            if (patches.isEmpty()) songs else songs.map { patches[it.id] ?: it }
+
+        scannedSongs = merge(prepared.scanned)
+        if (patches.isNotEmpty() &&
+            (backing.sortField == SongSortField.PLAY_COUNT || backing.sortField == SongSortField.LAST_PLAYED)
+        ) {
+            backing.recordPresentationMutation()
+        }
         return if (backing.presentationRevision == prepared.presentationRevision) {
-            publishVisibleSongs(prepared.visible, prepared.fastScrollIndex)
+            publishVisibleSongs(merge(prepared.visible), prepared.fastScrollIndex)
             false
         } else {
             applyCurrentSort(diagnosticReason = "reconcileConcurrentPresentation")
@@ -37,6 +63,8 @@ internal class LibraryCatalogPublisher(
     }
 
     fun clearCatalog() {
+        presentationRequest.incrementAndGet()
+        liveStats.clear()
         scannedSongs = emptyList()
         publishVisibleSongs(emptyList())
     }
@@ -162,16 +190,33 @@ internal class LibraryCatalogPublisher(
     }
 
     fun persistPresentationAsync() {
+        // A sort made during Room commit may already have queued a write against the
+        // previous list. The post-adoption request supersedes it, even for the same sort.
+        val request = presentationRequest.incrementAndGet()
         if (scannedSongs.isEmpty() || backing.lastScanAtMs == null) return
         val generation = backing.scanGeneration
+        val ids = backing.songIds
+        val field = backing.sortField
+        val direction = backing.sortDirection
+        val sections = backing.songFastScrollSectionTargets
+        fun current() = presentationRequest.get() == request && backing.isActiveGeneration(generation)
         backing.ioScope.launch {
-            backing.storeWriteIfCurrentGeneration(generation) {
-                backing.libraryStore.updatePresentation(
-                    backing.songIds,
-                    backing.sortField,
-                    backing.sortDirection,
-                    backing.songFastScrollSectionTargets,
-                )
+            repeat(2) { attempt ->
+                if (!current()) return@launch
+                try {
+                    backing.storeWriteIfCurrentGeneration(generation, isCurrent = ::current) {
+                        if (current()) backing.libraryStore.updatePresentation(ids, field, direction, sections)
+                    }
+                    return@launch
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    DiagnosticLog.important(
+                        "LibraryPresentation",
+                        "sort write failed attempt=${attempt + 1} generation=$generation",
+                        error,
+                    )
+                }
             }
         }
     }
@@ -191,11 +236,7 @@ internal class LibraryCatalogPublisher(
         val scannedIndex = scannedSongs.indexOfFirst { it.id == songId }
         if (scannedIndex < 0) return
         val oldScanned = scannedSongs[scannedIndex]
-        val updatedScanned = scannedSongs[scannedIndex].copy(
-            playCount = stats.count,
-            totalListenSeconds = stats.totalListenSeconds,
-            lastPlayedAtMs = stats.lastPlayedAtMs,
-        )
+        val updatedScanned = oldScanned.withPlayStats(stats)
         if (updatedScanned == oldScanned) return
         DiagnosticLog.event(
             "LibraryMutation",
@@ -208,6 +249,7 @@ internal class LibraryCatalogPublisher(
                 "visibleIndex=${backing.songs.indexOfFirst { it.id == songId }}",
         )
         backing.recordCatalogMutation()
+        liveStats[songId] = backing.catalogRevision to stats
         scannedSongs = scannedSongs.toMutableList().also { it[scannedIndex] = updatedScanned }
         when (backing.sortField) {
             SongSortField.PLAY_COUNT,
@@ -326,7 +368,7 @@ internal class LibraryCatalogPublisher(
             val statsStartedMs = SystemClock.elapsedRealtime()
             val playStats = backing.scanEnvironment.playStatsSnapshot(raw.map(Song::id))
             val scanned = raw.map { song ->
-                val withStats = song.withPlayStats(playStats)
+                val withStats = song.withPlayStats(playStats[song.id])
                 if (releaseLoadedLyrics && withStats.lyricsLoaded) {
                     withStats.copy(
                         lyricsDocument = com.mica.music.data.LyricsDocument(),
@@ -385,14 +427,11 @@ internal class LibraryCatalogPublisher(
         LibraryBrowseSettings.setCustomSongOrderIds(backing.context, ids)
     }
 
-    private fun Song.withPlayStats(playStats: PlayStatsSnapshot): Song {
-        val stats = playStats[id]
-        return copy(
-            playCount = stats.count,
-            totalListenSeconds = stats.totalListenSeconds,
-            lastPlayedAtMs = stats.lastPlayedAtMs,
-        )
-    }
+    private fun Song.withPlayStats(stats: PlayStats): Song = copy(
+        playCount = stats.count,
+        totalListenSeconds = stats.totalListenSeconds,
+        lastPlayedAtMs = stats.lastPlayedAtMs,
+    )
 
     private fun persistCustomOrderIfNeeded(visible: List<Song>) {
         if (backing.sortField != SongSortField.CUSTOM) return

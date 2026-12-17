@@ -65,7 +65,7 @@ internal class LibraryPublicationAuthority(
                     } else {
                         val result = withContext(backing.ioDispatcher) { storeBlock() }
                         publishBlock(result)
-                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
+                        schedulePresentationIfChanged(expectedPresentationRevision)
                         result
                     }
                 }
@@ -127,8 +127,8 @@ internal class LibraryPublicationAuthority(
                         val storeFinishedNs = SystemClock.elapsedRealtimeNanos()
                         val memoryAdoptStartedNs = storeFinishedNs
                         publishBlock(result, changeSet)
-                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
                         backing.adoptCommittedAutoSyncChangeSet(changeSet)
+                        schedulePresentationIfChanged(expectedPresentationRevision)
                         val finishedNs = SystemClock.elapsedRealtimeNanos()
                         backing.recordAutoPublicationTiming(
                             MusicLibraryBacking.AutoPublicationTiming(
@@ -411,7 +411,7 @@ internal class LibraryPublicationAuthority(
                     if (!isLatestStoreRevision(storeRevision)) null else {
                         val result = withContext(backing.ioDispatcher) { storeBlock() }
                         publishBlock(result, generation)
-                        reconcilePersistedPresentationLockedIfChanged(expectedPresentationRevision)
+                        schedulePresentationIfChanged(expectedPresentationRevision)
                         result
                     }
                 }
@@ -419,26 +419,11 @@ internal class LibraryPublicationAuthority(
         }
     }
 
-    private suspend fun reconcilePersistedPresentationLockedIfChanged(
-        expectedPresentationRevision: Long?,
-    ) {
-        if (
-            expectedPresentationRevision == null ||
-            backing.presentationRevision == expectedPresentationRevision
-        ) {
-            return
-        }
-        val reconciledSongIds = backing.songIds
-        val reconciledField = backing.sortField
-        val reconciledDirection = backing.sortDirection
-        val reconciledSections = backing.songFastScrollSectionTargets
-        withContext(backing.ioDispatcher) {
-            backing.libraryStore.updatePresentation(
-                reconciledSongIds,
-                reconciledField,
-                reconciledDirection,
-                reconciledSections,
-            )
+    // The snapshot is durable and fully adopted. A derived sort write must never
+    // turn that success into a failed scan or split songs from their change set.
+    private fun schedulePresentationIfChanged(expectedRevision: Long?) {
+        if (expectedRevision != null && backing.presentationRevision != expectedRevision) {
+            backing.catalog.persistPresentationAsync()
         }
     }
 

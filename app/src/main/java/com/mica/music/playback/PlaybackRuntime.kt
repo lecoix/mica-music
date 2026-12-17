@@ -1096,11 +1096,15 @@ internal class PlaybackRuntime(
         snapshot ?: return false
         val persistedExternalSongs = snapshot.externalSongs.associateBy { it.id }
         val persistedRemoteSongs = snapshot.remoteSongs.associateBy { it.id }
-        val hydrated = snapshot.queueSongIds.mapNotNull { id ->
+        // An app resolver miss can mean the library is still loading. Only the service can
+        // confirm absence from Room. Treat an incomplete restore as handled so neither a
+        // partial queue nor the caller's library fallback can supersede the service restore.
+        val hydrated = snapshot.queueSongIds.map { id ->
             songResolver.resolve(id) ?:
                 resolveSong(id) ?:
                 persistedExternalSongs[id]?.toSong() ?:
-                persistedRemoteSongs[id]?.toSong()
+                persistedRemoteSongs[id]?.toSong() ?:
+                return true
         }
         if (released || queueIntentRevision != restoreRevision) return true
         if (hydrated.isEmpty()) return false

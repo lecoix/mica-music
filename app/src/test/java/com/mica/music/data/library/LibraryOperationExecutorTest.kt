@@ -5234,6 +5234,91 @@ class LibraryOperationExecutorTest {
     }
 
     @Test
+    fun newerSortSupersedesFailedPresentationRetry() = runTest {
+        val scanner = ControlledScanner()
+        val store = FakeLibraryStore()
+        val harness = scanHarness(scanner, store)
+        val catalog = harness.backing.catalog
+        val songs = listOf("A", "B").map { SongFixtures.song(it).copy(title = it) }
+        try {
+            val scan = async { harness.orchestrator.scanDeviceWide() }
+            runCurrent()
+            scanner.deviceRequests.single().result.complete(ScanResult(songs, 1))
+            scan.await()
+            val writes = mutableListOf<List<String>>()
+            store.onPresentation = { ids ->
+                writes += ids
+                if (writes.size == 1) {
+                    catalog.updateSort(SongSortField.TITLE, SortDirection.ASC)
+                    throw java.io.IOException("newer presentation pending")
+                }
+            }
+            catalog.updateSort(SongSortField.TITLE, SortDirection.DESC)
+            advanceUntilIdle()
+            assertEquals(listOf(listOf("B", "A"), listOf("A", "B")), writes)
+            assertEquals(writes.last(), harness.backing.songIds)
+        } finally {
+            harness.backing.release()
+            advanceUntilIdle()
+        }
+    }
+
+    @Test
+    fun autoCommitPublishesRevisionBeforeRetryingFailedPresentation() = runTest {
+        val store = FakeLibraryStore()
+        val harness = scanHarness(ControlledScanner(), store)
+        val backing = harness.backing
+        activateDeviceSource(backing)
+        backing.lastScanAtMs = 700L
+        backing.lastScanSource = ScanSource.DEVICE
+        val current = SongFixtures.song("a").copy(title = "Alpha")
+        val updated = current.copy(title = "After")
+        val other = SongFixtures.song("b").copy(title = "Beta")
+        backing.replaceSongs(listOf(current, other))
+        val token = requireNotNull(
+            backing.beginOperationToken(
+                source = ScanSource.DEVICE,
+                requestSequence = 481L,
+                dirtySequenceAtStart = 12L,
+                mode = LibraryOperationMode.AUTO_SYNC,
+                cause = LibraryOperationCause.MEDIASTORE_AUDIO_DIRTY,
+            ),
+        )
+        store.afterAutoSnapshotStoreCommit = {
+            backing.catalog.updateSort(SongSortField.TITLE, SortDirection.DESC)
+        }
+        val revisionsAtWrite = mutableListOf<Long>()
+        var savedOrder = emptyList<String>()
+        store.onPresentation = { ids ->
+            revisionsAtWrite += backing.libraryChangeRevision
+            if (revisionsAtWrite.size == 1) throw java.io.IOException("presentation write failed")
+            savedOrder = ids
+        }
+        try {
+            val result = harness.orchestrator.publishAutoSyncSnapshot(
+                token = token,
+                scanStartSnapshot = listOf(current, other),
+                nextSnapshot = listOf(updated, other),
+                visibleDelta = AutoSyncVisibleDelta(updatedIds = setOf(updated.id)),
+                membershipChanges = emptyList(),
+                autoSyncStateMutation = LibraryAutoSyncStateMutation(token.sourceIdentity),
+            )
+            advanceUntilIdle()
+            assertNotNull(result)
+            assertEquals(1, store.autoSyncSnapshotCommitCount)
+            assertEquals("After", store.syncedSongs.single { it.id == current.id }.title)
+            assertEquals("After", backing.songById(current.id)?.title)
+            assertEquals(1L, backing.libraryChangeRevision)
+            assertEquals(1L, backing.lastLibraryChangeSet?.libraryRevision)
+            assertEquals(listOf(1L, 1L), revisionsAtWrite)
+            assertEquals(listOf("b", "a"), savedOrder)
+        } finally {
+            backing.release()
+            advanceUntilIdle()
+        }
+    }
+
+    @Test
     fun cancellationAfterAutoStoreCommitStillCompletesMemoryAdopt() = runTest {
         val store = FakeLibraryStore()
         val harness = scanHarness(ControlledScanner(), store)
@@ -6340,6 +6425,7 @@ class LibraryOperationExecutorTest {
         val autoSyncSnapshotFollowups = mutableListOf<List<LibraryFollowupOutboxItem>>()
         var autoSyncSnapshotCommitCount = 0
         var afterAutoSnapshotStoreCommit: (() -> Unit)? = null
+        var onPresentation: ((List<String>) -> Unit)? = null
         var afterScanSnapshotStoreCommit: (() -> Unit)? = null
         var persistedState: PersistedLibraryState? = null
         val lyricsBatchStarted = CompletableDeferred<Unit>()
@@ -6442,6 +6528,15 @@ class LibraryOperationExecutorTest {
         ): LibrarySyncResult {
             syncedSongs = songs
             return LibrarySyncResult(songs.size, 0, 0, 0)
+        }
+
+        override suspend fun updatePresentation(
+            songIds: List<String>,
+            sortField: SongSortField,
+            sortDirection: SortDirection,
+            fastScrollSectionTargets: Map<String, Int>?,
+        ) {
+            onPresentation?.invoke(songIds)
         }
 
         override suspend fun updateCoverColorArgb(songId: String, coverColorArgb: Int) {

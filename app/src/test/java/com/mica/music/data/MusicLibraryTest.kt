@@ -919,6 +919,60 @@ class MusicLibraryTest {
 
     @Test
     fun sortChangeDuringFinalScanStoreCommitPreservesVisibleAndPersistedOrder() = runTest {
+        duringSecondCommit(
+            mutate = { library ->
+                library.updateSort(SongSortField.TITLE, SortDirection.DESC)
+                assertEquals(listOf("B", "A"), library.songIds)
+            },
+            verify = { library, saved ->
+                assertEquals(SortDirection.DESC, library.sortDirection)
+                assertEquals(listOf("B", "A"), library.songIds)
+                assertEquals(SortDirection.DESC, saved.sortDirection)
+                assertEquals(listOf("B", "A"), saved.songs.map(Song::id))
+            },
+        )
+    }
+
+    @Test
+    fun finalScanCommitPreservesLiveStatsWithoutChangingTitleOrder() = runTest {
+        duringSecondCommit(
+            mutate = { library ->
+                library.applyPlayStats("B", PlayStats(9, 777L, 321L))
+                assertEquals(9, library.songById("B")?.playCount)
+            },
+            verify = { library, saved ->
+                assertEquals(9, library.songById("B")?.playCount)
+                assertEquals(listOf("A", "B"), library.songIds)
+                assertEquals(library.songIds, saved.songs.map(Song::id))
+            },
+        )
+    }
+
+    @Test
+    fun finalScanCommitPreservesLivePlayStatsAndReordersByLatestCount() = runTest {
+        duringSecondCommit(
+            mutate = { library ->
+                library.updateSort(SongSortField.PLAY_COUNT, SortDirection.DESC)
+                library.applyPlayStats("B", PlayStats(3, 700L, 100L))
+                library.applyPlayStats("B", PlayStats(9, 777L, 321L))
+                assertEquals(9, library.songById("B")?.playCount)
+            },
+            verify = { library, saved ->
+                val song = requireNotNull(library.songById("B"))
+                assertEquals(9, song.playCount)
+                assertEquals(777L, song.lastPlayedAtMs)
+                assertEquals(321L, song.totalListenSeconds)
+                assertEquals(listOf("B", "A"), library.songIds)
+                assertEquals(SongSortField.PLAY_COUNT, saved.sortField)
+                assertEquals(library.songIds, saved.songs.map(Song::id))
+            },
+        )
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.duringSecondCommit(
+        mutate: (MusicLibrary) -> Unit,
+        verify: (MusicLibrary, CachedLibrary) -> Unit,
+    ) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         PreferencesTestFixtures.clearMicaSettings(context)
         val db = androidx.room.Room.inMemoryDatabaseBuilder(
@@ -973,19 +1027,14 @@ class MusicLibraryTest {
             val second = submit(2)
             reached.await()
             try {
-                library.updateSort(SongSortField.TITLE, SortDirection.DESC)
-                assertEquals(listOf("B", "A"), library.songIds)
+                mutate(library)
             } finally {
                 release.complete(Unit)
             }
             second.await()
             runCurrent()
 
-            assertEquals(SortDirection.DESC, library.sortDirection)
-            assertEquals(listOf("B", "A"), library.songIds)
-            val saved = checkNotNull(real.loadCached())
-            assertEquals(SortDirection.DESC, saved.sortDirection)
-            assertEquals(listOf("B", "A"), saved.songs.map(Song::id))
+            verify(library, checkNotNull(real.loadCached()))
         } finally {
             release.complete(Unit)
             library.release()

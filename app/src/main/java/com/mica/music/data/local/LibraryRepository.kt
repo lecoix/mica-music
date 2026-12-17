@@ -391,13 +391,20 @@ class LibraryRepository internal constructor(
         if (ids.isEmpty()) return emptyMap()
         ensureSongIdentityMigration()
         val distinctIds = ids.distinct()
-        val summariesById = LinkedHashMap<String, Song>(distinctIds.size)
-        for (chunk in distinctIds.chunked(SONG_SUMMARY_QUERY_BATCH_SIZE)) {
-            for (summary in songDao.getSummariesByIds(chunk)) {
-                summariesById[summary.id] = summary.toSong()
-            }
+        if (distinctIds.size <= SONG_SUMMARY_QUERY_BATCH_SIZE) {
+            return songDao.getSummariesByIds(distinctIds).associate { it.id to it.toSong() }
         }
-        return summariesById
+        // A successful lookup is evidence of absence only if every batch saw the same
+        // catalog. Keep the SQL bind limit without mixing snapshots across a scan/clear.
+        return db.withTransaction {
+            val summaries = LinkedHashMap<String, Song>(distinctIds.size)
+            for (batch in distinctIds.asSequence().chunked(SONG_SUMMARY_QUERY_BATCH_SIZE)) {
+                for (summary in songDao.getSummariesByIds(batch)) {
+                    summaries[summary.id] = summary.toSong()
+                }
+            }
+            summaries
+        }
     }
 
     suspend fun lyricsByIdIfSongExists(
