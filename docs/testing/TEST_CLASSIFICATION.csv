@@ -340,6 +340,8 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,Musi
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,incompleteDeviceFullScanPreservesExistingCatalogAndRetryState,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,latestCatalogChangeIsPersistedAfterAnOlderSaveAlreadyStarted,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeletePreservesSortedQueueOrderAcrossColdLoad,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeleteSurvivesAttributeChangesDuringPreparationAndPersistsFollowup,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeleteWaitsForConcurrentSortToReachStorage,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeleteWithFollowupPersistsOriginalSourceIdentityBeforeInterruptOrSourceSwitch,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,newestScanIsPersistedLastWhenOlderDatabaseSyncIsStillRunning,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,oldCoverCannotFollowReusedIdToNewFile,manual-review:mixed-suite default,reviewed
@@ -377,6 +379,7 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaybackStatisticsReposi
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaybackTuningTest.kt,PlaybackTuningTest,clampsSpeedAndPitchSemitones,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaybackTuningTest.kt,PlaybackTuningTest,convertsSemitonesToPlaybackParameters,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaybackTuningTest.kt,PlaybackTuningTest,readsPlaybackParametersBackToSemitones,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreFollowupPublicationTest.kt,PlaylistStoreFollowupPublicationTest,immediateCleanupWaitingForPlaylistWriterPreservesReappearedSong,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,corruptLegacyJsonDoesNotEraseExistingRoomPlaylistsOrMarkMigrationComplete,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,exportOmitsCustomCoverPathAndKeepsSongMetadata,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreTest.kt,PlaylistStoreTest,granularMutationsSurviveColdRoomRoundTrip,manual-review:suite role,reviewed
@@ -1374,9 +1377,11 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegress
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,appendMustKeepExistingPlaybackOrderAndAddAtTail,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,clearingQueueBeforeConnectionMustNotSubmitEarlierPendingItems,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,earlierColdRestoreMustNotOverwriteNewUserQueue,manual-review:mixed-suite semantic boundary,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,expiredExternalGrantDoesNotPopulateAnEmptyControllerOrEraseTheSnapshot,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,metadataRefreshMustReachMatchingIdsInDifferentlyOrderedPhysicalQueue,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,mirrorMustKeepEffectiveShuffleOrderWhenPhysicalIdsHaveNotChanged,manual-review:mixed-suite semantic boundary,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,partialSnapshotMissAdoptsReadyServiceWithoutAnotherTimelineEvent,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,pendingBootstrapMustNotReinsertRemovedSongOrRewindLiveCursorOnConnect,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackStatisticsTrackerTest.kt,PlaybackStatisticsTrackerTest,automaticBoundaryAloneDoesNotCount,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackStatisticsTrackerTest.kt,PlaybackStatisticsTrackerTest,automaticNextCountsOnceWhenTransitionPrecedesBoundaryAndCallbacksRepeat,manual-review:mixed-suite default,reviewed

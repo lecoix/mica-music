@@ -1043,10 +1043,15 @@ class PlayerControllerBoundaryTest {
     }
 
     @Test
+    @org.robolectric.annotation.Config(sdk = [31])
     fun coldStartBootstrapHydratesPersistedExternalSongWhenLibraryResolverMisses() = runTest {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        shadowOf(context).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE)
         val store = ServicePlaybackStateStore(context)
-        val external = SongFixtures.song("external_test").copy(source = SongSource.TRANSIENT_EXTERNAL)
+        val external = SongFixtures.song("external_test").copy(
+            source = SongSource.TRANSIENT_EXTERNAL,
+            mediaUri = "content://media/external/audio/media/42",
+        )
         val controller = controller(dispatcher = StandardTestDispatcher(testScheduler))
         store.clear(sync = true)
         store.save(

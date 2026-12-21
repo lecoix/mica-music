@@ -136,7 +136,43 @@ class PlaybackQueueRegressionTest {
     fun metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement() =
         verifyLiveQueueWinsOnConnect(refreshMetadata = true)
 
-    private fun verifyLiveQueueWinsOnConnect(refreshMetadata: Boolean) = runTest {
+    @Test
+    fun expiredExternalGrantDoesNotPopulateAnEmptyControllerOrEraseTheSnapshot() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = ServicePlaybackStateStore(context)
+        val external = SongFixtures.song("external_expired").copy(
+            source = com.mica.music.data.SongSource.TRANSIENT_EXTERNAL,
+            mediaUri = "content://expired.provider/audio/1",
+        )
+        store.save(ServicePlaybackSnapshot(listOf(external.id), 0, 1200L, Player.REPEAT_MODE_OFF,
+            false, false, AudioQualityMode.HIFI,
+            externalSongs = listOf(com.mica.music.data.playback.ServiceExternalSongSnapshot.from(external))), sync = true)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val connector = ProbeConnector()
+        val app = PlayerController(context, connector, ProbeStorage(), PlaybackSongResolver { null },
+            dispatcher = dispatcher, queueMirrorDispatcher = dispatcher, restoreDispatcher = dispatcher)
+        val player = mockk<MediaController>(relaxed = true)
+        every { player.mediaItemCount } returns 0
+        try {
+            assertTrue(app.bootstrapQueue { null })
+            app.connectIfNeeded()
+            connector.connected(player)
+            runCurrent()
+            assertTrue(app.playbackQueueState.queue.isEmpty())
+            assertEquals(listOf(external.id), store.load()?.queueSongIds)
+            verify(exactly = 0) { player.setMediaItems(any<List<MediaItem>>(), any(), any()) }
+            verify(exactly = 0) { player.prepare() }
+        } finally {
+            app.release()
+            store.clear(sync = true)
+        }
+    }
+
+    @Test
+    fun partialSnapshotMissAdoptsReadyServiceWithoutAnotherTimelineEvent() =
+        verifyLiveQueueWinsOnConnect(refreshMetadata = false, missingFirst = true)
+
+    private fun verifyLiveQueueWinsOnConnect(refreshMetadata: Boolean, missingFirst: Boolean = false) = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = ServicePlaybackStateStore(context)
         val songs = SongFixtures.queue(2)
@@ -146,7 +182,7 @@ class PlaybackQueueRegressionTest {
         val connector = ProbeConnector()
         val dispatcher = StandardTestDispatcher(testScheduler)
         val app = PlayerController(context, connector, ProbeStorage(),
-            PlaybackSongResolver { id -> songs.firstOrNull { it.id == id } },
+            PlaybackSongResolver { id -> songs.firstOrNull { it.id == id && (!missingFirst || id != ids.first()) } },
             dispatcher = dispatcher, queueMirrorDispatcher = dispatcher, restoreDispatcher = dispatcher)
         val player = mockk<MediaController>(relaxed = true)
         val liveItem = SongMediaItemCodec.encode(songs.last())
@@ -158,7 +194,7 @@ class PlaybackQueueRegressionTest {
         every { player.duration } returns 60000L
         try {
             assertTrue(app.bootstrapQueue { null })
-            assertEquals(ids, app.playbackQueueState.queue.map { it.id })
+            assertEquals(if (missingFirst) emptyList() else ids, app.playbackQueueState.queue.map { it.id })
             app.connectIfNeeded()
             if (refreshMetadata) app.refreshQueueMetadata(songs.map { it.copy(title = "Latest " + it.title) })
             // The service finished a newer edit while the controller connection was pending.

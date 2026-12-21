@@ -546,12 +546,16 @@ internal class MusicLibraryBacking(
         expectedCatalogRevision: Long? = null,
         expectedPresentationRevision: Long? = null,
         expectedSourceIdentity: SourceIdentityKey? = null,
+        expectedGeneration: Int? = null,
+        reconcileAttributes: (() -> Boolean)? = null,
         storeBlock: suspend () -> T,
         publishBlock: (T, Int) -> Unit,
     ): T? = publicationAuthority.replaceSnapshotAuthority(
         expectedCatalogRevision = expectedCatalogRevision,
         expectedPresentationRevision = expectedPresentationRevision,
         expectedSourceIdentity = expectedSourceIdentity,
+        expectedGeneration = expectedGeneration,
+        reconcileAttributes = reconcileAttributes,
         storeBlock = storeBlock,
         publishBlock = publishBlock,
     )

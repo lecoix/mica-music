@@ -399,6 +399,8 @@ internal class LibraryPublicationAuthority(
         expectedCatalogRevision: Long? = null,
         expectedPresentationRevision: Long? = null,
         expectedSourceIdentity: SourceIdentityKey? = null,
+        expectedGeneration: Int? = null,
+        reconcileAttributes: (() -> Boolean)? = null,
         storeBlock: suspend () -> T,
         publishBlock: (T, Int) -> Unit,
     ): T? {
@@ -406,9 +408,12 @@ internal class LibraryPublicationAuthority(
         return withContext(NonCancellable) {
             publicationMutex.withLock {
                 if (callerJob?.isActive == false || backing.released || backing.releaseRequested) return@withLock null
-                if (expectedCatalogRevision != null && backing.catalogRevision != expectedCatalogRevision) return@withLock null
-                if (expectedPresentationRevision != null && backing.presentationRevision != expectedPresentationRevision) return@withLock null
+                if (expectedGeneration != null && !backing.isActiveGeneration(expectedGeneration)) return@withLock null
                 if (expectedSourceIdentity != null && backing.sourceState.active?.sourceIdentity != expectedSourceIdentity) return@withLock null
+                if (expectedPresentationRevision != null && backing.presentationRevision != expectedPresentationRevision) return@withLock null
+                if (expectedCatalogRevision != null && backing.catalogRevision != expectedCatalogRevision &&
+                    reconcileAttributes?.invoke() != true
+                ) return@withLock null
                 val generation = backing.advanceLibraryGeneration()
                 val storeRevision = nextStoreRevision()
                 storeSyncMutex.withLock {

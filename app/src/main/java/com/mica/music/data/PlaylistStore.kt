@@ -429,7 +429,9 @@ class PlaylistStore(
             }
         }
         if (!changed) return@mutate PlaylistMutationResult(true)
-        val storageRevision = writeStorage("remove-song-everywhere") { removeSongEverywhere(songId) }
+        // A rejected stale removal must neither publish the filtered list nor acknowledge
+        // the outbox. Its consumer validates the original event against current membership.
+        val storageRevision = writeStorage("remove-song-everywhere") { removeSongEverywhereIfAbsent(songId) }
             ?: return@mutate PlaylistMutationResult(false)
         PlaylistMutationResult(
             value = true,
@@ -526,7 +528,7 @@ class PlaylistStore(
 
     private suspend fun writeStorage(
         operation: String,
-        block: suspend PlaylistRepository.() -> Long,
+        block: suspend PlaylistRepository.() -> Long?,
     ): Long? = runCatching {
         withContext(Dispatchers.IO) { repository.block() }
     }.onFailure { error ->

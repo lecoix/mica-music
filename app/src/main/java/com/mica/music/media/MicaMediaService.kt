@@ -24,7 +24,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.mica.music.MicaMainActivity
 import com.mica.music.MicaApp
-import com.mica.music.isExternalAudioUriRestorableNow
+import com.mica.music.data.playback.isExternalAudioUriRestorableNow
 import com.mica.music.data.TransientPlaybackCatalog
 import com.mica.music.data.ReplayGainMode
 import com.mica.music.data.local.LibraryRepository

@@ -96,10 +96,13 @@ internal class PlaylistRepository(
             bumpRevisionInTransaction()
         }
 
-    suspend fun removeSongEverywhere(songId: String): Long = database.withTransaction {
-            dao.removeSongEverywhere(songId)
-            bumpRevisionInTransaction()
-        }
+    // The library can republish this ID while the immediate cleanup waits for a
+    // playlist writer. Check membership in the same transaction as the deletion.
+    suspend fun removeSongEverywhereIfAbsent(songId: String): Long? = database.withTransaction {
+        if (songDao.getIdsByIds(listOf(songId)).isNotEmpty()) return@withTransaction null
+        dao.removeSongEverywhere(songId)
+        bumpRevisionInTransaction()
+    }
 
     suspend fun consumeConfirmedMissingFollowup(
         expected: LibraryFollowupOutboxItem,

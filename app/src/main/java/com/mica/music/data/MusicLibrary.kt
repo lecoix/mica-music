@@ -305,9 +305,11 @@ class MusicLibrary internal constructor(
         val lastScanAtMs = backing.lastScanAtMs ?: return ManualLibraryRemovalResult(false)
         val stableObjectKey = userExclusionStableObjectKey(song)
 
+        val generation = backing.scanGeneration
         repeat(USER_EXCLUSION_REBASE_ATTEMPTS) {
-            val catalogRevision = backing.catalogRevision
-            val presentationRevision = backing.presentationRevision
+            if (!backing.isActiveGeneration(generation)) return ManualLibraryRemovalResult(false)
+            val field = backing.sortField
+            val direction = backing.sortDirection
             val currentScanned = backing.catalog.scannedSongsSnapshot()
             val current = currentScanned.firstOrNull { it.id == song.id }
             if (current != null && !current.sameFileAs(song)) return ManualLibraryRemovalResult(false)
@@ -315,10 +317,10 @@ class MusicLibrary internal constructor(
                 return ManualLibraryRemovalResult(removed = true, playlistCleanupEventId = null)
             }
 
-            val prepared = backing.catalog.prepareLibrarySongs(
+            var prepared = backing.catalog.prepareLibrarySongs(
                 raw = currentScanned.filterNot { it.id == song.id },
-                field = backing.sortField,
-                direction = backing.sortDirection,
+                field = field,
+                direction = direction,
                 diagnosticTag = "LibraryMutation",
                 diagnosticReason = if (persistExclusion) "user-exclusion" else "physical-delete",
             )
@@ -355,10 +357,18 @@ class MusicLibrary internal constructor(
             val remainingTotalSizeMb =
                 (prepared.scanned.sumOf { it.sizeBytes.coerceAtLeast(0L) } / (1024L * 1024L)).toInt()
 
+            var committedGeneration = generation
             val committed = backing.replaceSnapshotAuthority(
-                expectedCatalogRevision = catalogRevision,
-                expectedPresentationRevision = presentationRevision,
+                expectedCatalogRevision = prepared.catalogRevision,
+                expectedPresentationRevision = prepared.presentationRevision,
                 expectedSourceIdentity = sourceIdentity,
+                expectedGeneration = generation,
+                reconcileAttributes = {
+                    if (backing.shadowAuthorityRevision != prepared.authorityRevision) false else {
+                        prepared = backing.catalog.reconcileForStore(prepared)
+                        true
+                    }
+                },
                 storeBlock = {
                     if (followupItem != null) {
                         backing.libraryStore.commitManualDeleteAuthority(
@@ -368,8 +378,8 @@ class MusicLibrary internal constructor(
                             totalSizeMb = remainingTotalSizeMb,
                             exclusion = exclusion,
                             followupOutboxItems = listOf(followupItem),
-                            sortField = backing.sortField,
-                            sortDirection = backing.sortDirection,
+                            sortField = field,
+                            sortDirection = direction,
                             fastScrollSectionTargets = prepared.fastScrollIndex?.sectionTargets,
                         )
                     } else if (exclusion != null) {
@@ -379,8 +389,8 @@ class MusicLibrary internal constructor(
                             lastScanSource = sourceIdentity.source,
                             totalSizeMb = remainingTotalSizeMb,
                             exclusion = exclusion,
-                            sortField = backing.sortField,
-                            sortDirection = backing.sortDirection,
+                            sortField = field,
+                            sortDirection = direction,
                             fastScrollSectionTargets = prepared.fastScrollIndex?.sectionTargets,
                         )
                     } else {
@@ -389,13 +399,14 @@ class MusicLibrary internal constructor(
                             lastScanAtMs = lastScanAtMs,
                             lastScanSource = sourceIdentity.source,
                             totalSizeMb = remainingTotalSizeMb,
-                            sortField = backing.sortField,
-                            sortDirection = backing.sortDirection,
+                            sortField = field,
+                            sortDirection = direction,
                             fastScrollSectionTargets = prepared.fastScrollIndex?.sectionTargets,
                         )
                     }
                 },
-                publishBlock = { _, _ ->
+                publishBlock = { _, adoptedGeneration ->
+                    committedGeneration = adoptedGeneration
                     backing.catalog.adoptPrepared(prepared)
                     backing.catalog.persistPreparedCustomOrderIfCurrent(prepared)
                     backing.totalSizeMb = remainingTotalSizeMb
@@ -419,6 +430,7 @@ class MusicLibrary internal constructor(
                 },
             )
             if (committed != null) {
+                backing.catalog.awaitPresentation(committedGeneration)
                 return ManualLibraryRemovalResult(
                     removed = true,
                     playlistCleanupEventId = followupItem?.eventId,

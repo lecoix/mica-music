@@ -920,6 +920,35 @@ class MusicLibraryTest {
     }
 
     @Test
+    fun manualDeleteWaitsForConcurrentSortToReachStorage() = runTest {
+        PreferencesTestFixtures.clearMicaSettings(ApplicationProvider.getApplicationContext())
+        val scanner = ControlledScanner()
+        val store = BlockingLibraryStore()
+        val library = library(scanner, store)
+        val input = listOf("A", "B", "C").map { SongFixtures.song(id = it, title = it) }
+        val scan = async { library.scanDeviceWide() }
+        runCurrent()
+        scanner.deviceRequests.single().result.complete(completeScanResult(input, 2))
+        runCurrent()
+        store.requests.single().release.complete(Unit)
+        scan.await()
+        val remove = async { library.removeSongFromLibraryWithFollowup(input.last(), persistExclusion = false) }
+        runCurrent()
+        assertEquals(listOf("A", "B"), store.requests[1].songs.map(Song::id))
+        library.updateSort(SongSortField.TITLE, SortDirection.DESC)
+        store.requests[1].release.complete(Unit)
+        runCurrent()
+        val returnedBeforeWrite = remove.isCompleted
+        store.requests[2].release.complete(Unit)
+        assertTrue(remove.await().removed)
+        runCurrent()
+        assertEquals(listOf("B", "A"), library.songIds)
+        assertEquals(library.songIds, store.persistedSongs.map(Song::id))
+        assertFalse("reported success with stale persisted order", returnedBeforeWrite)
+        library.release()
+    }
+
+    @Test
     fun manualDeletePreservesSortedQueueOrderAcrossColdLoad() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         PreferencesTestFixtures.clearMicaSettings(context)
@@ -1001,6 +1030,49 @@ class MusicLibraryTest {
                 assertEquals(library.songIds, saved.songs.map(Song::id))
             },
         )
+    }
+
+    @Test
+    fun manualDeleteSurvivesAttributeChangesDuringPreparationAndPersistsFollowup() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PreferencesTestFixtures.clearMicaSettings(context)
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context, com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val store = RoomLibraryStore(com.mica.music.data.local.LibraryRepository(db))
+        val env = FakeScanEnvironment()
+        val scanner = ControlledScanner()
+        val library = library(scanner, store, env)
+        try {
+            val target = SongFixtures.song("deleted")
+            val keep = SongFixtures.song("keep").copy(albumArtUri = "file:///keep.jpg", coverColorArgb = 0)
+            val scan = async { library.scanDeviceWide() }
+            while (scanner.deviceRequests.isEmpty()) kotlinx.coroutines.yield()
+            scanner.deviceRequests.single().result.complete(completeScanResult(listOf(target, keep), 2))
+            scan.await()
+            val color = 12345
+            var ticks = 0
+            env.onStats = {
+                // After the old snapshot was taken, before the removal reaches the publication gate.
+                if (++ticks == 1) library.applyCoverColorArgb(keep.id, keep.albumArtUri, color)
+                library.applyPlayStats(keep.id, PlayStats(ticks, ticks.toLong()))
+            }
+            val result = library.removeSongFromLibraryWithFollowup(target, persistExclusion = false)
+            assertTrue("delete failed after $ticks attribute updates", result.removed)
+            assertEquals(ticks, library.songById(keep.id)?.playCount)
+            assertEquals(listOf(keep.id), library.songIds)
+            assertEquals(color, library.songById(keep.id)?.coverColorArgb)
+            val saved = checkNotNull(store.loadCached()).songs.single()
+            assertEquals(keep.id, saved.id)
+            assertEquals(color, saved.coverColorArgb)
+            val event = store.loadFollowupOutboxPage(
+                com.mica.music.data.library.LibraryFollowupOutboxCursor.Start, 64,
+            ).items.single { it.stableObjectKey == target.id }
+            assertEquals(result.playlistCleanupEventId, event.eventId)
+        } finally {
+            library.release()
+            db.close()
+        }
     }
 
     @Test

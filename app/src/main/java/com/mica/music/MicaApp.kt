@@ -37,6 +37,7 @@ import com.mica.music.media.InProcessPlaybackBridge
 import com.mica.music.media.InProcessPlaybackBridgeOwner
 import com.mica.music.media.PlaybackWidgetBridgeFactory
 import com.mica.music.data.playback.ServicePlaybackStateStore
+import com.mica.music.data.playback.isExternalAudioUriRestorableNow
 import com.mica.music.ui.overlay.AndroidExternalLyricsOverlayControl
 import com.mica.music.widget.PlaybackWidgetCoordinator
 import com.mica.music.util.BluetoothAudioDiagnostics

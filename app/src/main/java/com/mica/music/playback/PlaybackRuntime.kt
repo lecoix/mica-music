@@ -21,6 +21,7 @@ import com.mica.music.media.PlaybackRouter
 import com.mica.music.media.PlaybackOutputStatus
 import com.mica.music.media.PlaybackShuffleSessionCommand
 import com.mica.music.data.playback.ServicePlaybackStateStore
+import com.mica.music.data.playback.isExternalAudioUriRestorableNow
 import com.mica.music.data.preferences.PlaybackUiPreferences
 import com.mica.music.media.SongMediaItemCodec
 import com.mica.music.media.MusicVideoPlaybackPolicyCodec
@@ -814,20 +815,22 @@ internal class PlaybackRuntime(
         try {
             val queued = pendingQueue
             val queuedPlaySongId = pendingQueuePlaySongId
-            val adoptingLiveQueue = queued?.bootstrapRevision != null && c.mediaItemCount > 0
+            // A partial disk lookup can defer entirely to the service. Its initial timeline
+            // may already be ready before our listener is registered.
+            val adoptingLiveQueue = c.mediaItemCount > 0 && (
+                queued?.bootstrapRevision != null ||
+                    (queued == null && pendingSingleSongId == null && !isQueueMirrorAligned(c))
+                )
             pendingQueue = null
             pendingQueuePlaySongId = null
-            if (queued != null) {
+            if (adoptingLiveQueue) {
+                releasePendingRestorePosition(currentSong?.id)
+                syncQueueMirrorFromPlayer(c)
+            } else if (queued != null) {
                 when {
                     queuedPlaySongId != null -> {
                         val targetIndex = queued.songs.indexOfFirst { it.id == queuedPlaySongId }
                         if (targetIndex >= 0) playSong(targetIndex, forceQueuePayload = true)
-                    }
-                    adoptingLiveQueue -> {
-                        // The service has advanced since the disk read. Never replay membership,
-                        // order or a stale position, even if the current song ID is unchanged.
-                        releasePendingRestorePosition(currentSong?.id)
-                        syncQueueMirrorFromPlayer(c)
                     }
                     queued.bootstrapRevision != null -> restoreEmptyController(c, queued.bootstrapRevision)
                     else -> applyQueue(
@@ -1090,7 +1093,15 @@ internal class PlaybackRuntime(
         restoreRevision: Long,
     ): Boolean {
         val (snapshot, session) = withContext(restoreDispatcher) {
-            ServicePlaybackStateStore(appCtx).load() to sessionStorage.load()
+            val saved = ServicePlaybackStateStore(appCtx).load()
+            // Filter only the fallback metadata. Missing access defers to the service and
+            // must not discard the persisted queue or supersede a fresh ACTION_VIEW grant.
+            val restorable = if (saved == null || saved.externalSongs.isEmpty()) saved else saved.copy(
+                externalSongs = saved.externalSongs.filter {
+                    isExternalAudioUriRestorableNow(appCtx, android.net.Uri.parse(it.mediaUri))
+                },
+            )
+            restorable to sessionStorage.load()
         }
         checkQueueWriteThread()
         // Expired means handled: the caller must not replace the winning user queue with fallback.

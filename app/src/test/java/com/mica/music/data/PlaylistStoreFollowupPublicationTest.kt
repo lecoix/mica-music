@@ -42,6 +42,43 @@ class PlaylistStoreFollowupPublicationTest {
     }
 
     @Test
+    fun immediateCleanupWaitingForPlaylistWriterPreservesReappearedSong() = runTest {
+        val store = PlaylistStore(context)
+        store.awaitReady()
+        val id = "reused"
+        val original = store.createPlaylist("Original", listOf(id, "gone"))
+        val repository = LibraryRepository(MicaDatabase.get(context))
+        val locked = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        store.beforeMutationAdoptForTest = {
+            locked.complete(Unit)
+            resume.await()
+        }
+        val writer = launch { store.createPlaylist("Concurrent edit") }
+        locked.await()
+        // The stale cleanup has already started and is waiting for the playlist owner.
+        val cleanup = launch(start = CoroutineStart.UNDISPATCHED) {
+            assertTrue(!store.removeSongFromAllPlaylists(id))
+        }
+        try {
+            repository.commitScanAuthority(
+                songs = listOf(com.mica.music.testutil.SongFixtures.song(id).copy(mediaUri = "content://new/1")),
+                lastScanAtMs = 123L, lastScanSource = ScanSource.DEVICE, totalSizeMb = 1, state = activeState(),
+            )
+        } finally {
+            resume.complete(Unit)
+        }
+        writer.join()
+        cleanup.join()
+        assertEquals(listOf(id, "gone"), store.playlistById(original.id)?.songIds)
+        assertTrue(store.removeSongFromAllPlaylists("gone"))
+        assertEquals(listOf(id), store.playlistById(original.id)?.songIds)
+        val cold = PlaylistStore(context)
+        cold.awaitReady()
+        assertEquals(store.playlists, cold.playlists)
+    }
+
+    @Test
     fun cancellationAfterFollowupCommitCannotSkipMemoryAdoption() = runTest {
         val store = PlaylistStore(context)
         store.awaitReady()

@@ -694,6 +694,8 @@ REVIEWED_TEST_CATEGORIES.update({
     ('PlaybackQueueRegressionTest', 'mirrorMustKeepEffectiveShuffleOrderWhenPhysicalIdsHaveNotChanged'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'pendingBootstrapMustNotReinsertRemovedSongOrRewindLiveCursorOnConnect'): BEHAVIOR_CONTRACT,
+    ('PlaybackQueueRegressionTest', 'partialSnapshotMissAdoptsReadyServiceWithoutAnotherTimelineEvent'): BEHAVIOR_CONTRACT,
+    ('PlaybackQueueRegressionTest', 'expiredExternalGrantDoesNotPopulateAnEmptyControllerOrEraseTheSnapshot'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'tenThousandLoadedLyricEntriesAreNotTraversedOrEncodedDuringMove'): IMPLEMENTATION_VERIFICATION,
     ('PlaybackQueueRegressionTest', 'tenThousandOrderUsesOneBoundedPermutationMessage'): IMPLEMENTATION_VERIFICATION,
     ('PlaybackQueueUiFlowTest', 'actualQueueDragAndRemoveChangeNaturalSuccessor'): BEHAVIOR_CONTRACT,

@@ -1,16 +1,14 @@
 package com.mica.music
 
-import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
 import com.mica.music.data.TransientPlaybackCatalog
+import com.mica.music.data.playback.isExternalAudioUriRestorableNow
 import com.mica.music.data.scanner.AlbumArtCache
 import com.mica.music.data.scanner.AudioMetadataProbe
 import com.mica.music.data.scanner.AudioMetadataProbeArtifactPolicy
@@ -72,21 +70,6 @@ internal fun parseExternalAudioOpenRequest(intent: Intent?): ExternalAudioOpenRe
         ?: return null
     if (uri.scheme != "content") return null
     return ExternalAudioOpenRequest(uri = uri, mimeType = mimeType)
-}
-
-/** Reports whether this URI can still be read after the current one-shot intent grant is gone. */
-internal fun isExternalAudioUriRestorableNow(context: Context, uri: Uri): Boolean {
-    if (uri.scheme != "content") return false
-    val resolver = context.contentResolver
-    if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) return true
-    if (uri.authority != "media") return false
-    val permission = if (Build.VERSION.SDK_INT >= 33) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-    return Build.VERSION.SDK_INT < 23 ||
-        context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 }
 
 /** Persists a provider grant and reports whether this URI can survive a process restart. */
