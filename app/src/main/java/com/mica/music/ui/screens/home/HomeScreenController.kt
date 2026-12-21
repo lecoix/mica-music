@@ -144,6 +144,7 @@ class HomeScreenController(
         deleteSongEverywhere(
             context = context,
             song = song,
+            target = library.deletionTarget(song),
             removeFromLibrary = library::removeSongFromLibrary,
             removeFromAllPlaylists = playlistStore::removeSongFromAllPlaylists,
             removeFromQueue = removeFromQueue,

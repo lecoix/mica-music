@@ -331,6 +331,9 @@ internal class LibraryScanEngine(
                     )
                 }
             }
+            // Finish adoption, lyric invalidation and any folder activation before
+            // suspending for a derived write. Cancellation here cannot undo the commit.
+            backing.catalog.awaitPresentation(generation)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -424,7 +427,7 @@ internal class LibraryScanEngine(
                 currentCatalog = catalog.scannedSongsSnapshot().takeIf { it.isNotEmpty() } ?: backing.songs,
                 catalogChanged = backing.catalogRevision != token.catalogRevisionAtStart,
             )
-            val prepared = catalog.prepareLibrarySongs(
+            var prepared = catalog.prepareLibrarySongs(
                 raw = publicationRaw,
                 field = field,
                 direction = direction,
@@ -437,6 +440,12 @@ internal class LibraryScanEngine(
                 token = token,
                 expectedCatalogRevision = prepared.catalogRevision,
                 expectedPresentationRevision = prepared.presentationRevision,
+                reconcileAttributes = {
+                    if (backing.shadowAuthorityRevision != prepared.authorityRevision) false else {
+                        prepared = catalog.reconcileForStore(prepared)
+                        true
+                    }
+                },
                 storeBlock = {
                     backing.libraryStore.commitScanAuthority(
                         songs = prepared.visible,
@@ -507,6 +516,7 @@ internal class LibraryScanEngine(
             "LibraryScan",
             "publishSongs rebase-exhausted generation=$generation attempts=$MAX_PUBLICATION_REBASE_ATTEMPTS",
         )
+        if (backing.isCurrentOperationToken(token)) error("曲库在扫描期间发生变化，请重试")
         return null
     }
 

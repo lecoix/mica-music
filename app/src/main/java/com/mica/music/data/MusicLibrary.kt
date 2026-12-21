@@ -195,10 +195,18 @@ class MusicLibrary internal constructor(
     }
 
     private fun persistCoverColorAsync(songId: String, albumArtUri: String?, argb: Int) {
+        val target = backing.songById(songId) ?: return
+        val mediaUri = target.mediaUri
+        val size = target.sizeBytes
+        val modified = target.dateModifiedMs
+        val generation = backing.scanGeneration
         backing.ioScope.launch {
             backing.storeWriteIfCurrentObjectState(
                 isCurrent = {
-                    canPersistCoverColor(backing.songById(songId), songId, albumArtUri, argb)
+                    val current = backing.songById(songId)
+                    backing.isActiveGeneration(generation) && current != null && current.mediaUri == mediaUri &&
+                        current.sizeBytes == size && current.dateModifiedMs == modified &&
+                        canPersistCoverColor(current, songId, albumArtUri, argb)
                 },
             ) {
                 backing.libraryStore.updateCoverColorArgb(songId, argb)
@@ -243,6 +251,31 @@ class MusicLibrary internal constructor(
         val playlistCleanupEventId: String? = null,
     )
 
+    class DeletionTarget internal constructor(
+        internal val isCurrent: () -> Boolean,
+        internal val unlink: suspend (delete: () -> Boolean) -> Boolean?,
+    )
+
+    internal fun deletionTarget(song: Song): DeletionTarget {
+        val source = backing.sourceState.active
+        val generation = backing.scanGeneration
+        fun current(): Boolean {
+            val live = backing.songById(song.id)
+            return !backing.released && !backing.releaseRequested && backing.sourceState.active == source &&
+                (live == null || live.sameFileAs(song))
+        }
+        return DeletionTarget(::current) { delete ->
+            backing.publicationAuthority.withPublicationGate {
+                // A rescan or source switch cannot replace this object during the physical delete.
+                if (!backing.isActiveGeneration(generation) || !current()) null
+                else withContext(backing.ioDispatcher) { delete() }
+            }
+        }
+    }
+
+    private fun Song.sameFileAs(other: Song): Boolean =
+        mediaUri == other.mediaUri && sizeBytes == other.sizeBytes && dateModifiedMs == other.dateModifiedMs
+
     /**
      * 从曲库移除并持久化 user exclusion。Room authority 成功后才发布内存，避免 AUTO/FULL
      * 在重启后重新发现同一对象。
@@ -276,7 +309,9 @@ class MusicLibrary internal constructor(
             val catalogRevision = backing.catalogRevision
             val presentationRevision = backing.presentationRevision
             val currentScanned = backing.catalog.scannedSongsSnapshot()
-            if (currentScanned.none { it.id == song.id }) {
+            val current = currentScanned.firstOrNull { it.id == song.id }
+            if (current != null && !current.sameFileAs(song)) return ManualLibraryRemovalResult(false)
+            if (current == null) {
                 return ManualLibraryRemovalResult(removed = true, playlistCleanupEventId = null)
             }
 

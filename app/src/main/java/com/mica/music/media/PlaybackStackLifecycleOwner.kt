@@ -26,7 +26,7 @@ internal data class PlaybackStackHandoff(
 
 @UnstableApi
 internal class PlaybackStackLifecycleOwner(
-    private val publishPlayer: (MicaCompositePlayer) -> Unit,
+    private val publishPlayer: (Player) -> Unit,
 ) {
     var activeStack: ExoPlaybackStack? = null
         private set
@@ -72,6 +72,14 @@ internal class PlaybackStackLifecycleOwner(
                 ?.let(failure::addSuppressed)
             throw failure
         }
+    }
+
+    /** Only a live service switching stacks needs a placeholder. Shutdown releases the session. */
+    fun publishIdlePlayer() {
+        publishPlayer(object : androidx.media3.common.SimpleBasePlayer(android.os.Looper.getMainLooper()) {
+            private val idle = State.Builder().setAvailableCommands(Player.Commands.EMPTY).build()
+            override fun getState(): State = idle
+        })
     }
 
     fun retire(

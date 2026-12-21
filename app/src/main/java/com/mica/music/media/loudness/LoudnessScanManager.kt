@@ -45,6 +45,7 @@ internal object LoudnessScanManager {
     @Volatile
     private var libraryJob: Job? = null
 
+    @Synchronized
     fun startLibraryScan(
         context: Context,
         library: MusicLibrary,
@@ -64,8 +65,16 @@ internal object LoudnessScanManager {
                 if (pendingBatch.isEmpty()) return
                 val snapshot = LinkedHashMap(pendingBatch)
                 pendingBatch.clear()
-                if (library.commitLoudnessAnalyses(snapshot, notifyQueueMetadata = false).isNotEmpty()) {
-                    anyCommitted = true
+                try {
+                    val accepted = library.commitLoudnessAnalyses(snapshot, notifyQueueMetadata = false)
+                    succeeded += accepted.size
+                    skipped += snapshot.size - accepted.size
+                    if (accepted.isNotEmpty()) anyCommitted = true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    failed += snapshot.size
+                    _state.value = _state.value.copy(lastError = error.message ?: error.javaClass.simpleName)
                 }
             }
             _state.value = LoudnessScanState(running = true, total = songs.size)
@@ -92,20 +101,7 @@ internal object LoudnessScanManager {
                     val result = analyzeSong(appContext, liveSong)
                     result.onSuccess { analysis ->
                         pendingBatch[liveSong.id] = analysis
-                        val flushError = if (pendingBatch.size >= LOUDNESS_COMMIT_BATCH_SIZE) {
-                            runCatching { flushPendingBatch() }.exceptionOrNull()
-                        } else {
-                            null
-                        }
-                        if (flushError != null) {
-                            if (flushError is kotlinx.coroutines.CancellationException) throw flushError
-                            failed++
-                            _state.value = _state.value.copy(
-                                lastError = flushError.message ?: flushError.javaClass.simpleName,
-                            )
-                        } else {
-                            succeeded++
-                        }
+                        if (pendingBatch.size >= LOUDNESS_COMMIT_BATCH_SIZE) flushPendingBatch()
                     }.onFailure { error ->
                         failed++
                         _state.value = _state.value.copy(lastError = error.message ?: error.javaClass.simpleName)

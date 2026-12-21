@@ -194,13 +194,11 @@ internal object CatalogMergePolicy {
             rebased += if (current == null) {
                 scannedSong
             } else {
-                scannedSong.copy(
-                    coverColorArgb = current.coverColorArgb,
+                scannedSong.withCompatibleAttributes(current).copy(
                     playbackUri = current.playbackUri,
                     playCount = current.playCount,
                     totalListenSeconds = current.totalListenSeconds,
                     lastPlayedAtMs = current.lastPlayedAtMs,
-                    loudnessAnalysis = current.loudnessAnalysis,
                 )
             }
         }
@@ -230,4 +228,17 @@ internal object CatalogMergePolicy {
             lyricsLoaded = false,
         )
     }
+}
+
+internal fun Song.withCompatibleAttributes(current: Song): Song {
+    if (source != current.source || mediaUri != current.mediaUri ||
+        sizeBytes != current.sizeBytes || dateModifiedMs != current.dateModifiedMs
+    ) return this
+    val color = if (albumArtUri == current.albumArtUri && !albumArtUri.isNullOrBlank() &&
+        com.mica.music.data.scanner.canPersistCoverColor(this, id, albumArtUri, current.coverColorArgb) &&
+        current.coverColorArgb != 0
+    ) current.coverColorArgb else coverColorArgb
+    val analysis = current.loudnessAnalysis.takeIf { it.matches(this) } ?: loudnessAnalysis
+    return if (color == coverColorArgb && analysis == loudnessAnalysis) this
+    else copy(coverColorArgb = color, loudnessAnalysis = analysis)
 }

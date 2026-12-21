@@ -341,6 +341,7 @@ private fun performNowPlayingSongDelete(
         val result = deleteSongEverywhere(
             context = context,
             song = target,
+            target = library.deletionTarget(target),
             removeFromLibrary = library::removeSongFromLibrary,
             removeFromAllPlaylists = playlistStore::removeSongFromAllPlaylists,
             removeFromQueue = actions.removeSongById,

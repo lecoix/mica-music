@@ -129,6 +129,53 @@ class PlaybackQueueRegressionTest {
     }
 
     @Test
+    fun pendingBootstrapMustNotReinsertRemovedSongOrRewindLiveCursorOnConnect() =
+        verifyLiveQueueWinsOnConnect(refreshMetadata = false)
+
+    @Test
+    fun metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement() =
+        verifyLiveQueueWinsOnConnect(refreshMetadata = true)
+
+    private fun verifyLiveQueueWinsOnConnect(refreshMetadata: Boolean) = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = ServicePlaybackStateStore(context)
+        val songs = SongFixtures.queue(2)
+        val ids = songs.map { it.id }
+        store.save(ServicePlaybackSnapshot(ids, 1, 12000L, Player.REPEAT_MODE_OFF,
+            false, false, AudioQualityMode.HIFI, playbackOrderIds = ids, sourceOrderIds = ids), sync = true)
+        val connector = ProbeConnector()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val app = PlayerController(context, connector, ProbeStorage(),
+            PlaybackSongResolver { id -> songs.firstOrNull { it.id == id } },
+            dispatcher = dispatcher, queueMirrorDispatcher = dispatcher, restoreDispatcher = dispatcher)
+        val player = mockk<MediaController>(relaxed = true)
+        val liveItem = SongMediaItemCodec.encode(songs.last())
+        every { player.mediaItemCount } returns 1
+        every { player.getMediaItemAt(0) } returns liveItem
+        every { player.currentMediaItem } returns liveItem
+        every { player.currentMediaItemIndex } returns 0
+        every { player.currentPosition } returns 3700L
+        every { player.duration } returns 60000L
+        try {
+            assertTrue(app.bootstrapQueue { null })
+            assertEquals(ids, app.playbackQueueState.queue.map { it.id })
+            app.connectIfNeeded()
+            if (refreshMetadata) app.refreshQueueMetadata(songs.map { it.copy(title = "Latest " + it.title) })
+            // The service finished a newer edit while the controller connection was pending.
+            connector.connected(player)
+            runCurrent()
+            assertEquals(listOf(ids.last()), app.playbackQueueState.queue.map { it.id })
+            assertEquals(3700, app.playbackProgressState.positionMs)
+            verify(exactly = 0) { player.addMediaItems(any<List<MediaItem>>()) }
+            verify(exactly = 0) { player.setMediaItems(any<List<MediaItem>>(), any(), any()) }
+            verify(exactly = 0) { player.seekTo(any<Int>(), any<Long>()) }
+        } finally {
+            app.release()
+            store.clear(sync = true)
+        }
+    }
+
+    @Test
     fun acceptedColdOrderSurvivesCursorMoveAndLegacySeed() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = ServicePlaybackStateStore(context)

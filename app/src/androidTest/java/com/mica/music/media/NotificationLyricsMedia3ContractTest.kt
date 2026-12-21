@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,35 +16,40 @@ import androidx.media3.session.SessionResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.util.concurrent.Futures
 import com.mica.music.data.LyricLine
-import com.mica.music.playback.MediaControllerConnection
-import com.mica.music.playback.MediaControllerConnector
 import com.mica.music.data.PlaybackSession
-import com.mica.music.playback.PlaybackSessionStorage
 import com.mica.music.data.PlaybackSongResolver
-import com.mica.music.playback.PlayerController
+import com.mica.music.data.ScannerDeviceHostRule
 import com.mica.music.data.Song
 import com.mica.music.data.TrackMetadata
 import com.mica.music.data.preferences.LyricsPreferences
 import com.mica.music.data.toLyricsDocumentCompat
-import com.google.common.util.concurrent.Futures
+import com.mica.music.playback.MediaControllerConnection
+import com.mica.music.playback.MediaControllerConnector
+import com.mica.music.playback.PlaybackSessionStorage
+import com.mica.music.playback.PlayerController
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
 class NotificationLyricsMedia3ContractTest {
+    @get:Rule val host = ScannerDeviceHostRule()
+
     @Test
     fun metadataReplacementDoesNotCountAndThreeRealRepeatsCountOnceEach() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -55,21 +61,33 @@ class NotificationLyricsMedia3ContractTest {
         try {
             LyricsPreferences.setNotificationLyricsEnabled(context, true)
             withPlayback(context, listOf(song), Player.REPEAT_MODE_ONE) { contract ->
-                lyricsCoordinator = onMain {
-                    NotificationLyricsCoordinator(
-                        context = context,
-                        player = contract.player,
-                        handler = Handler(Looper.getMainLooper()),
-                        notificationPresentation = contract.presentation,
-                        songLoader = { song },
-                    ).also { it.start() }
-                }
-                await("notification lyric session presentation") {
-                    onMain {
-                        contract.mediaController.mediaMetadata.title?.toString() == "line-two"
+                // Polling every 50 ms consumes the whole publication budget. Timestamp delivery
+                // in the controller callback, before the instrumentation thread wakes up.
+                val published = CountDownLatch(1)
+                var lyricSwitchPositionMs = -1L
+                val listener = object : Player.Listener {
+                    override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                        if (mediaMetadata.title?.toString() == "line-two" && published.count > 0) {
+                            lyricSwitchPositionMs = contract.player.currentPosition
+                            published.countDown()
+                        }
                     }
                 }
-                val lyricSwitchPositionMs = onMain { contract.player.currentPosition }
+                onMain { contract.mediaController.addListener(listener) }
+                try {
+                    lyricsCoordinator = onMain {
+                        NotificationLyricsCoordinator(
+                            context = context,
+                            player = contract.player,
+                            handler = Handler(Looper.getMainLooper()),
+                            notificationPresentation = contract.presentation,
+                            songLoader = { song },
+                        ).also { it.start() }
+                    }
+                    assertTrue("notification lyric session presentation", published.await(3, TimeUnit.SECONDS))
+                } finally {
+                    onMain { contract.mediaController.removeListener(listener) }
+                }
                 assertTrue(
                     "non-aligned lyric boundary was published late at ${lyricSwitchPositionMs}ms",
                     lyricSwitchPositionMs <= 1_425L,
@@ -334,9 +352,10 @@ class NotificationLyricsMedia3ContractTest {
     private fun awaitQueue(contract: PlaybackContract, expectedIds: List<String>) {
         await("queue ${expectedIds.joinToString()}") {
             onMain {
-                (0 until contract.mediaController.mediaItemCount).map { index ->
-                    contract.mediaController.getMediaItemAt(index).mediaId
-                } == expectedIds &&
+                val physical = List(contract.mediaController.mediaItemCount) {
+                    contract.mediaController.getMediaItemAt(it).mediaId
+                }
+                physical.size == expectedIds.size && physical.toSet() == expectedIds.toSet() &&
                     contract.playerController.playbackQueueState.queue.map(Song::id) == expectedIds
             }
         }
@@ -350,11 +369,14 @@ class NotificationLyricsMedia3ContractTest {
         requirePreservedPosition: Boolean = true,
     ) {
         onMain {
-            assertEquals(expectedIds, (0 until contract.mediaController.mediaItemCount).map { itemIndex ->
-                contract.mediaController.getMediaItemAt(itemIndex).mediaId
-            })
+            // ADR-0008 keeps physical indices independent of the displayed traversal.
+            val physical = List(contract.mediaController.mediaItemCount) {
+                contract.mediaController.getMediaItemAt(it).mediaId
+            }
+            assertEquals(expectedIds.sorted(), physical.sorted())
+            assertEquals(expectedIds, contract.playerController.playbackQueueState.queue.map(Song::id))
             assertEquals(currentId, contract.mediaController.currentMediaItem?.mediaId)
-            assertEquals(index, contract.mediaController.currentMediaItemIndex)
+            assertEquals(physical.indexOf(currentId), contract.mediaController.currentMediaItemIndex)
             assertEquals(currentId, contract.playerController.playbackSurfaceState.currentSong?.id)
             assertEquals(index, contract.playerController.playbackQueueState.currentIndex)
             if (requirePreservedPosition) {

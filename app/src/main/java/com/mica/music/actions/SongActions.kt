@@ -3,6 +3,11 @@ package com.mica.music.actions
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
@@ -176,35 +181,54 @@ suspend fun deleteSongEverywhere(
         suspend (Song, persistExclusion: Boolean) -> com.mica.music.data.MusicLibrary.ManualLibraryRemovalResult
     )? = null,
     acknowledgePlaylistCleanupFollowup: (suspend (String) -> Boolean)? = null,
+    target: com.mica.music.data.MusicLibrary.DeletionTarget? = null,
 ): DeleteSongResult {
-    val fileDeleted = deleteFile(context, song)
-    val atomicRemoval = removeFromLibraryWithFollowup?.invoke(song, !fileDeleted)
-    val libraryRemoved = atomicRemoval?.removed ?: removeFromLibrary(song, !fileDeleted)
-    val committedFollowupEventId = atomicRemoval?.playlistCleanupEventId
-    val shouldRemoveReferences = fileDeleted || libraryRemoved
-    val playlistCleanupSucceeded = if (shouldRemoveReferences) {
-        removeFromAllPlaylists(song.id)
-    } else {
-        true
+    fun isCurrentTarget() = target?.isCurrent?.invoke() != false
+    currentCoroutineContext().ensureActive()
+    if (!isCurrentTarget()) return DeleteSongResult(false, false, false, false)
+    // After unlinking, finish the durable cleanup even if the sheet leaves composition.
+    return withContext(NonCancellable) {
+        val fileDeleted = if (target == null) {
+            withContext(Dispatchers.IO) { deleteFile(context, song) }
+        } else {
+            target.unlink { deleteFile(context, song) }
+                ?: return@withContext DeleteSongResult(false, false, false, false)
+        }
+        if (!isCurrentTarget()) return@withContext DeleteSongResult(fileDeleted, false, false, false)
+        val atomicRemoval = removeFromLibraryWithFollowup?.invoke(song, !fileDeleted)
+        val libraryRemoved = atomicRemoval?.removed ?: removeFromLibrary(song, !fileDeleted)
+        val committedFollowupEventId = atomicRemoval?.playlistCleanupEventId
+        if (!isCurrentTarget()) {
+            return@withContext DeleteSongResult(
+                fileDeleted, libraryRemoved, playlistCleanupSucceeded = false, queueChanged = false,
+                playlistCleanupQueued = committedFollowupEventId != null,
+            )
+        }
+        val shouldRemoveReferences = fileDeleted || libraryRemoved
+        val playlistCleanupSucceeded = if (shouldRemoveReferences) {
+            removeFromAllPlaylists(song.id)
+        } else {
+            true
+        }
+        if (playlistCleanupSucceeded && committedFollowupEventId != null) {
+            runCatching { acknowledgePlaylistCleanupFollowup?.invoke(committedFollowupEventId) }
+        }
+        val playlistCleanupQueued = if (shouldRemoveReferences && !playlistCleanupSucceeded) {
+            committedFollowupEventId != null ||
+                (isCurrentTarget() && runCatching { enqueuePlaylistCleanupFollowup?.invoke(song, fileDeleted) == true }
+                    .getOrDefault(false))
+        } else {
+            false
+        }
+        val queueChanged = if (shouldRemoveReferences && isCurrentTarget()) removeFromQueue(song.id) else false
+        DeleteSongResult(
+            fileDeleted = fileDeleted,
+            libraryRemoved = libraryRemoved,
+            playlistCleanupSucceeded = playlistCleanupSucceeded,
+            queueChanged = queueChanged,
+            playlistCleanupQueued = playlistCleanupQueued,
+        )
     }
-    if (playlistCleanupSucceeded && committedFollowupEventId != null) {
-        runCatching { acknowledgePlaylistCleanupFollowup?.invoke(committedFollowupEventId) }
-    }
-    val playlistCleanupQueued = if (shouldRemoveReferences && !playlistCleanupSucceeded) {
-        committedFollowupEventId != null ||
-            runCatching { enqueuePlaylistCleanupFollowup?.invoke(song, fileDeleted) == true }
-                .getOrDefault(false)
-    } else {
-        false
-    }
-    val queueChanged = if (shouldRemoveReferences) removeFromQueue(song.id) else false
-    return DeleteSongResult(
-        fileDeleted = fileDeleted,
-        libraryRemoved = libraryRemoved,
-        playlistCleanupSucceeded = playlistCleanupSucceeded,
-        queueChanged = queueChanged,
-        playlistCleanupQueued = playlistCleanupQueued,
-    )
 }
 
 internal fun buildLyricoEditTagIntent(

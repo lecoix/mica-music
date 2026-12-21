@@ -302,6 +302,7 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                     library.songIds,
                     library.queueMetadataRevision,
                     library.libraryChangeRevision,
+                    com.mica.music.media.PlaybackPersistence.missingLocalQueueRevision,
                 ) {
                     viewModel.syncPlaybackQueueWithLibrarySongs("libraryQueueRevision")
                     viewModel.consumeLibraryFollowups()
@@ -423,6 +424,7 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                     context = this@MicaMainActivity,
                     request = request,
                     librarySongs = librarySnapshot,
+                    storeArtwork = { write -> externalAudioOpenGate.storeIfCurrent(openGeneration, write) },
                 )
             }
             externalAudioOpenGate.commitResolvedIfCurrent(
@@ -447,6 +449,12 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                 },
             )
         }
+    }
+
+    override fun onDestroy() {
+        externalAudioOpenGate.nextGeneration()
+        externalAudioOpenJob?.cancel()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

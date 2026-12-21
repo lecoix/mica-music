@@ -198,18 +198,13 @@ internal class AutoSyncPublicationAuthority(
                 currentCatalog = catalog.scannedSongsSnapshot().takeIf { it.isNotEmpty() } ?: backing.songs,
                 catalogChanged = backing.catalogRevision != token.catalogRevisionAtStart,
             )
-            val prepared = catalog.prepareLibrarySongs(
+            var prepared = catalog.prepareLibrarySongs(
                 raw = publicationRaw,
                 field = field,
                 direction = direction,
                 diagnosticTag = "LibraryAutoSync",
                 diagnosticReason = "autoPublish",
                 releaseLoadedLyrics = true,
-            )
-            val storeDelta = prepareAutoSyncStoreDelta(
-                snapshotSongs = prepared.visible,
-                visibleDelta = visibleDelta,
-                membershipChanges = membershipChanges,
             )
             val totalSizeMb =
                 (prepared.visible.sumOf { it.sizeBytes.coerceAtLeast(0L) } / (1024L * 1024L)).toInt()
@@ -221,6 +216,12 @@ internal class AutoSyncPublicationAuthority(
                 token = token,
                 expectedCatalogRevision = prepared.catalogRevision,
                 expectedPresentationRevision = prepared.presentationRevision,
+                reconcileAttributes = {
+                    if (backing.shadowAuthorityRevision != prepared.authorityRevision) false else {
+                        prepared = catalog.reconcileForStore(prepared)
+                        true
+                    }
+                },
                 changeSetForRevision = { revision ->
                     LibraryChangeSet(
                         libraryRevision = revision,
@@ -238,7 +239,7 @@ internal class AutoSyncPublicationAuthority(
                     )
                     backing.libraryStore.commitAutoSyncDeltaAuthority(
                         snapshotSongs = prepared.visible,
-                        delta = storeDelta,
+                        delta = prepareAutoSyncStoreDelta(prepared.visible, visibleDelta, membershipChanges),
                         lastScanAtMs = lastFullScanAtMs,
                         lastScanSource = lastFullScanSource,
                         totalSizeMb = totalSizeMb,

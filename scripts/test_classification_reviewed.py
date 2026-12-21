@@ -1,4 +1,4 @@
-﻿"""Manually reviewed overrides for Mica test taxonomy.
+"""Manually reviewed overrides for Mica test taxonomy.
 
 Categories express what a test is allowed to change with. Exact test overrides
 win over suite rules. Ambiguous mechanism tests default to Implementation
@@ -692,6 +692,8 @@ REVIEWED_TEST_CATEGORIES.update({
     ('PlaybackQueueRegressionTest', 'earlierColdRestoreMustNotOverwriteNewUserQueue'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'metadataRefreshMustReachMatchingIdsInDifferentlyOrderedPhysicalQueue'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'mirrorMustKeepEffectiveShuffleOrderWhenPhysicalIdsHaveNotChanged'): BEHAVIOR_CONTRACT,
+    ('PlaybackQueueRegressionTest', 'metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement'): BEHAVIOR_CONTRACT,
+    ('PlaybackQueueRegressionTest', 'pendingBootstrapMustNotReinsertRemovedSongOrRewindLiveCursorOnConnect'): BEHAVIOR_CONTRACT,
     ('PlaybackQueueRegressionTest', 'tenThousandLoadedLyricEntriesAreNotTraversedOrEncodedDuringMove'): IMPLEMENTATION_VERIFICATION,
     ('PlaybackQueueRegressionTest', 'tenThousandOrderUsesOneBoundedPermutationMessage'): IMPLEMENTATION_VERIFICATION,
     ('PlaybackQueueUiFlowTest', 'actualQueueDragAndRemoveChangeNaturalSuccessor'): BEHAVIOR_CONTRACT,
@@ -722,6 +724,7 @@ REVIEWED_TEST_CATEGORIES.update({
     ('ShuffleQueueReproductionTest', 'editedOrderAndMiddleCursorSurviveServiceRecreation'): BEHAVIOR_CONTRACT,
     ('ShuffleQueueReproductionTest', 'insertPlayNextInShuffleIsActuallyPlayedNext'): BEHAVIOR_CONTRACT,
     ('ShuffleQueueReproductionTest', 'leavingShuffleRestoresSourceTraversalWithoutReplacingCurrent'): BEHAVIOR_CONTRACT,
+    ('ShuffleQueueReproductionTest', 'linearReorderPreservesCursorAndChangesRealSuccessor'): BEHAVIOR_CONTRACT,
     ('ShuffleQueueReproductionTest', 'movingSongToNextInShuffleChangesActualSuccessor'): BEHAVIOR_CONTRACT,
     ('ShuffleQueueReproductionTest', 'offlineLastDeletionClearsExistingServiceQueueOnConnect'): BEHAVIOR_CONTRACT,
     ('ShuffleQueueReproductionTest', 'ordinaryShuffleNaturalNextMatchesDisplayedQueue'): BEHAVIOR_CONTRACT,
@@ -778,4 +781,16 @@ REVIEWED_SUITE_CATEGORIES.update({
     "SessionArtworkGrantsTest": BEHAVIOR_CONTRACT,
     "RemoteCatalogProjectionTest": BEHAVIOR_CONTRACT,
     "LoudnessScanFencingTest": ARCHITECTURE_CONTRACT,
+})
+
+# Cross-owner stability regressions: order, cold restore, USB and derived writes.
+REVIEWED_SUITE_CATEGORIES.update({
+    "ColdQueueFallbackTest": BEHAVIOR_CONTRACT,
+    "RemoteStatisticsOrderTest": BEHAVIOR_CONTRACT,
+    "UsbOutputPublicationTest": BEHAVIOR_CONTRACT,
+    "LoudnessCommitAccountingTest": BEHAVIOR_CONTRACT,
+    "ExternalArtworkPublicationTest": ARCHITECTURE_CONTRACT,
+})
+REVIEWED_TEST_CATEGORIES.update({
+    ("MusicLibraryTest", "tenThousandRemovalsRespectBindBudgetAndRollbackTogether"): ARCHITECTURE_CONTRACT,
 })

@@ -137,13 +137,17 @@ class PlaylistStoreFollowupPublicationTest {
             releaseAdopt.await()
         }
 
+        val revision = store.revision
         val create = launch { store.createPlaylist("Committed") }
         committedBeforeAdopt.await()
+        assertTrue(store.playlists.isEmpty())
+        assertEquals(revision, store.revision)
         create.cancel()
         releaseAdopt.complete(Unit)
         create.join()
 
         assertEquals("Committed", store.playlists.single().name)
+        assertEquals(revision + 1, store.revision)
         val cold = PlaylistStore(context)
         cold.awaitReady()
         assertEquals("Committed", cold.playlists.single().name)

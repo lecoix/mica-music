@@ -286,6 +286,7 @@ class DataLayerDependencyStructureTest {
             "externallyrics",
             "imaging",
             "lyrics",
+            "playback",
             "usb",
             "util",
         )

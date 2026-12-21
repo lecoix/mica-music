@@ -153,7 +153,7 @@ internal class RemoteSongSearchIndex(songs: List<Song>, private val locale: Loca
  * [RemoteSongList] in `O(1)` without re-running `O(N log N)` `SongSorter.sort` on 10,000 tracks.
  */
 internal class RemoteSortedOrder(
-    songs: List<Song>,
+    private val songs: List<Song>,
     val sort: RemoteSongSort,
 ) {
     private val sortedAtBuild: List<Song> = SongSorter.sort(songs, sort.field, sort.direction)
@@ -165,13 +165,19 @@ internal class RemoteSortedOrder(
     }
 
     fun project(currentSongs: List<Song>): List<Song> {
+        if (currentSongs === songs) return sortedAtBuild
+        if (currentSongs.isEmpty()) return emptyList()
+        // Stats-only updates share the metadata revision but can change the sort keys.
+        if (sort.field == SongSortField.PLAY_COUNT || sort.field == SongSortField.LAST_PLAYED ||
+            (currentSongs is RemoteSongList && songs is RemoteSongList &&
+                songs.metadataRevision != currentSongs.metadataRevision)
+        ) return SongSorter.sort(currentSongs, sort.field, sort.direction)
         val positions = sortedPositions
         if (currentSongs is RemoteSongList && positions != null && currentSongs.size == positions.size) {
             return ProjectedRemoteSongList(currentSongs, positions)
         }
-        if (currentSongs === sortedAtBuild || currentSongs.isEmpty()) return sortedAtBuild
         val byId = currentSongs.associateBy(Song::id)
-        if (byId.size != sortedAtBuild.size) {
+        if (byId.size != sortedAtBuild.size || sortedAtBuild.any { it.id !in byId }) {
             return SongSorter.sort(currentSongs, sort.field, sort.direction)
         }
         return sortedAtBuild.map { song -> byId[song.id] ?: song }

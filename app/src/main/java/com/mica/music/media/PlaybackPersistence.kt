@@ -15,6 +15,12 @@ internal object PlaybackPersistence {
     private val dispatcher = executor.asCoroutineDispatcher()
     private val revision = AtomicLong()
 
+    // Service main thread only. A library sync that already deferred to the service
+    // needs a new observation after the stale snapshot clear has completed.
+    private val missingLocalQueue = androidx.compose.runtime.mutableLongStateOf(0L)
+    val missingLocalQueueRevision: Long get() = missingLocalQueue.longValue
+    fun onMissingLocalQueue() { missingLocalQueue.longValue++ }
+
     fun nextRevision(previous: Long): Long = revision.updateAndGet { maxOf(it, previous) + 1 }
 
     fun write(action: () -> Unit) = executor.execute(action)

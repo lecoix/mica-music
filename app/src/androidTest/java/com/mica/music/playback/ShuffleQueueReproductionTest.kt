@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mica.music.data.PlaybackQueueMode
 import com.mica.music.data.PlaybackSessionStore
 import com.mica.music.data.PlaybackSongResolver
+import com.mica.music.data.ScannerDeviceHostRule
 import com.mica.music.data.Song
 import com.mica.music.data.TrackMetadata
 import com.mica.music.data.playback.ServicePlaybackStateStore
@@ -19,12 +20,14 @@ import com.mica.music.testutil.ContractTestSupport.connectMediaService
 import com.mica.music.testutil.ContractTestSupport.createSilentWav
 import com.mica.music.testutil.ContractTestSupport.onMain
 import com.mica.music.testutil.ContractTestSupport.stopMediaServiceAndAwaitDestruction
+import com.mica.music.testutil.ContractTestSupport.withLibrarySongs
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,6 +35,13 @@ import org.junit.runner.RunWith
 @UnstableApi
 @RunWith(AndroidJUnit4::class)
 class ShuffleQueueReproductionTest {
+    private companion object {
+        const val FIXTURE_SECONDS = 30
+        const val FIXTURE_MS = FIXTURE_SECONDS * 1_000L
+    }
+
+    @get:Rule val host = ScannerDeviceHostRule()
+
     @Test
     fun ordinaryShuffleNaturalNextMatchesDisplayedQueue() = withShuffledQueue { app, service, _ ->
         assertNaturalNextMatchesDisplay(app, service, "ordinary")
@@ -99,6 +109,29 @@ class ShuffleQueueReproductionTest {
     }
 
     @Test
+    fun linearReorderPreservesCursorAndChangesRealSuccessor() = withShuffledQueue { app, service, songs ->
+        onMain { app.cyclePlaybackQueueMode() }
+        await("linear mode", 10_000) {
+            onMain { app.playbackSurfaceState.playbackQueueMode == PlaybackQueueMode.OFF && !service.shuffleModeEnabled }
+        }
+        onMain { service.seekTo(4_000L) }
+        await("paused cursor", 10_000) { onMain { service.currentPosition >= 3_500L && !service.isPlaying } }
+        val reordered = listOf(songs[3], songs[2], songs[0], songs[1]) + songs.drop(4).dropLast(1)
+        onMain { app.setQueue(reordered) }
+        await("linear order accepted", 10_000) {
+            onMain {
+                val next = service.nextMediaItemIndex
+                next >= 0 && service.getMediaItemAt(next).mediaId == songs[0].id &&
+                    app.playbackQueueState.queue.map(Song::id) == reordered.map(Song::id)
+            }
+        }
+        assertEquals(songs[2].id, onMain { service.currentMediaItem?.mediaId })
+        assertEquals(1, onMain { app.playbackQueueState.currentIndex })
+        assertTrue(onMain { service.currentPosition >= 3_500L && !service.playWhenReady })
+        assertOneNaturalNextMatchesDisplay(app, service, "linear-reorder")
+    }
+
+    @Test
     fun offlineLastDeletionClearsExistingServiceQueueOnConnect() = withShuffledQueue { _, service, songs ->
         val context = ApplicationProvider.getApplicationContext<Context>()
         val disconnected = onMain { PlayerController(context) }
@@ -118,7 +151,7 @@ class ShuffleQueueReproductionTest {
         repeat(3) { step ->
             val (current, expected) = onMain {
                 val current = service.currentMediaItem!!.mediaId
-                service.seekTo(service.duration - 600L)
+                service.seekTo(FIXTURE_MS - 600L)
                 service.play()
                 app.insertPlayNext(songs.last())
                 val state = app.playbackQueueState
@@ -149,7 +182,8 @@ class ShuffleQueueReproductionTest {
         onMain { service.pause(); service.seekTo(12_000L) }
         await("accepted order persisted", 10_000) {
             ServicePlaybackStateStore(context).load()?.let {
-                it.playbackOrderIds == expected && it.currentSongId == currentId && it.positionMs >= 12_000L
+                it.playbackOrderIds == expected && it.currentSongId == currentId &&
+                    it.positionMs >= 12_000L && !it.playWhenReady
             } == true
         }
         onMain { app.release(); service.release() }
@@ -182,7 +216,7 @@ class ShuffleQueueReproductionTest {
         val remaining = onMain { app.playbackQueueState.let { it.queue.lastIndex - it.currentIndex } }
         repeat(remaining) { step -> assertOneNaturalNextMatchesDisplay(app, service, "$label-step-$step") }
         val finalId = onMain { service.currentMediaItem?.mediaId }
-        onMain { service.seekTo((service.duration - 200L).coerceAtLeast(0)); service.play() }
+        onMain { service.seekTo(FIXTURE_MS - 200L); service.play() }
         await("terminal shuffle stops", 10_000) { onMain { service.playbackState == Player.STATE_ENDED } }
         assertEquals(finalId, onMain { service.currentMediaItem?.mediaId })
     }
@@ -196,11 +230,17 @@ class ShuffleQueueReproductionTest {
         await("accepted successor ($label)", 10_000) {
             onMain { service.nextMediaItemIndex.takeIf { it >= 0 }?.let { service.getMediaItemAt(it).mediaId } == expectedNext }
         }
-        onMain {
-            service.seekTo((service.duration - 300L).coerceAtLeast(0L))
+        // A restored cursor can precede the timeline. TIME_UNSET - 300 overflows a Long.
+        // Seek against the generated WAV's known length, including on the first cold play.
+        val beforeSeek = onMain {
+            val duration = service.duration
+            val state = service.playbackState
+            service.seekTo(FIXTURE_MS - 300L)
             service.play()
+            "state=$state duration=$duration"
         }
-        await("real natural transition ($label)", 10_000) {
+        if (label == "cold") Log.i("ShuffleRepro", "cold seek $beforeSeek")
+        await("real natural transition ($label, $beforeSeek)", 10_000) {
             onMain { service.currentMediaItem?.mediaId != currentId }
         }
         val actual = onMain { service.currentMediaItem?.mediaId }
@@ -215,7 +255,7 @@ class ShuffleQueueReproductionTest {
     private fun withShuffledQueue(block: (PlayerController, MediaController, List<Song>) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertTrue("Only side-by-side QA is allowed", context.packageName.endsWith(".qa"))
-        val files = (0..8).map { createSilentWav(context.cacheDir, "shuffle-repro-$it", 30) }
+        val files = (0..8).map { createSilentWav(context.cacheDir, "shuffle-repro-$it", FIXTURE_SECONDS) }
         val songs = files.mapIndexed { index, file -> testSong("shuffle-repro-$index", file) }
         var app: PlayerController? = null
         var service: MediaController? = null
@@ -249,7 +289,7 @@ class ShuffleQueueReproductionTest {
             assertEquals(PlaybackQueueMode.SHUFFLE, onMain { player.playbackSurfaceState.playbackQueueMode })
             assertEquals(Player.REPEAT_MODE_OFF, onMain { observer.repeatMode })
             logState(player, observer, "enabled")
-            block(player, observer, songs)
+            withLibrarySongs(context, songs) { block(player, observer, songs) }
         } finally {
             service?.let { onMain { it.pause(); it.clearMediaItems(); it.release() } }
             app?.let { onMain { it.release() } }
@@ -269,7 +309,7 @@ class ShuffleQueueReproductionTest {
     }
 
     private fun testSong(id: String, file: File) = Song(
-        id = id, title = id, artist = "Mica", album = "Shuffle reproduction", durationSec = 30,
+        id = id, title = id, artist = "Mica", album = "Shuffle reproduction", durationSec = FIXTURE_SECONDS,
         metadata = TrackMetadata(containerName = "WAV", sampleRateHz = 8_000, bitsPerSample = 16,
             bitrateKbps = 128, channelCount = 1, playbackMimeType = "audio/wav"),
         albumArtUri = null, coverColorArgb = 0, mediaUri = Uri.fromFile(file).toString(), fileName = file.name,

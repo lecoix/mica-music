@@ -95,6 +95,7 @@ internal class LibraryAutoSyncExecutor(
                 ),
             )
         }
+        backing.catalog.awaitPresentation(token.libraryGeneration)
     }
 
     private fun applyPostCommit(postCommit: AutoSyncPostCommit) {

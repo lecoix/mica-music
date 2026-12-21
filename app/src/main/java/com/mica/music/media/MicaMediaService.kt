@@ -301,6 +301,12 @@ class MicaMediaService : MediaSessionService() {
                 }
                 if (coldRestoreGate.isGenerationCurrent(capturedGeneration)) {
                     playbackStateCoordinator?.acceptColdSnapshot(snapshot)
+                    if (resolution == ServiceBootstrapResolution.MissingLocalQueue &&
+                        stack.compositePlayer.mediaItemCount == 0
+                    ) {
+                        playbackStateCoordinator?.discardPendingRestore(clearPersistedStore = true)
+                        notifyAfterMissingQueueClear(capturedGeneration)
+                    }
                 }
                 if (resolution is ServiceBootstrapResolution.ReadFailed) {
                     coldRestoreGate.abortSharedRestore()
@@ -343,6 +349,18 @@ class MicaMediaService : MediaSessionService() {
         }
     }
 
+    // The app may have already declined fallback while the queue was being resolved.
+    // Signal only after the clear has passed the same FIFO, and never after a user edit.
+    private fun notifyAfterMissingQueueClear(generation: Long) {
+        PlaybackPersistence.write {
+            mainHandler.post {
+                if (!usbOutputDestroyed && coldRestoreGate.isGenerationCurrent(generation) &&
+                    (compositePlayer?.mediaItemCount ?: 0) == 0
+                ) PlaybackPersistence.onMissingLocalQueue()
+            }
+        }
+    }
+
     private suspend fun readColdSnapshot(): ServicePlaybackSnapshot? =
         PlaybackPersistence.read {
             ServicePlaybackStateStore(this@MicaMediaService).load()?.takeIf { it.queueSongIds.isNotEmpty() }
@@ -351,6 +369,7 @@ class MicaMediaService : MediaSessionService() {
     private sealed interface ServiceBootstrapResolution {
         data class Ready(val bootstrap: ServicePlaybackBootstrap) : ServiceBootstrapResolution
         data object Empty : ServiceBootstrapResolution
+        data object MissingLocalQueue : ServiceBootstrapResolution
         data class ReadFailed(val cause: Throwable) : ServiceBootstrapResolution
     }
 
@@ -381,6 +400,11 @@ class MicaMediaService : MediaSessionService() {
                 return ServiceBootstrapResolution.ReadFailed(error)
             }
         }
+        // Only a successful Room lookup for every local ID can retire an old snapshot.
+        // An unavailable external provider or a failed query must remain retryable.
+        if (libraryIds.isNotEmpty() && librarySongs.isEmpty() &&
+            libraryIds.size == snapshot.queueSongIds.distinct().size
+        ) return ServiceBootstrapResolution.MissingLocalQueue
         val persistedExternalSongs = snapshot.externalSongs
             .mapNotNull { external ->
                 val uri = runCatching { android.net.Uri.parse(external.mediaUri) }.getOrNull()
@@ -448,9 +472,7 @@ class MicaMediaService : MediaSessionService() {
                     binding: UsbHybridPlaybackBinding,
                     handoff: PlaybackStackHandoff?,
                     reason: String,
-                ) {
-                    rebuildPlaybackStack(mode.toOutputPath(), binding, reason, handoff)
-                }
+                ): Boolean = rebuildPlaybackStack(mode.toOutputPath(), binding, reason, handoff)
 
                 override fun restorePlaybackIntent(playWhenReady: Boolean) {
                     if (playWhenReady) compositePlayer?.playExoDirect() else compositePlayer?.pauseExoDirect()
@@ -481,6 +503,21 @@ class MicaMediaService : MediaSessionService() {
                 val selectedMode = usbServiceCreateBootstrapMode
                     ?: UsbHybridPreferences.outputMode(this@MicaMediaService)
                 usbServiceCreateBootstrapMode = null
+                if (resolution == ServiceBootstrapResolution.MissingLocalQueue &&
+                    coldRestoreGate.isGenerationCurrent(capturedGeneration) &&
+                    (compositePlayer?.mediaItemCount ?: 0) == 0
+                ) {
+                    val coordinator = playbackStateCoordinator
+                    if (coordinator != null) {
+                        coordinator.acceptColdSnapshot(snapshot)
+                        coordinator.discardPendingRestore(clearPersistedStore = true)
+                    } else {
+                        PlaybackPersistence.write {
+                            ServicePlaybackStateStore(this@MicaMediaService).clear(sync = true)
+                        }
+                    }
+                    notifyAfterMissingQueueClear(capturedGeneration)
+                }
                 if (
                     selectedMode != UsbHybridOutputMode.SharedPcm &&
                     bootstrap != null &&
@@ -545,6 +582,7 @@ class MicaMediaService : MediaSessionService() {
         playbackStackLifecycle.retire(
             detachOwners = ::releasePlaybackStackOwners,
             verifyPlayerRelease = true,
+            beforePlayerRelease = playbackStackLifecycle::publishIdlePlayer,
         )
     }
     private fun captureUsbPlaybackHandoff(): PlaybackStackHandoff? {
@@ -567,7 +605,10 @@ class MicaMediaService : MediaSessionService() {
         val handoff = handoffOverride ?: playbackStackLifecycle.captureHandoff()
         usbBinding?.owner?.awaitIdle()
         if (usbBinding != null && usbBinding.owner.currentEpoch() != usbBinding.epoch) return false
-        playbackStackLifecycle.retire(detachOwners = ::releasePlaybackStackOwners)
+        playbackStackLifecycle.retire(
+            detachOwners = ::releasePlaybackStackOwners,
+            beforePlayerRelease = playbackStackLifecycle::publishIdlePlayer,
+        )
         val newStack = runCatching {
             ExoPlaybackStackFactory.build(
                 context = this,

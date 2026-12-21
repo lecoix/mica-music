@@ -2,7 +2,6 @@ package com.mica.music.data
 
 import android.content.Context
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mica.music.data.local.MicaDatabase
@@ -65,11 +64,11 @@ class PlaylistStore(
 
     private val initialized = CompletableDeferred<Unit>()
 
-    var playlists by mutableStateOf(emptyList<UserPlaylist>())
-        private set
+    private data class Published(val playlists: List<UserPlaylist>, val revision: Int)
 
-    var revision by mutableIntStateOf(0)
-        private set
+    private var published by mutableStateOf(Published(emptyList(), 0))
+    val playlists: List<UserPlaylist> get() = published.playlists
+    val revision: Int get() = published.revision
 
     /** Test seam for the durable-commit -> memory-adopt cancellation boundary. */
     internal var beforeMutationAdoptForTest: suspend () -> Unit = {}
@@ -521,8 +520,7 @@ class PlaylistStore(
      */
     private fun adoptCommittedPublicationLocked(publication: PlaylistPublication) {
         if (playlists != publication.playlists) {
-            playlists = publication.playlists
-            revision++
+            published = Published(publication.playlists, published.revision + 1)
         }
     }
 

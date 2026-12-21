@@ -9,5 +9,6 @@ internal data class PreparedLibrarySongs(
     val fastScrollIndex: FastScrollIndex?,
     val catalogRevision: Long,
     val presentationRevision: Long,
+    val authorityRevision: Long = 0L,
     val customOrderIdsToPersist: List<String>? = null,
 )

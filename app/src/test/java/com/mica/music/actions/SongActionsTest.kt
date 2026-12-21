@@ -21,6 +21,59 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class SongActionsTest {
     @Test
+    fun replacementAfterDeleteCommitKeepsItsQueueAndUnprocessedOutbox() = runTest {
+        var current = true
+        val result = deleteSongEverywhere(
+            ApplicationProvider.getApplicationContext(), SongFixtures.song("reused"),
+            removeFromLibrary = { _, _ -> error("expected atomic removal") },
+            removeFromLibraryWithFollowup = { _, _ ->
+                current = false
+                com.mica.music.data.MusicLibrary.ManualLibraryRemovalResult(true, "old-source")
+            },
+            removeFromAllPlaylists = { error("replacement owns this id") },
+            removeFromQueue = { error("replacement owns this id") },
+            acknowledgePlaylistCleanupFollowup = { error("not processed") },
+            target = com.mica.music.data.MusicLibrary.DeletionTarget({ current }) { it() },
+            deleteFile = { _, _ -> true },
+        )
+        assertFalse(result.playlistCleanupSucceeded)
+        assertTrue(result.playlistCleanupQueued)
+        assertFalse(result.queueChanged)
+    }
+
+    @Test
+    fun physicalDeleteRunsOffCallerAndFinishesCleanupAfterCancellation() = runTest {
+        val caller = Thread.currentThread()
+        var onCaller = true
+        var cleaned = false
+        val operation = kotlinx.coroutines.Job()
+        val song = SongFixtures.song("delete")
+        try {
+            kotlinx.coroutines.withContext(operation) {
+                deleteSongEverywhere(
+                    ApplicationProvider.getApplicationContext(), song,
+                    removeFromLibrary = { _, _ ->
+                        kotlinx.coroutines.yield()
+                        cleaned = true
+                        true
+                    },
+                    removeFromAllPlaylists = { true },
+                    removeFromQueue = { true },
+                    deleteFile = { _, _ ->
+                        onCaller = Thread.currentThread() === caller
+                        operation.cancel()
+                        true
+                    },
+                )
+            }
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            assertTrue(operation.isCancelled)
+        }
+        assertFalse(onCaller)
+        assertTrue(cleaned)
+    }
+
+    @Test
     fun deleteSongEverywhereRemovesCurrentPlayingSongFromQueue() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val current = SongFixtures.song("current")

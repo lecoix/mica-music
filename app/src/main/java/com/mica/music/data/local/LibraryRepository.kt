@@ -255,11 +255,11 @@ class LibraryRepository internal constructor(
     private suspend fun applyAutoSyncStateInTransaction(mutation: LibraryAutoSyncStateMutation) {
         val source = mutation.sourceIdentity.source.storageValue
         val stableIdentity = mutation.sourceIdentity.stableIdentity
-        if (mutation.checkpointDeleteKeys.isNotEmpty()) {
+        for (keys in mutation.checkpointDeleteKeys.chunked(500)) {
             syncStateDao.deleteByKeys(
                 source = source,
                 stableIdentity = stableIdentity,
-                partitionKeys = mutation.checkpointDeleteKeys.toList(),
+                partitionKeys = keys,
             )
         }
         if (mutation.retryDeleteKeys.isNotEmpty()) {
@@ -494,7 +494,7 @@ class LibraryRepository internal constructor(
                 }
         }
         db.withTransaction {
-            if (fullReplaceSongIds.isNotEmpty()) lyricsDao.deleteBySongIds(fullReplaceSongIds)
+            for (batch in fullReplaceSongIds.chunked(500)) lyricsDao.deleteBySongIds(batch)
             partialDeletes.forEach { (songId, slots) ->
                 lyricsDao.deleteBySongIdAndSlots(songId, slots)
             }
@@ -727,14 +727,14 @@ class LibraryRepository internal constructor(
                 presentSongIds = upserts.map(SongEntity::id),
             )
             followupOutboxItems.forEach { persistFollowupAndMembershipEvidence(it) }
-            if (removeIds.isNotEmpty()) lyricsDao.deleteBySongIds(removeIds)
+            for (batch in removeIds.chunked(500)) lyricsDao.deleteBySongIds(batch)
             stagedLyricsId?.let { scanId ->
                 promoteStagedLyrics(scanId, stagedLyricsMode)
             }
             stagedExternalLyricsId?.let { scanId ->
                 promoteStagedLyrics(scanId, LyricsStagingMode.EXTERNAL_ONLY)
             }
-            if (removeIds.isNotEmpty()) songDao.deleteByIds(removeIds)
+            for (batch in removeIds.chunked(500)) songDao.deleteByIds(batch)
             if (upserts.isNotEmpty()) songDao.insertAll(upserts)
 
             // queueOrder/fast-scroll and browse_groups are not canonical authority. Existing rows
@@ -881,7 +881,7 @@ class LibraryRepository internal constructor(
                 presentSongIds = incomingIds,
             )
             followupOutboxItems.forEach { persistFollowupAndMembershipEvidence(it) }
-            if (removeIds.isNotEmpty()) lyricsDao.deleteBySongIds(removeIds)
+            for (batch in removeIds.chunked(500)) lyricsDao.deleteBySongIds(batch)
             if (directlyLoadedLyrics.isNotEmpty()) lyricsDao.insertAll(directlyLoadedLyrics)
             stagedLyricsId?.let { scanId ->
                 promoteStagedLyrics(scanId, stagedLyricsMode)

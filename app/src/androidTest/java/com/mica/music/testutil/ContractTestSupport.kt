@@ -9,7 +9,11 @@ import android.os.SystemClock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.room.withTransaction
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mica.music.data.Song
+import com.mica.music.data.local.MicaDatabase
+import com.mica.music.data.local.toEntity
 import com.mica.music.media.MicaMediaService
 import java.io.File
 import java.io.FileOutputStream
@@ -17,11 +21,30 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 
 object ContractTestSupport {
     const val SAMPLE_RATE = 8_000
     private const val BYTES_PER_SAMPLE = 2
+
+    /** Local queue restoration resolves IDs from Room. Never replace the QA library to seed a test. */
+    fun <T> withLibrarySongs(context: Context, songs: List<Song>, block: () -> T): T {
+        check(context.packageName.endsWith(".qa"))
+        val db = MicaDatabase.get(context)
+        val ids = songs.map(Song::id)
+        runBlocking {
+            db.withTransaction {
+                check(db.songDao().getIdsByIds(ids).isEmpty()) { "Fixture IDs already in use" }
+                db.songDao().insertAll(songs.mapIndexed { index, song -> song.toEntity(index) })
+            }
+        }
+        return try {
+            block()
+        } finally {
+            runBlocking { db.songDao().deleteByIds(ids) }
+        }
+    }
 
     fun createSilentWav(directory: File, id: String, durationSeconds: Int): File {
         val dataSize = SAMPLE_RATE * durationSeconds * BYTES_PER_SAMPLE
@@ -73,6 +96,9 @@ object ContractTestSupport {
     }
 
     fun stopMediaServiceAndAwaitDestruction(context: Context) {
+        // Controller.release posts unbind and notification work to the service's main looper.
+        // Stop only after those callbacks drain so their last start cannot overtake our stop.
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         context.stopService(Intent(context, MicaMediaService::class.java))
         await("MicaMediaService destruction", timeoutMs = 10_000L) {
             !isMediaServiceRunning(context)

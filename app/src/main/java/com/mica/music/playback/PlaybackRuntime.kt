@@ -549,7 +549,9 @@ internal class PlaybackRuntime(
         get() = connectionSession.isConnected
 
     private val pendingMediaSelection = PendingMediaSelection()
-    private var pendingQueue: List<Song>? = null
+    // A cold snapshot is only a fallback for an empty service. User edits are commands.
+    private data class PendingQueue(val songs: List<Song>, val bootstrapRevision: Long? = null)
+    private var pendingQueue: PendingQueue? = null
     private var pendingSingleSongId: String? = null
     private var pendingQueuePlaySongId: String? = null
     private var autoPlayOnLaunchConsumed = false
@@ -810,22 +812,30 @@ internal class PlaybackRuntime(
     private fun onConnected(c: MediaController) {
         handlingConnection = true
         try {
+            val queued = pendingQueue
             val queuedPlaySongId = pendingQueuePlaySongId
-            val queuedForPlay = pendingQueue.takeIf { queuedPlaySongId != null }
-            if (queuedForPlay != null && queuedPlaySongId != null) {
-                pendingQueue = null
-                pendingQueuePlaySongId = null
-                val targetIndex = queuedForPlay.indexOfFirst { it.id == queuedPlaySongId }
-                if (targetIndex >= 0) playSong(targetIndex, forceQueuePayload = true)
-            } else {
-                pendingQueue?.let {
-                    applyQueue(
+            val adoptingLiveQueue = queued?.bootstrapRevision != null && c.mediaItemCount > 0
+            pendingQueue = null
+            pendingQueuePlaySongId = null
+            if (queued != null) {
+                when {
+                    queuedPlaySongId != null -> {
+                        val targetIndex = queued.songs.indexOfFirst { it.id == queuedPlaySongId }
+                        if (targetIndex >= 0) playSong(targetIndex, forceQueuePayload = true)
+                    }
+                    adoptingLiveQueue -> {
+                        // The service has advanced since the disk read. Never replay membership,
+                        // order or a stale position, even if the current song ID is unchanged.
+                        releasePendingRestorePosition(currentSong?.id)
+                        syncQueueMirrorFromPlayer(c)
+                    }
+                    queued.bootstrapRevision != null -> restoreEmptyController(c, queued.bootstrapRevision)
+                    else -> applyQueue(
                         c = c,
-                        newQueue = it,
+                        newQueue = queued.songs,
                         preservePlayback = true,
                         startPositionMs = timelineCoordinator.pendingRestorePosition()?.toLong() ?: 0L,
                     )
-                    pendingQueue = null
                 }
             }
             pendingSingleSongId?.let { songId ->
@@ -843,7 +853,7 @@ internal class PlaybackRuntime(
             isPlaying = c.isPlaying
             playbackStatistics.observePlayback(c.currentMediaItem?.mediaId, c.isPlaying)
             timelineCoordinator.updatePlayerDuration(c.duration)
-            syncPosition()
+            syncPosition(adoptingLiveQueue)
             publishPlaybackStates()
             queryServiceOrder(c)
             schedulePersistedShuffleRestoreOnConnect(c)
@@ -1119,12 +1129,6 @@ internal class PlaybackRuntime(
             val sourceIds = snapshot.sourceOrderIds.filter { it in members }.ifEmpty { restoredIds }
             applyPlaybackOrderState(PlaybackOrderState(sourceIds, restoredIds,
                 preserveId.takeIf { it in members }, snapshot.shuffleEnabled), hydrated)
-            if (controller == null) pendingQueue = songQueue
-            playbackQueueMode = if (snapshot.shuffleEnabled) PlaybackQueueMode.SHUFFLE else when (snapshot.repeatMode) {
-                Player.REPEAT_MODE_ALL -> PlaybackQueueMode.REPEAT_ALL
-                Player.REPEAT_MODE_ONE -> PlaybackQueueMode.REPEAT_ONE
-                else -> PlaybackQueueMode.OFF
-            }
         } else if (restoredSourceIds != null) {
             val currentId = preserveId.takeIf { id -> hydrated.any { it.id == id } }
             val seed = session?.shuffleSeed
@@ -1143,20 +1147,24 @@ internal class PlaybackRuntime(
                 shuffleSeed = null,
             )
             applyPlaybackOrderState(order, hydrated)
-            if (controller == null) pendingQueue = songQueue
-            playbackQueueMode = PlaybackQueueMode.SHUFFLE
-            publishPlaybackStates()
         } else {
-            queueCoordinator.replaceOrder(
+            applyPlaybackOrderState(
                 PlaybackOrderState(
                     sourceIds = playbackIds,
                     playbackIds = playbackIds,
                     currentId = preserveId.takeIf { id -> hydrated.any { it.id == id } },
                     shuffleEnabled = false,
                 ),
+                hydrated,
             )
-            setQueue(hydrated)
         }
+        playbackQueueMode = when {
+            playbackOrderState.shuffleEnabled -> PlaybackQueueMode.SHUFFLE
+            snapshot.repeatMode == Player.REPEAT_MODE_ALL -> PlaybackQueueMode.REPEAT_ALL
+            snapshot.repeatMode == Player.REPEAT_MODE_ONE -> PlaybackQueueMode.REPEAT_ONE
+            else -> PlaybackQueueMode.OFF
+        }
+        if (controller == null) pendingQueue = PendingQueue(songQueue, restoreRevision)
         val index = songQueue.indexOfFirst { it.id == preserveId }.takeIf { it >= 0 }
             ?: snapshot.currentIndex.coerceIn(0, songQueue.lastIndex)
         queueCoordinator.replaceCurrentIndex(index)
@@ -1165,13 +1173,28 @@ internal class PlaybackRuntime(
             setPositionMsClamped(snapshot.positionMs.toInt())
         }
         publishPlaybackStates()
-        controller?.let { active ->
-            syncQueueToService(active, index, snapshot.positionMs, preserveCurrentPlayback = false)
-            val physicalIndex = resolveControllerIndexForSongId(active, songQueue[index].id) ?: index
-            active.seekTo(physicalIndex, snapshot.positionMs)
-        }
+        controller?.let { restoreEmptyController(it, restoreRevision) }
         maybeAutoPlayOnLaunch()
         return true
+    }
+
+    // Connecting before the service's Room read finishes can make the app the first writer.
+    // setMediaItems supersedes the service bootstrap, so finish the same paused preparation here.
+    private fun restoreEmptyController(c: MediaController, revision: Long) {
+        fun current() = !released && controller === c && queueIntentRevision == revision
+        if (!current() || c.mediaItemCount != 0 || songQueue.isEmpty()) return
+        val repeat = when (playbackQueueMode) {
+            PlaybackQueueMode.REPEAT_ALL -> Player.REPEAT_MODE_ALL
+            PlaybackQueueMode.REPEAT_ONE -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        val position = timelineCoordinator.pendingRestorePosition()?.toLong() ?: 0L
+        if (c.playWhenReady) c.pause()
+        if (!current() || c.mediaItemCount != 0) return
+        syncQueueToService(c, currentIndex, position, preserveCurrentPlayback = false)
+        if (!current()) return
+        c.repeatMode = repeat
+        if (current()) c.prepare()
     }
 
     fun syncPlaybackState() {
@@ -1202,7 +1225,7 @@ internal class PlaybackRuntime(
             isPlaying = false
             playbackError = null
             autoPlayOnLaunchConsumed = true
-            controller?.clearMediaItems() ?: run { pendingQueue = emptyList() }
+            controller?.clearMediaItems() ?: run { pendingQueue = PendingQueue(emptyList()) }
             publishPlaybackStates()
             return
         }
@@ -1226,8 +1249,11 @@ internal class PlaybackRuntime(
                 publishPlaybackStates()
             }
             val c = controller
-            if (c == null) pendingQueue = songQueue
-            else {
+            if (c == null) {
+                // Refreshing labels cannot promote a disk fallback into a membership edit.
+                val fallback = pendingQueue?.bootstrapRevision != null
+                pendingQueue = PendingQueue(songQueue, queueIntentRevision.takeIf { fallback })
+            } else {
                 if (c.mediaItemCount > 0 && changedIndices.isNotEmpty()) {
                     applyControllerQueueMetadataRefresh(c, changedIndices)
                 }
@@ -1240,12 +1266,12 @@ internal class PlaybackRuntime(
         publishPlaybackStates()
         if (sameOrderAndIds) {
             val c = controller
-            if (c == null) pendingQueue = orderedQueue else applyQueue(c, orderedQueue, true, preserveId)
+            if (c == null) pendingQueue = PendingQueue(orderedQueue) else applyQueue(c, orderedQueue, true, preserveId)
             return
         }
         val c = controller
         if (c == null) {
-            pendingQueue = orderedQueue
+            pendingQueue = PendingQueue(orderedQueue)
             if (orderedQueue.isEmpty()) queueCoordinator.replaceCurrentIndex(0)
             else applyPreserveIndexForQueue(orderedQueue, preserveId, previousIndex)
             publishPlaybackStates()
@@ -1268,7 +1294,7 @@ internal class PlaybackRuntime(
         invalidateQueueIntent()
         installQueueModel(queueModel().append(songs))
         controller?.let { syncQueueToService(it, currentIndex, it.currentPosition, true) }
-            ?: run { pendingQueue = songQueue }
+            ?: run { pendingQueue = PendingQueue(songQueue) }
         publishPlaybackStates()
     }
 
@@ -1302,7 +1328,7 @@ internal class PlaybackRuntime(
         queueCoordinator.replaceCurrentIndex(targetIndex)
         publishPlaybackStates()
         if (activeController == null) {
-            pendingQueue = orderedQueue
+            pendingQueue = PendingQueue(orderedQueue)
             pendingQueuePlaySongId = songId
             connectIfNeeded()
             return
@@ -1387,7 +1413,9 @@ internal class PlaybackRuntime(
         sendPlaybackOrder(c, playbackOrderState.shuffleEnabled)
     }
 
-    fun syncPosition() {
+    fun syncPosition() = syncPosition(adoptingLiveQueue = false)
+
+    private fun syncPosition(adoptingLiveQueue: Boolean) {
         timelineCoordinator.restorePositionForSync(currentSong?.id)?.let { position ->
             setPositionMsClamped(position)
             return
@@ -1404,7 +1432,8 @@ internal class PlaybackRuntime(
             publishProgressState()
             return
         }
-        notifyPlaybackProgress(c.currentPosition.toInt().coerceAtLeast(0))
+        // Reconnection is a new timeline anchor, not another sample of the old clock.
+        notifyPlaybackProgress(c.currentPosition.toInt().coerceAtLeast(0), allowBackward = adoptingLiveQueue)
         playbackStatistics.observePlayback(c.currentMediaItem?.mediaId, c.isPlaying)
         isPlaying = c.isPlaying
         isBuffering = c.playbackState == Player.STATE_BUFFERING
@@ -1512,7 +1541,7 @@ internal class PlaybackRuntime(
         val updatedList = songQueue
         val updatedIndex = currentIndex
         val active = controller
-        if (active == null) pendingQueue = updatedList
+        if (active == null) pendingQueue = PendingQueue(updatedList)
         else syncQueueToService(active, updatedIndex, active.currentPosition.coerceAtLeast(0L), true)
         publishPlaybackStates()
         postUserMessage("已加入下一首播放")
@@ -1524,7 +1553,7 @@ internal class PlaybackRuntime(
         invalidateQueueIntent()
         installQueueModel(queueModel().move(fromIndex, toIndex))
         controller?.let { syncQueueToService(it, currentIndex, it.currentPosition, true) }
-            ?: run { pendingQueue = songQueue }
+            ?: run { pendingQueue = PendingQueue(songQueue) }
         publishPlaybackStates()
     }
 
@@ -1542,14 +1571,14 @@ internal class PlaybackRuntime(
             isPlaying = false
             playbackError = null
             autoPlayOnLaunchConsumed = true
-            controller?.clearMediaItems() ?: run { pendingQueue = emptyList() }
+            controller?.clearMediaItems() ?: run { pendingQueue = PendingQueue(emptyList()) }
             publishPlaybackStates()
             return
         }
         val newIndex = updated.currentIndex
         installQueueModel(updated)
         controller?.let { syncQueueToService(it, newIndex, 0L, true) }
-            ?: run { pendingQueue = list }
+            ?: run { pendingQueue = PendingQueue(list) }
         publishPlaybackStates()
         if (removingCurrent) {
             if (wasPlaying) playSong(newIndex)

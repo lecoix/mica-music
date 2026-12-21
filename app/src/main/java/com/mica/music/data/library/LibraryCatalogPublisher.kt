@@ -14,6 +14,7 @@ import com.mica.music.data.scanner.toDeviceShadowCanonicalSong
 import com.mica.music.util.DiagnosticLog
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -22,6 +23,7 @@ internal class LibraryCatalogPublisher(
 ) {
     private var scannedSongs: List<Song> = emptyList()
     private val presentationRequest = AtomicLong()
+    private var latestOrderWrite: Job? = null
 
     // Owner-thread only. Keep at most one small delta per played ID, never a Song or lyrics.
     private val liveStats = mutableMapOf<String, Pair<Long, PlayStats>>()
@@ -30,17 +32,37 @@ internal class LibraryCatalogPublisher(
 
     fun scannedSongsSnapshot(): List<Song> = scannedSongs
 
+    // Read only on the catalog owner. A scan owns membership, never an older
+    // rendition of a color or analysis for the same physical object.
+    private fun withLiveAttributes(song: Song): Song {
+        val current = backing.songById(song.id) ?: return song
+        return song.withCompatibleAttributes(current)
+    }
+
+    fun reconcileForStore(prepared: PreparedLibrarySongs): PreparedLibrarySongs {
+        if (backing.catalogRevision == prepared.catalogRevision) return prepared
+        val visible = prepared.visible.map(::withLiveAttributes)
+        return if (visible == prepared.visible) prepared else prepared.copy(visible = visible)
+    }
+
     fun adoptPrepared(prepared: PreparedLibrarySongs): Boolean {
         // Retire queued order writes for the previous membership, even if a sort was
         // requested earlier in this same scan generation and is already in the snapshot.
         presentationRequest.incrementAndGet()
+        latestOrderWrite = null
         // The prepared catalog owns membership and metadata. Only stats received after
         // preparation started can supersede its history snapshot during the Room await.
         val patches = mutableMapOf<String, Song>()
-        if (liveStats.isNotEmpty() && backing.catalogRevision != prepared.catalogRevision) {
+        var statsChanged = false
+        if (liveStats.isNotEmpty() || backing.catalogRevision != prepared.catalogRevision) {
             for (song in prepared.scanned) {
-                val (revision, stats) = liveStats[song.id] ?: continue
-                if (revision > prepared.catalogRevision) patches[song.id] = song.withPlayStats(stats)
+                var next = withLiveAttributes(song)
+                val update = liveStats[song.id]
+                if (update != null && update.first > prepared.catalogRevision) {
+                    next = next.withPlayStats(update.second)
+                    statsChanged = true
+                }
+                if (next != song) patches[song.id] = next
             }
         }
         liveStats.clear()
@@ -48,7 +70,7 @@ internal class LibraryCatalogPublisher(
             if (patches.isEmpty()) songs else songs.map { patches[it.id] ?: it }
 
         scannedSongs = merge(prepared.scanned)
-        if (patches.isNotEmpty() &&
+        if (statsChanged &&
             (backing.sortField == SongSortField.PLAY_COUNT || backing.sortField == SongSortField.LAST_PLAYED)
         ) {
             backing.recordPresentationMutation()
@@ -64,6 +86,7 @@ internal class LibraryCatalogPublisher(
 
     fun clearCatalog() {
         presentationRequest.incrementAndGet()
+        latestOrderWrite = null
         liveStats.clear()
         scannedSongs = emptyList()
         publishVisibleSongs(emptyList())
@@ -189,6 +212,16 @@ internal class LibraryCatalogPublisher(
         }
     }
 
+    // Called after both publication locks have been released. A second user sort
+    // can supersede the first write while its Room transaction is still running.
+    suspend fun awaitPresentation(generation: Int) {
+        while (backing.isActiveGeneration(generation)) {
+            val pending = latestOrderWrite ?: return
+            pending.join()
+            if (latestOrderWrite === pending) return
+        }
+    }
+
     fun persistPresentationAsync() {
         // A sort made during Room commit may already have queued a write against the
         // previous list. The post-adoption request supersedes it, even for the same sort.
@@ -200,7 +233,7 @@ internal class LibraryCatalogPublisher(
         val direction = backing.sortDirection
         val sections = backing.songFastScrollSectionTargets
         fun current() = presentationRequest.get() == request && backing.isActiveGeneration(generation)
-        backing.ioScope.launch {
+        latestOrderWrite = backing.ioScope.launch {
             repeat(2) { attempt ->
                 if (!current()) return@launch
                 try {
@@ -234,7 +267,13 @@ internal class LibraryCatalogPublisher(
 
     fun applyPlayStats(songId: String, stats: PlayStats) {
         val scannedIndex = scannedSongs.indexOfFirst { it.id == songId }
-        if (scannedIndex < 0) return
+        if (scannedIndex < 0) {
+            if (backing.isLoadingCachedLibrary) {
+                backing.recordCatalogMutation()
+                liveStats[songId] = backing.catalogRevision to stats
+            }
+            return
+        }
         val oldScanned = scannedSongs[scannedIndex]
         val updatedScanned = oldScanned.withPlayStats(stats)
         if (updatedScanned == oldScanned) return
@@ -361,6 +400,7 @@ internal class LibraryCatalogPublisher(
         releaseLoadedLyrics: Boolean = false,
     ): PreparedLibrarySongs {
         // Capture all mutable catalog/presentation inputs before leaving the owner dispatcher.
+        val authorityRevision = backing.shadowAuthorityRevision
         val catalogRevision = backing.catalogRevision
         val presentationRevision = backing.presentationRevision
         val customOrderIds = LibraryBrowseSettings.customSongOrderIds(backing.context)
@@ -415,6 +455,7 @@ internal class LibraryCatalogPublisher(
                 visible = presentation.visible,
                 fastScrollIndex = presentation.fastScrollIndex,
                 catalogRevision = catalogRevision,
+                authorityRevision = authorityRevision,
                 presentationRevision = presentationRevision,
                 customOrderIdsToPersist = proposedCustomOrder,
             )

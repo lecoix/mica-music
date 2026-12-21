@@ -1,4 +1,6 @@
 category,file,suite,test,rationale,confidence
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/ExternalArtworkPublicationTest.kt,ExternalArtworkPublicationTest,oldReadShouldNotCreateNewResidentFileAfterNewerCommit,manual-review:suite role,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/ExternalArtworkPublicationTest.kt,ExternalArtworkPublicationTest,uncataloguedCoverIsOnlyStoredForTheWinningOpen,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,activityRecreationKeepsProcessPlayStartedSinkAndRecordsBothPlays,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,coldBootstrapRestoresPersistedSongAndPositionWithoutUserIntent,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/MicaAppTest.kt,MicaAppTest,compositionRootWiresSingleLyricsCoordinatorAndTransientArtworkRecoveryAcrossSurfaces,manual-review:mixed-suite semantic boundary,reviewed
@@ -28,6 +30,7 @@ ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/LoudnessScanFencingT
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/LoudnessScanFencingTest.kt,LoudnessScanFencingTest,loudnessPublicationDispatchesOnMainDispatcherAndPreservesConcurrentPlayStats,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/LoudnessScanFencingTest.kt,LoudnessScanFencingTest,staleDecodedLoudnessPausedBeforeCommitCannotOverwriteModifiedFileOrClearedLibrary,manual-review:suite role,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/LyricsHydrationCoordinatorTest.kt,LyricsHydrationCoordinatorTest,unifiesTransientLocalAndRemoteRoutingThroughSingleCacheSeam,manual-review:mixed-suite semantic boundary,reviewed
+ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,tenThousandRemovalsRespectBindBudgetAndRollbackTogether,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreFollowupPublicationTest.kt,PlaylistStoreFollowupPublicationTest,cancellationAfterFollowupCommitCannotSkipMemoryAdoption,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreFollowupPublicationTest.kt,PlaylistStoreFollowupPublicationTest,cancellationAfterOrdinaryMutationCommitCannotSkipMemoryAdoption,manual-review:mixed-suite semantic boundary,reviewed
 ARCHITECTURE_CONTRACT,app/src/test/java/com/mica/music/data/PlaylistStoreFollowupPublicationTest.kt,PlaylistStoreFollowupPublicationTest,cancellationWhileWaitingForPublicationGateLeavesSecondEventAndPlaylistIntact,manual-review:mixed-suite semantic boundary,reviewed
@@ -142,6 +145,7 @@ BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/RealAudioDecodeC
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/RealAudioDecodeContractTest.kt,RealAudioDecodeContractTest,generatedAlacUsesFfmpegAndReachesAudioSink,explicit-contract-name,high
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/RealAudioDecodeContractTest.kt,RealAudioDecodeContractTest,generatedDsfUsesFfmpegReachesAudioSinkAndSeeks,explicit-contract-name,high
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/RealAudioDecodeContractTest.kt,RealAudioDecodeContractTest,singlePlayFromIdleSurvivesNotificationLyricMetadataReplacementWithoutReprepare,explicit-contract-name,high
+BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/ServicePlaybackRestorationContractTest.kt,ServicePlaybackRestorationContractTest,lateControllerAdoptsNewerServiceQueueAndCursorWithoutWritingBack,explicit-contract-name,high
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/ServicePlaybackRestorationContractTest.kt,ServicePlaybackRestorationContractTest,serviceRecreationRestoresCurrentSongPositionAndRepeatWithoutAutoPlay,explicit-contract-name,high
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/loudness/OfflineLoudnessDecodeContractTest.kt,OfflineLoudnessDecodeContractTest,apeUsesMicaExtractorThenFfmpegAndProducesR128Result,explicit-contract-name,high
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/media/loudness/OfflineLoudnessDecodeContractTest.kt,OfflineLoudnessDecodeContractTest,dsfUsesMicaExtractorFfmpegAndPlaybackDecimationBeforeR128,explicit-contract-name,high
@@ -151,6 +155,7 @@ BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueR
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,editedOrderAndMiddleCursorSurviveServiceRecreation,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,insertPlayNextInShuffleIsActuallyPlayedNext,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,leavingShuffleRestoresSourceTraversalWithoutReplacingCurrent,manual-review:mixed-suite semantic boundary,reviewed
+BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,linearReorderPreservesCursorAndChangesRealSuccessor,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,movingSongToNextInShuffleChangesActualSuccessor,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,offlineLastDeletionClearsExistingServiceQueueOnConnect,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/androidTest/java/com/mica/music/playback/ShuffleQueueReproductionTest.kt,ShuffleQueueReproductionTest,ordinaryShuffleNaturalNextMatchesDisplayedQueue,manual-review:mixed-suite semantic boundary,reviewed
@@ -195,6 +200,8 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,So
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,SongActionsTest,deleteSongEverywhereTargetsLatestQueueAfterSuspendingCleanup,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,SongActionsTest,lyricoEditTagIntentKeepsWriteGrantForDocumentProviderUri,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,SongActionsTest,lyricoEditTagIntentUsesReadOnlyGrantForMediaStoreUri,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,SongActionsTest,physicalDeleteRunsOffCallerAndFinishesCleanupAfterCancellation,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/actions/SongActionsTest.kt,SongActionsTest,replacementAfterDeleteCommitKeepsItsQueueAndUnprocessedOutbox,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/audio/eq/EqDspTest.kt,EqDspTest,cutOnlyCurveDoesNotApplyUnnecessaryPreamp,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/audio/eq/EqDspTest.kt,EqDspTest,disabledSoundFxDoesNotBreakFlatEqPassthrough,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/audio/eq/EqDspTest.kt,EqDspTest,flatEnabledEqPreservesMedia3FloatBitsExactly,manual-review:mixed-suite default,reviewed
@@ -326,6 +333,7 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MultiFolderSafLibraryTes
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,cachedSortMismatchRepairsPresentationWithoutRewritingLibrary,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,changingSortDoesNotRewriteTheFullLibrarySnapshot,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,customSortSeedsVisibleOrderAndReusesSavedOrderAfterOtherSorts,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,finalCommitRetainsLatestArtwork,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,finalScanCommitPreservesLivePlayStatsAndReordersByLatestCount,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,finalScanCommitPreservesLiveStatsWithoutChangingTitleOrder,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,incompleteArtworkRepairScanFailsClosedWithoutDeletingCatalogOrSettingUserError,manual-review:mixed-suite default,reviewed
@@ -334,12 +342,18 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,Musi
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeletePreservesSortedQueueOrderAcrossColdLoad,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,manualDeleteWithFollowupPersistsOriginalSourceIdentityBeforeInterruptOrSourceSwitch,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,newestScanIsPersistedLastWhenOlderDatabaseSyncIsStillRunning,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,oldCoverCannotFollowReusedIdToNewFile,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,parserUpgradeDoesNotReuseLyricsCachedFromPreviousDataVersion,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,removingLastSongPublishesAndPersistsEmptyCatalogAfterOlderStoreWrite,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,scanAwaitsChangedOrder,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,scanAwaitsLatestOrderWhenSortChangesAgainDuringRepair,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,scannerFailureIsExposedAndLeavesPreviousSongsUntouched,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,scannerFailureKeepsPreviousSuccessfulSnapshot,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,sortChangeDuringFinalScanStoreCommitPreservesVisibleAndPersistedOrder,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,staleBrowsePrewarmCannotOverwriteACompletedNewerScan,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,staleDeleteCannotUnlinkARescannedFile,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,statisticsDuringPreparationDoNotExhaustScanRetries,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,statsDeliveredAfterColdReadSurviveAdoption,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,successfulLyricsRetryDoesNotReuseCachedLyricsFromTheSameRevision,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/MusicLibraryTest.kt,MusicLibraryTest,userExcludedSongDoesNotReturnOnLaterFullScan,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/data/PlayHistoryStoreTest.kt,PlayHistoryStoreTest,listenSecondsAccumulateWithoutChangingPlayCount,manual-review:suite role,reviewed
@@ -1137,6 +1151,7 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOper
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,queuedUsbPreferenceCannotRewriteBootstrapModeAfterServiceDestroy,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,recreatedCoordinatorDoesNotAcceptPreviousPermissionId,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,restartingSameRouteWaitInvalidatesItsPreviousTimer,manual-review:mixed-suite default,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,retiredStackDoesNotRemainTheSessionPlayerDuringUsbWait,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,sharedPlayerRebuildFailureTransitionsToFailedPhaseInsteadOfRemainingSharedActive,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,targetDetachDisconnectsAndClearsCandidate,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/MicaMediaServiceUsbOperationTest.kt,MicaMediaServiceUsbOperationTest,unknownTargetPreservesExistingDisconnectHandling,manual-review:mixed-suite default,reviewed
@@ -1259,6 +1274,8 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/TrustedMediaItemResolve
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/TrustedMediaItemResolverTest.kt,TrustedMediaItemResolverTest,transientIdNeverFallsBackToPersistentLibrary,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/TrustedMediaItemResolverTest.kt,TrustedMediaItemResolverTest,unknownIdsAreDroppedInsteadOfFallingBackToCallerItem,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/TrustedMediaItemResolverTest.kt,TrustedMediaItemResolverTest,unknownRemoteIdIsDroppedWithoutLibraryFallback,media boundary/codec semantics,high
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/UsbOutputPublicationTest.kt,UsbOutputPublicationTest,failedExclusiveBuildCannotRemainOpening,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/UsbOutputPublicationTest.kt,UsbOutputPublicationTest,sharedPlayerRebuildFailureTransitionsToFailedPhaseInsteadOfRemainingSharedActive,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ape/ApeFramePayloadReaderTest.kt,ApeFramePayloadReaderTest,lastFrameStillRejectsMissingPayload,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ape/ApeFramePayloadReaderTest.kt,ApeFramePayloadReaderTest,lastFrameUsesActualBytesWhenAlignedPacketExtendsPastInput,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/ape/ApeFramePayloadReaderTest.kt,ApeFramePayloadReaderTest,nonFinalFrameStillRejectsTruncatedPayload,media boundary/codec semantics,high
@@ -1276,6 +1293,8 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/dsf/DsfHeaderReaderTest
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/dsf/DsfHeaderReaderTest.kt,DsfHeaderReaderTest,parsesSyntheticHeader,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/dsf/DsfHeaderReaderTest.kt,DsfHeaderReaderTest,readsLocalFixtureWhenPresent,media boundary/codec semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/dsf/DsfHeaderReaderTest.kt,DsfHeaderReaderTest,seekOffsetsMatchDsfPayloadLayout,media boundary/codec semantics,high
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/loudness/LoudnessCommitAccountingTest.kt,LoudnessCommitAccountingTest,fullBatchFails,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/loudness/LoudnessCommitAccountingTest.kt,LoudnessCommitAccountingTest,tailFails,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/loudness/R128LoudnessAnalyzerTest.kt,R128LoudnessAnalyzerTest,halvingAmplitudeLowersIntegratedLoudnessByAboutSixDb,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/loudness/R128LoudnessAnalyzerTest.kt,R128LoudnessAnalyzerTest,silenceProducesNoValidIntegratedResult,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/AndroidUsbIdentityProbeTest.kt,AndroidUsbIdentityProbeTest,audioInputOnlyIsNotSelectableOutput,USB boundary/protocol semantics,high
@@ -1302,6 +1321,7 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbOutputStat
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbStableIdentityDigestTest.kt,UsbStableIdentityDigestTest,digestChangesWhenEndpointTopologyChanges,USB boundary/protocol semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbStableIdentityDigestTest.kt,UsbStableIdentityDigestTest,digestIsStableForTheSameCanonicalDescriptorModel,USB boundary/protocol semantics,high
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/media/usbhybrid/UsbStableIdentityDigestTest.kt,UsbStableIdentityDigestTest,permissionGatedProductStringsDoNotChangeStableIdentity,USB boundary/protocol semantics,high
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/ColdQueueFallbackTest.kt,ColdQueueFallbackTest,confirmedMissingQueueFallsBackToLoadedLibrary,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/LibraryPlaybackQueueCoordinatorTest.kt,LibraryPlaybackQueueCoordinatorTest,autoSyncRemovalKeepsCurrentlyPlayingOrphanUntilTransition,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/LibraryPlaybackQueueCoordinatorTest.kt,LibraryPlaybackQueueCoordinatorTest,autoSyncRemovalPreservesMixedQueueEntries,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/LibraryPlaybackQueueCoordinatorTest.kt,LibraryPlaybackQueueCoordinatorTest,autoSyncRemovalSelectivelyRemovesOnlyMissingLibraryItem,manual-review:suite role,reviewed
@@ -1354,8 +1374,10 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegress
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,appendMustKeepExistingPlaybackOrderAndAddAtTail,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,clearingQueueBeforeConnectionMustNotSubmitEarlierPendingItems,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,earlierColdRestoreMustNotOverwriteNewUserQueue,manual-review:mixed-suite semantic boundary,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,metadataRefreshCannotTurnPendingBootstrapIntoAQueueReplacement,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,metadataRefreshMustReachMatchingIdsInDifferentlyOrderedPhysicalQueue,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,mirrorMustKeepEffectiveShuffleOrderWhenPhysicalIdsHaveNotChanged,manual-review:mixed-suite semantic boundary,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackQueueRegressionTest.kt,PlaybackQueueRegressionTest,pendingBootstrapMustNotReinsertRemovedSongOrRewindLiveCursorOnConnect,manual-review:mixed-suite semantic boundary,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackStatisticsTrackerTest.kt,PlaybackStatisticsTrackerTest,automaticBoundaryAloneDoesNotCount,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackStatisticsTrackerTest.kt,PlaybackStatisticsTrackerTest,automaticNextCountsOnceWhenTransitionPrecedesBoundaryAndCallbacksRepeat,manual-review:mixed-suite default,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/playback/PlaybackStatisticsTrackerTest.kt,PlaybackStatisticsTrackerTest,automaticNextSongBoundaryCountsOnce,manual-review:mixed-suite default,reviewed
@@ -1492,6 +1514,8 @@ BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/HomeUiStateTe
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/HomeUiStateTest.kt,HomeUiStateTest,saverRestoresLegacyV3WithHierarchyFolderMode,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/HomeUiStateTest.kt,HomeUiStateTest,saverRoundTripPreservesNavigationBrowseStackAndBrowsePrefs,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/HomeUiStateTest.kt,HomeUiStateTest,withNavigationSnapshotUpdatesPersistedNavigationFields,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/RemoteStatisticsOrderTest.kt,RemoteStatisticsOrderTest,lastPlayedReorders,manual-review:suite role,reviewed
+BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/home/RemoteStatisticsOrderTest.kt,RemoteStatisticsOrderTest,playCountReorders,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/settings/SettingsScanStateTest.kt,SettingsScanStateTest,initialReadsLibraryScanSettings,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/settings/SettingsScanStateTest.kt,SettingsScanStateTest,legacyNonMusicPreferenceCannotDisableMediaStoreCompatibility,manual-review:suite role,reviewed
 BEHAVIOR_CONTRACT,app/src/test/java/com/mica/music/ui/screens/settings/SettingsScanStateTest.kt,SettingsScanStateTest,withExcludedDirectoriesPersistsAndReturnsNullWhenUnchanged,manual-review:suite role,reviewed

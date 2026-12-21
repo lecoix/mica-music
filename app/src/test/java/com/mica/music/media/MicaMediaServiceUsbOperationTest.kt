@@ -51,6 +51,24 @@ class MicaMediaServiceUsbOperationTest {
         hasAudioOutput = true,
     )
 
+    @Test fun retiredStackDoesNotRemainTheSessionPlayerDuringUsbWait() {
+        val controller = Robolectric.buildService(MicaMediaService::class.java)
+        val service = controller.create().get()
+        try {
+            val session = service.getField("mediaSession") as androidx.media3.session.MediaSession
+            val original = session.player
+            service.javaClass.getDeclaredMethod("retirePlaybackStackBeforeUsbRequest").apply {
+                isAccessible = true
+            }.invoke(service)
+            assertFalse(session.player === original)
+            assertFalse(session.player.isCommandAvailable(androidx.media3.common.Player.COMMAND_PLAY_PAUSE))
+            session.player.play()
+            assertFalse(session.player.isPlaying)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     @Test fun restartingSameRouteWaitInvalidatesItsPreviousTimer() = coordinatorWith(routeWaiting()).use { fixture ->
         val first = fixture.coordinator.beginOperation(4L, UsbOutputPhase.SharedRouteWaiting)
         val second = fixture.coordinator.beginOperation(4L, UsbOutputPhase.SharedRouteWaiting)
@@ -393,7 +411,7 @@ class MicaMediaServiceUsbOperationTest {
             binding: UsbHybridPlaybackBinding,
             handoff: PlaybackStackHandoff?,
             reason: String,
-        ) = Unit
+        ) = true
         override fun restorePlaybackIntent(playWhenReady: Boolean) = Unit
     }
 

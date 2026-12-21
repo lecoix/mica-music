@@ -663,6 +663,40 @@ class MusicLibraryTest {
     }
 
     @Test
+    fun staleDeleteCannotUnlinkARescannedFile() = runTest {
+        val scanner = ControlledScanner()
+        val library = library(scanner, FakeLibraryStore())
+        val file = java.io.File.createTempFile("mica-removal-", ".mp3")
+        val song = SongFixtures.song("stable-id").copy(mediaUri = file.toURI().toString())
+        suspend fun scan() {
+            val operation = async { library.scanDeviceWide() }
+            runCurrent()
+            scanner.deviceRequests.last().result.complete(completeScanResult(listOf(song), 1))
+            operation.await()
+        }
+        try {
+            scan()
+            val old = library.deletionTarget(song)
+            val release = CompletableDeferred<Unit>()
+            val waiting = async {
+                release.await()
+                old.unlink { file.delete() }
+            }
+            runCurrent()
+            file.writeText("replacement")
+            scan()
+            release.complete(Unit)
+            assertNull(waiting.await())
+            assertEquals("replacement", file.readText())
+            assertEquals(true, library.deletionTarget(song).unlink { file.delete() })
+            assertFalse(file.exists())
+        } finally {
+            library.release()
+            file.delete()
+        }
+    }
+
+    @Test
     fun manualDeleteWithFollowupPersistsOriginalSourceIdentityBeforeInterruptOrSourceSwitch() = runTest {
         val scanner = ControlledScanner(allowFolderScans = true)
         val store = FakeLibraryStore()
@@ -969,7 +1003,147 @@ class MusicLibraryTest {
         )
     }
 
+    @Test
+    fun statisticsDuringPreparationDoNotExhaustScanRetries() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PreferencesTestFixtures.clearMicaSettings(context)
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context, com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val store = RoomLibraryStore(com.mica.music.data.local.LibraryRepository(db))
+        val env = FakeScanEnvironment()
+        val scanner = ControlledScanner()
+        val library = library(scanner, store, env)
+        suspend fun scan(n: Int, ids: List<String>) {
+            val task = async { library.scanDeviceWide() }
+            while (scanner.deviceRequests.size < n) kotlinx.coroutines.yield()
+            scanner.deviceRequests.last().result.complete(completeScanResult(ids.map { SongFixtures.song(it) }, 1))
+            task.await()
+        }
+        try {
+            scan(1, listOf("A"))
+            var ticks = 0
+            env.onStats = {
+                ticks++
+                library.applyPlayStats("A", PlayStats(ticks, ticks.toLong()))
+            }
+            scan(2, listOf("A", "B"))
+            val disk = checkNotNull(store.loadCached()).songs.map(Song::id)
+            assertEquals(1, ticks)
+            assertEquals(ticks, library.songById("A")?.playCount)
+            assertEquals(listOf("A", "B"), disk)
+            assertEquals(disk, library.songIds)
+            assertNull(library.lastScanError)
+        } finally {
+            library.release()
+            db.close()
+        }
+    }
+
+    @Test
+    fun statsDeliveredAfterColdReadSurviveAdoption() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        PreferencesTestFixtures.clearMicaSettings(context)
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context, com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val repository = com.mica.music.data.local.LibraryRepository(db)
+        val env = FakeScanEnvironment()
+        val library = library(ControlledScanner(), RoomLibraryStore(repository), env)
+        try {
+            repository.save(listOf(SongFixtures.song("A")), 1000L, ScanSource.DEVICE, 1)
+            env.onStats = { library.applyPlayStats("A", PlayStats(9, 777L)) }
+            library.loadCachedLibrary()
+            assertEquals(9, library.songById("A")?.playCount)
+        } finally {
+            library.release()
+            db.close()
+        }
+    }
+
+    @Test
+    fun tenThousandRemovalsRespectBindBudgetAndRollbackTogether() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        var maxArgs = 0
+        val callback = object : androidx.room.RoomDatabase.QueryCallback {
+            override fun onQuery(sqlQuery: String, bindArgs: List<Any?>) {
+                if (sqlQuery.contains("DELETE FROM", ignoreCase = true)) {
+                    maxArgs = maxOf(maxArgs, sqlQuery.count { it == '?' })
+                }
+            }
+        }
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            context, com.mica.music.data.local.MicaDatabase::class.java,
+        ).allowMainThreadQueries().setQueryCallback(callback, java.util.concurrent.Executor { it.run() }).build()
+        val repository = com.mica.music.data.local.LibraryRepository(db)
+        try {
+            val songs = List(10_001) { SongFixtures.song("mass-$it") }
+            repository.save(songs, 1000L, ScanSource.DEVICE, 15)
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL(
+                "CREATE TRIGGER fail_last BEFORE DELETE ON songs WHEN OLD.id = 'mass-9999' " +
+                    "BEGIN SELECT RAISE(ABORT, 'reject removal'); END",
+            )
+            val failure = runCatching {
+                repository.commitScan(listOf(songs.first()), 2000L, ScanSource.FOLDER, 1)
+            }.exceptionOrNull()
+            assertNotNull(failure)
+            assertEquals(10_001, db.songDao().count())
+            sql.execSQL("DROP TRIGGER fail_last")
+            repository.commitScan(listOf(songs.first()), 2000L, ScanSource.FOLDER, 1)
+            assertEquals(1, db.songDao().count())
+            assertTrue("bindings=$maxArgs", maxArgs in 1..999)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun oldCoverCannotFollowReusedIdToNewFile() = runTest {
+        duringSecondCommit(
+            replaceFile = true,
+            mutate = { it.applyCoverColorArgb("A", "file:///a.jpg", 12345) },
+            verify = { library, saved ->
+                assertEquals(0, library.songById("A")?.coverColorArgb)
+                assertEquals(0, saved.songs.first { it.id == "A" }.coverColorArgb)
+            },
+        )
+    }
+
+    @Test
+    fun finalCommitRetainsLatestArtwork() = runTest {
+        duringSecondCommit(
+            mutate = { it.applyCoverColorArgb("A", "file:///a.jpg", 12345) },
+            verify = { library, _ -> assertEquals(12345, library.songById("A")?.coverColorArgb) },
+        )
+    }
+
+    @Test
+    fun scanAwaitsLatestOrderWhenSortChangesAgainDuringRepair() = runTest {
+        duringSecondCommit(
+            holdOrder = true,
+            switchAgain = true,
+            mutate = { it.updateSort(SongSortField.TITLE, SortDirection.DESC) },
+            verify = { library, saved ->
+                assertEquals(SortDirection.ASC, saved.sortDirection)
+                assertEquals(library.songIds, saved.songs.map(Song::id))
+            },
+        )
+    }
+
+    @Test
+    fun scanAwaitsChangedOrder() = runTest {
+        duringSecondCommit(
+            holdOrder = true,
+            mutate = { it.updateSort(SongSortField.TITLE, SortDirection.DESC) },
+            verify = { library, saved -> assertEquals(library.songIds, saved.songs.map(Song::id)) },
+        )
+    }
+
     private suspend fun kotlinx.coroutines.test.TestScope.duringSecondCommit(
+        holdOrder: Boolean = false,
+        switchAgain: Boolean = false,
+        replaceFile: Boolean = false,
         mutate: (MusicLibrary) -> Unit,
         verify: (MusicLibrary, CachedLibrary) -> Unit,
     ) {
@@ -982,7 +1156,25 @@ class MusicLibraryTest {
         val real = RoomLibraryStore(com.mica.music.data.local.LibraryRepository(db))
         val reached = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
+        val latestWriting = CompletableDeferred<Unit>()
+        val latestResume = CompletableDeferred<Unit>()
+        val writing = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
         val store = object : LibraryStore by real {
+            override suspend fun updatePresentation(
+                songIds: List<String>, sortField: SongSortField, sortDirection: SortDirection,
+                fastScrollSectionTargets: Map<String, Int>?,
+            ) {
+                if (switchAgain && sortDirection == SortDirection.ASC) {
+                    latestWriting.complete(Unit)
+                    latestResume.await()
+                } else if (holdOrder) {
+                    writing.complete(Unit)
+                    resume.await()
+                }
+                real.updatePresentation(songIds, sortField, sortDirection, fastScrollSectionTargets)
+            }
+
             var commits = 0
 
             override suspend fun commitScanAuthority(
@@ -1018,10 +1210,15 @@ class MusicLibraryTest {
         val scanner = ControlledScanner()
         val library = library(scanner, store)
         try {
-            val input = listOf("A", "B").map { SongFixtures.song(id = it, title = it) }
+            val input = listOf("A", "B").map {
+                SongFixtures.song(id = it, title = it).copy(albumArtUri = "file:///a.jpg", coverColorArgb = 0)
+            }
             suspend fun submit(expectedRequestCount: Int) = async { library.scanDeviceWide() }.also {
                 while (scanner.deviceRequests.size < expectedRequestCount) kotlinx.coroutines.yield()
-                scanner.deviceRequests.last().result.complete(completeScanResult(input, 2))
+                val next = if (replaceFile && expectedRequestCount == 2) {
+                    input.map { it.copy(dateModifiedMs = it.dateModifiedMs + 1) }
+                } else input
+                scanner.deviceRequests.last().result.complete(completeScanResult(next, 2))
             }
             submit(1).await()
             val second = submit(2)
@@ -1030,6 +1227,25 @@ class MusicLibraryTest {
                 mutate(library)
             } finally {
                 release.complete(Unit)
+            }
+            if (holdOrder) {
+                writing.await()
+                runCurrent()
+                try {
+                    assertFalse(second.isCompleted)
+                    if (switchAgain) library.updateSort(SongSortField.TITLE, SortDirection.ASC)
+                } finally {
+                    resume.complete(Unit)
+                }
+                if (switchAgain) {
+                    latestWriting.await()
+                    runCurrent()
+                    try {
+                        assertFalse(second.isCompleted)
+                    } finally {
+                        latestResume.complete(Unit)
+                    }
+                }
             }
             second.await()
             runCurrent()
@@ -1338,6 +1554,12 @@ class MusicLibraryTest {
         override fun hasAudioReadPermission(): Boolean = true
         override fun canReadTree(treeUri: Uri): Boolean = true
         override fun currentTimeMillis(): Long = 1_234L
+        var onStats: () -> Unit = {}
+        override fun playStatsSnapshot(songIds: Collection<String>): PlayStatsSnapshot {
+            val frozen = PlayStatsSnapshot.from(emptyMap())
+            onStats()
+            return frozen
+        }
         override fun playStats(songId: String): PlayStats = PlayStats(0, 0)
         override fun clearTransientCache() = Unit
         override fun pruneAlbumArtCache(songs: List<Song>) = Unit

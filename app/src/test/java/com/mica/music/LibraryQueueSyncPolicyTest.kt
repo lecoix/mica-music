@@ -1,5 +1,7 @@
 package com.mica.music
 
+import com.mica.music.playback.LibraryQueueSyncPlan
+import com.mica.music.playback.LibraryQueueSyncPolicy
 import com.mica.music.testutil.SongFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

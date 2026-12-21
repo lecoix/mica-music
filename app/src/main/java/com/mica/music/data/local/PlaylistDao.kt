@@ -202,7 +202,9 @@ interface PlaylistDao {
         val removals = songIds.asSequence().filter(String::isNotBlank).distinct().toList()
         if (removals.isEmpty()) return
         val removalSet = removals.toHashSet()
-        getPlaylistIdsContainingAny(removals).forEach { playlistId ->
+        val affected = linkedSetOf<String>()
+        for (batch in removals.chunked(500)) affected += getPlaylistIdsContainingAny(batch)
+        affected.forEach { playlistId ->
             val remaining = getSongsForPlaylist(playlistId)
                 .asSequence()
                 .filterNot { it.songId in removalSet }
@@ -211,7 +213,7 @@ interface PlaylistDao {
             deleteSongs(playlistId)
             if (remaining.isNotEmpty()) insertSongs(remaining)
         }
-        clearCoverSongs(removals)
+        for (batch in removals.chunked(500)) clearCoverSongs(batch)
     }
 }
 

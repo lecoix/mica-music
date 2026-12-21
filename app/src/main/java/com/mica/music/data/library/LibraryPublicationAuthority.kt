@@ -41,6 +41,7 @@ internal class LibraryPublicationAuthority(
         token: LibraryOperationToken,
         expectedCatalogRevision: Long? = null,
         expectedPresentationRevision: Long? = null,
+        reconcileAttributes: (() -> Boolean)? = null,
         storeBlock: suspend () -> T,
         publishBlock: (T) -> Unit,
     ): T? {
@@ -51,7 +52,8 @@ internal class LibraryPublicationAuthority(
                 if (!backing.isCurrentOperationToken(token)) return@withLock null
                 if (
                     expectedCatalogRevision != null &&
-                    backing.catalogRevision != expectedCatalogRevision
+                    backing.catalogRevision != expectedCatalogRevision &&
+                    reconcileAttributes?.invoke() != true
                 ) return@withLock null
                 if (
                     expectedPresentationRevision != null &&
@@ -77,6 +79,7 @@ internal class LibraryPublicationAuthority(
         token: LibraryOperationToken,
         expectedCatalogRevision: Long? = null,
         expectedPresentationRevision: Long? = null,
+        reconcileAttributes: (() -> Boolean)? = null,
         changeSetForRevision: (Long) -> LibraryChangeSet,
         storeBlock: suspend (LibraryChangeSet) -> T,
         publishBlock: (T, LibraryChangeSet) -> Unit,
@@ -93,7 +96,8 @@ internal class LibraryPublicationAuthority(
                 if (!backing.isCurrentOperationToken(token)) return@withLock null
                 if (
                     expectedCatalogRevision != null &&
-                    backing.catalogRevision != expectedCatalogRevision
+                    backing.catalogRevision != expectedCatalogRevision &&
+                    reconcileAttributes?.invoke() != true
                 ) return@withLock null
                 if (
                     expectedPresentationRevision != null &&

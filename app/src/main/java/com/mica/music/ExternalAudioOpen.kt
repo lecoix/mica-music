@@ -13,6 +13,7 @@ import com.mica.music.data.SongSource
 import com.mica.music.data.TransientPlaybackCatalog
 import com.mica.music.data.scanner.AlbumArtCache
 import com.mica.music.data.scanner.AudioMetadataProbe
+import com.mica.music.data.scanner.AudioMetadataProbeArtifactPolicy
 import com.mica.music.data.scanner.CoverColorExtractor
 import com.mica.music.data.scanner.TrackDraft
 import java.security.MessageDigest
@@ -37,6 +38,11 @@ internal class ExternalAudioOpenGenerationGate {
 
     fun isCurrent(generation: Long): Boolean = generation == latestGeneration
 
+    fun storeIfCurrent(generation: Long, write: () -> String): String? = synchronized(this) {
+        if (isCurrent(generation)) write() else null
+    }
+
+    @Synchronized
     fun commitResolvedIfCurrent(
         generation: Long,
         resolvedSong: Song?,
@@ -140,6 +146,7 @@ internal object ExternalAudioSongResolver {
         request: ExternalAudioOpenRequest,
         librarySongs: List<Song>,
         transientCatalog: TransientPlaybackCatalog? = null,
+        storeArtwork: (() -> String) -> String? = { it() },
     ): Song? {
         val uriText = request.uri.toString()
         val existing = librarySongs.firstOrNull { it.mediaUri == uriText }
@@ -187,6 +194,8 @@ internal object ExternalAudioSongResolver {
                 context = context,
                 draft = draft,
                 cachedSong = existing,
+                // Do not let a speculative external open populate the scanner thumbnail cache.
+                artifactPolicy = AudioMetadataProbeArtifactPolicy.READ_ONLY_CANONICAL,
             ).song
         }.getOrNull()
         val baseSong = probed ?: existing ?: return null
@@ -198,9 +207,18 @@ internal object ExternalAudioSongResolver {
                 totalListenSeconds = 0L,
                 lastPlayedAtMs = 0L,
             )
-        val transientSong = materializeExternalManagedArtwork(context, transientBase)
-            ?.let { transientBase.copy(albumArtUri = it) }
-            ?: transientBase
+        var color = transientBase.coverColorArgb
+        val artwork = materializeExternalManagedArtwork(
+            context, transientBase, storeArtwork = storeArtwork,
+            readEmbeddedBytes = { ctx, song ->
+                AudioMetadataProbe.readEmbeddedArtworkBytes(ctx, song)?.also { bytes ->
+                    color = runCatching { CoverColorExtractor.fromBytes(bytes) }.getOrNull() ?: color
+                }
+            },
+        )
+        val transientSong = if (artwork == null) transientBase else {
+            transientBase.copy(albumArtUri = artwork, coverColorArgb = color)
+        }
         return transientCatalog?.replace(transientSong) ?: transientSong
     }
 
@@ -212,22 +230,19 @@ internal object ExternalAudioSongResolver {
     internal fun materializeExternalManagedArtwork(
         context: Context,
         song: Song,
+        storeArtwork: (() -> String) -> String? = { it() },
         readEmbeddedBytes: (Context, Song) -> ByteArray? = AudioMetadataProbe::readEmbeddedArtworkBytes,
     ): String? {
-        val currentUri = song.albumArtUri ?: return null
-        val managed = AlbumArtCache.parseManagedArtworkUri(context, currentUri) ?: return null
-        if (AlbumArtCache.hasResidentOriginalArtwork(context, currentUri)) {
-            return AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
-        }
+        val currentUri = song.albumArtUri
+        val managed = currentUri?.let { AlbumArtCache.parseManagedArtworkUri(context, it) }
+        val cachedUri = managed?.let { AlbumArtCache.buildManagedArtworkUri(context, song.id, it.contentKey) }
+        if (cachedUri != null && AlbumArtCache.hasResidentOriginalArtwork(context, cachedUri)) return cachedUri
+
         val bytes = runCatching { readEmbeddedBytes(context, song) }.getOrNull()
-        if (bytes != null && bytes.isNotEmpty()) {
-            return runCatching {
-                AlbumArtCache.storeManagedArtwork(context, song.id, bytes)
-            }.getOrElse {
-                AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
-            }
-        }
-        return AlbumArtCache.buildManagedArtworkUri(context, song.id, managed.contentKey)
+        if (bytes == null || bytes.isEmpty()) return cachedUri
+        return runCatching {
+            storeArtwork { AlbumArtCache.storeManagedArtwork(context, song.id, bytes) }
+        }.getOrElse { cachedUri }
     }
 
     private fun queryOpenableMetadata(context: Context, uri: Uri): OpenableMetadata {

@@ -878,7 +878,7 @@ class PlayerControllerBoundaryTest {
                 queueSongIds = queue.map { it.id },
                 currentIndex = 1,
                 positionMs = 42_000L,
-                repeatMode = Player.REPEAT_MODE_OFF,
+                repeatMode = Player.REPEAT_MODE_ALL,
                 shuffleEnabled = false,
                 playWhenReady = false,
                 qualityMode = AudioQualityMode.HIFI,
@@ -902,6 +902,9 @@ class PlayerControllerBoundaryTest {
                 mediaController.setMediaItems(capture(submittedItems), 1, 42_000L)
             }
             assertEquals(queue.map { it.id }, submittedItems.captured.map { it.mediaId })
+            verify(exactly = 1) { mediaController.prepare() }
+            verify(exactly = 1) { mediaController.repeatMode = Player.REPEAT_MODE_ALL }
+            verify(exactly = 0) { mediaController.play() }
             assertEquals(42_000, controller.uiPositionMs())
         } finally {
             controller.release()
@@ -981,6 +984,7 @@ class PlayerControllerBoundaryTest {
         every { mediaController.currentMediaItem } returns restoredItem
         every { mediaController.currentMediaItemIndex } returns 0
         every { mediaController.mediaItemCount } returns queue.size
+        every { mediaController.getMediaItemAt(any()) } answers { SongMediaItemCodec.encode(queue[firstArg()]) }
         every { mediaController.currentPosition } answers { playerPositionMs }
         every { mediaController.duration } returns 60_000L
 

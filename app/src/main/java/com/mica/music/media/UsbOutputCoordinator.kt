@@ -80,7 +80,7 @@ internal interface UsbOutputPlaybackPort {
         binding: UsbHybridPlaybackBinding,
         handoff: PlaybackStackHandoff?,
         reason: String,
-    )
+    ): Boolean
     fun restorePlaybackIntent(playWhenReady: Boolean)
 }
 
@@ -438,7 +438,8 @@ internal class DefaultUsbOutputCoordinator(
         val before = state
         val reduction = UsbOutputStateMachine.reduce(before, event)
         state = reduction.state
-        publishOutputStatus()
+        // SharedActive is the reducer's destination. It is not observable until the player exists.
+        publishOutputStatus(buildingShared = UsbOutputEffect.BuildSharedPlayer in reduction.effects)
         if (before.generation != state.generation || before.phase != state.phase) invalidateOperation()
         DiagnosticLog.event(
             "UsbOutputState",
@@ -456,10 +457,10 @@ internal class DefaultUsbOutputCoordinator(
         }
     }
 
-    private fun publishOutputStatus() {
+    private fun publishOutputStatus(buildingShared: Boolean = false) {
         val phase = state.phase
         outputStatusPublisher.publish(
-            availability = phase.toPlaybackOutputAvailability(),
+            availability = if (buildingShared) PlaybackOutputAvailability.SWITCHING else phase.toPlaybackOutputAvailability(),
             pendingPlayIntent = state.frozenIntent?.playWhenReady ?: playback.currentPlayWhenReady(),
             failureMessage = (phase as? UsbOutputPhase.Failed)?.message,
         )
@@ -669,10 +670,9 @@ internal class DefaultUsbOutputCoordinator(
         }
         if (closed || owner.currentEpoch() != epoch || state.generation != current.generation || state.phase != UsbOutputPhase.ExclusiveOpening) return
         ownerEpoch = epoch
-        playback.rebuildExclusive(
-            current.desiredMode,
+        buildExclusivePlayer(
+            current,
             UsbHybridPlaybackBinding(owner, effects, epoch),
-            outputHandoff,
             "usb-state-open:$switchReason",
         )
     }
@@ -710,12 +710,28 @@ internal class DefaultUsbOutputCoordinator(
             )
             return
         }
-        playback.rebuildExclusive(
-            current.desiredMode,
+        buildExclusivePlayer(
+            current,
             UsbHybridPlaybackBinding(owner, effects, activeOwnerEpoch),
-            outputHandoff,
             "usb-state-retarget:$switchReason",
         )
+    }
+
+    private fun buildExclusivePlayer(current: UsbOutputState, binding: UsbHybridPlaybackBinding, reason: String) {
+        val built = try {
+            playback.rebuildExclusive(current.desiredMode, binding, outputHandoff, reason)
+        } catch (error: Exception) {
+            DiagnosticLog.important("UsbOutputState", "exclusive player build failed", error)
+            false
+        }
+        if (closed || state.generation != current.generation || state.phase != UsbOutputPhase.ExclusiveOpening ||
+            ownerEpoch != binding.epoch
+        ) return
+        if (!built) {
+            dispatch(UsbOutputEvent.ExclusiveOpenFailed(
+                current.generation, "EXCLUSIVE_STACK_BUILD_FAILED", "USB 独占输出初始化失败，请重试",
+            ))
+        }
     }
 
     private fun closeExclusiveForState(): Boolean {
@@ -764,8 +780,11 @@ internal class DefaultUsbOutputCoordinator(
             DiagnosticLog.important("UsbOutputState", "shared-player build threw error=${error.message}", error)
             false
         }
+        if (closed || state.generation != currentGeneration || state.phase != UsbOutputPhase.SharedActive) return
         ownerEpoch = null
-        if (!built && !playback.hasPlaybackStack()) {
+        if (built || playback.isSharedOutputActive() && playback.hasPlaybackStack()) {
+            publishOutputStatus()
+        } else {
             dispatch(
                 UsbOutputEvent.SharedBuildFailed(
                     generation = currentGeneration,

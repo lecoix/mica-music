@@ -104,7 +104,7 @@ interface SongDao {
         removeIds: List<String>,
         orderedSongIds: List<String>,
     ) {
-        if (removeIds.isNotEmpty()) deleteByIds(removeIds)
+        for (batch in removeIds.chunked(500)) deleteByIds(batch)
         if (entities.isNotEmpty()) insertAll(entities)
         updateQueueOrders(orderedSongIds)
     }
