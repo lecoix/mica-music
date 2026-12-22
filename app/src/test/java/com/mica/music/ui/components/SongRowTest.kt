@@ -42,7 +42,7 @@ class SongRowTest {
 
     @Test
     fun subtitleKeepsExistingDefaults() {
-        assertEquals("Artist · Album · 2 次播放", songSubtitle(song, SongListInfoVisibility()))
+        assertEquals("Artist · Album · 2 plays", songSubtitle(song, SongListInfoVisibility()))
     }
 
     @Test

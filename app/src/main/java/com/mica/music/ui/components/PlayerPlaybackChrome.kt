@@ -24,9 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
+import com.mica.music.R
 import com.mica.music.playback.PlaybackSurfaceState
 import com.mica.music.data.PlaybackQueueMode
 import com.mica.music.data.PlayerControlButton
@@ -204,7 +206,7 @@ internal fun PlayerPlaybackControlsSection(
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,
-                        contentDescription = "上一首",
+                        contentDescription = stringResource(R.string.cd_previous_track),
                         tint = colors.primary,
                         modifier = Modifier.size(HifiSize.iconXl * visualScale),
                     )
@@ -222,7 +224,7 @@ internal fun PlayerPlaybackControlsSection(
                 ) {
                     Icon(
                         Icons.Default.SkipNext,
-                        contentDescription = "下一首",
+                        contentDescription = stringResource(R.string.cd_next_track),
                         tint = colors.primary,
                         modifier = Modifier.size(HifiSize.iconXl * visualScale),
                     )
@@ -239,7 +241,7 @@ internal fun PlayerPlaybackControlsSection(
                 ) {
                     Icon(
                         imageVector = playbackQueueModeIcon(mode),
-                        contentDescription = playbackQueueModeDescription(mode),
+                        contentDescription = stringResource(playbackQueueModeDescriptionRes(mode)),
                         tint = if (modeActive) colors.primary else colors.secondary,
                         modifier = Modifier.size(HifiSize.iconLg * visualScale),
                     )
@@ -250,7 +252,7 @@ internal fun PlayerPlaybackControlsSection(
                 ) {
                     Icon(
                         imageVector = MicaPlaybackIcons.queueMusic19,
-                        contentDescription = "播放列表",
+                        contentDescription = stringResource(R.string.cd_playback_queue),
                         tint = colors.secondary,
                         modifier = Modifier.size(HifiSize.iconLg * visualScale),
                     )
@@ -296,7 +298,7 @@ internal fun PlayerPlaybackControlsSection(
                     ) {
                         Icon(
                             imageVector = playbackQueueModeIcon(mode),
-                            contentDescription = playbackQueueModeDescription(mode),
+                            contentDescription = stringResource(playbackQueueModeDescriptionRes(mode)),
                             tint = if (modeActive) colors.primary else colors.secondary,
                             modifier = Modifier.size(HifiSize.iconLg * visualScale),
                         )
@@ -309,7 +311,7 @@ internal fun PlayerPlaybackControlsSection(
                     ) {
                         Icon(
                             Icons.Default.SkipPrevious,
-                            contentDescription = "上一首",
+                            contentDescription = stringResource(R.string.cd_previous_track),
                             tint = colors.primary,
                             modifier = Modifier.size(HifiSize.iconXl * visualScale),
                         )
@@ -332,7 +334,7 @@ internal fun PlayerPlaybackControlsSection(
                     ) {
                         Icon(
                             Icons.Default.SkipNext,
-                            contentDescription = "下一首",
+                            contentDescription = stringResource(R.string.cd_next_track),
                             tint = colors.primary,
                             modifier = Modifier.size(HifiSize.iconXl * visualScale),
                         )
@@ -345,7 +347,7 @@ internal fun PlayerPlaybackControlsSection(
                     ) {
                         Icon(
                             imageVector = MicaPlaybackIcons.queueMusic19,
-                            contentDescription = "播放列表",
+                            contentDescription = stringResource(R.string.cd_playback_queue),
                             tint = colors.secondary,
                             modifier = Modifier.size(HifiSize.iconLg * visualScale),
                         )
@@ -375,7 +377,7 @@ internal fun PlayerPlaybackControlsSection(
             ) {
                 Icon(
                     imageVector = playbackQueueModeIcon(mode),
-                    contentDescription = playbackQueueModeDescription(mode),
+                    contentDescription = stringResource(playbackQueueModeDescriptionRes(mode)),
                     tint = if (modeActive) colors.primary else colors.secondary,
                     modifier = Modifier.size(HifiSize.iconLg * visualScale),
                 )
@@ -393,7 +395,7 @@ internal fun PlayerPlaybackControlsSection(
             ) {
                 Icon(
                     Icons.Default.SkipPrevious,
-                    contentDescription = "上一首",
+                    contentDescription = stringResource(R.string.cd_previous_track),
                     tint = colors.primary,
                     modifier = Modifier.size(HifiSize.iconXl * visualScale),
                 )
@@ -425,7 +427,7 @@ internal fun PlayerPlaybackControlsSection(
             ) {
                 Icon(
                     Icons.Default.SkipNext,
-                    contentDescription = "下一首",
+                    contentDescription = stringResource(R.string.cd_next_track),
                     tint = colors.primary,
                     modifier = Modifier.size(HifiSize.iconXl * visualScale),
                 )
@@ -443,7 +445,7 @@ internal fun PlayerPlaybackControlsSection(
             ) {
                 Icon(
                     imageVector = MicaPlaybackIcons.queueMusic19,
-                    contentDescription = "播放列表",
+                    contentDescription = stringResource(R.string.cd_playback_queue),
                     tint = colors.secondary,
                     modifier = Modifier.size(HifiSize.iconLg * visualScale),
                 )
@@ -474,11 +476,11 @@ private fun playbackQueueModeIcon(mode: PlaybackQueueMode) = when (mode) {
     PlaybackQueueMode.SHUFFLE -> Icons.Outlined.Shuffle
 }
 
-private fun playbackQueueModeDescription(mode: PlaybackQueueMode) = when (mode) {
-    PlaybackQueueMode.OFF -> "顺序播放"
-    PlaybackQueueMode.REPEAT_ALL -> "列表循环"
-    PlaybackQueueMode.REPEAT_ONE -> "单曲循环"
-    PlaybackQueueMode.SHUFFLE -> "随机播放"
+private fun playbackQueueModeDescriptionRes(mode: PlaybackQueueMode): Int = when (mode) {
+    PlaybackQueueMode.OFF -> R.string.queue_mode_sequential
+    PlaybackQueueMode.REPEAT_ALL -> R.string.queue_mode_repeat_all
+    PlaybackQueueMode.REPEAT_ONE -> R.string.queue_mode_repeat_one
+    PlaybackQueueMode.SHUFFLE -> R.string.queue_mode_shuffle
 }
 
 internal fun formatPlaybackTime(seconds: Int): String =

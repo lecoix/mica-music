@@ -48,8 +48,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.imaging.CoverDecodeTarget
 import com.mica.music.data.AlbumBrowseKey
 import com.mica.music.data.ArtistNames
@@ -85,10 +89,10 @@ fun SongActionMenuSheet(
     onAlbumClick: (AlbumBrowseKey) -> Unit,
     fromPlaylistId: String? = null,
     showSleepTimer: Boolean = false,
-    sleepTimerLabel: String = "睡眠定时",
+    sleepTimerLabel: String = stringResource(R.string.sleep_timer_menu_title),
     onSleepTimerClick: (() -> Unit)? = null,
     showPlaybackTuning: Boolean = false,
-    playbackTuningLabel: String = "速度 / 音高",
+    playbackTuningLabel: String = stringResource(R.string.tuning_title),
     onPlaybackTuningClick: (() -> Unit)? = null,
     showLyricsOffset: Boolean = false,
     showLibraryActions: Boolean = true,
@@ -105,7 +109,7 @@ fun SongActionMenuSheet(
             onDismiss = onDismiss,
             containerColor = sheetBackground,
             scrimColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.28f),
-            paneTitle = "歌曲操作",
+            paneTitle = stringResource(R.string.song_menu_pane_title),
         ) {
             LandscapeSongActionMenu(
                 song = song,
@@ -149,12 +153,12 @@ fun SongActionMenuSheet(
             if (showLibraryActions) {
             SongMenuItem(
                 icon = Icons.Outlined.PlaylistAdd,
-                label = "添加到歌单",
+                label = stringResource(R.string.song_menu_add_to_playlist),
                 onClick = { onAction(SongMenuAction.AddToPlaylist) },
             )
             SongMenuItem(
                 icon = Icons.Outlined.SkipNext,
-                label = "下一首播放",
+                label = stringResource(R.string.song_menu_play_next),
                 onClick = { onAction(SongMenuAction.PlayNext) },
             )
             if (showSleepTimer && onSleepTimerClick != null) {
@@ -174,38 +178,38 @@ fun SongActionMenuSheet(
             if (showLyricsOffset) {
                 SongMenuItem(
                     icon = Icons.Outlined.Tune,
-                    label = "歌词偏移",
+                    label = stringResource(R.string.song_menu_lyrics_offset),
                     onClick = { onAction(SongMenuAction.LyricsOffset) },
                 )
             }
             SongMenuItem(
                 icon = Icons.Outlined.Share,
-                label = "分享",
+                label = stringResource(R.string.song_menu_share),
                 onClick = { onAction(SongMenuAction.Share) },
             )
             if (showFileActions) {
                 SongMenuItem(
                     icon = Icons.Outlined.Edit,
-                    label = "使用Lyrico编辑音乐标签",
+                    label = stringResource(R.string.song_menu_edit_tags_lyrico),
                     onClick = { onAction(SongMenuAction.EditTags) },
                 )
             }
             SongMenuItem(
                 icon = Icons.Outlined.Info,
-                label = "歌曲信息",
+                label = stringResource(R.string.song_menu_track_info),
                 onClick = { onAction(SongMenuAction.SongInfo) },
             )
             if (fromPlaylistId != null) {
                 SongMenuItem(
                     icon = Icons.Outlined.PlaylistRemove,
-                    label = "从此歌单中移除",
+                    label = stringResource(R.string.song_menu_remove_from_playlist),
                     onClick = { onAction(SongMenuAction.RemoveFromPlaylist) },
                 )
             }
             if (showFileActions) {
                 SongMenuItem(
                     icon = Icons.Outlined.Delete,
-                    label = "删除音乐",
+                    label = stringResource(R.string.song_menu_delete_track),
                     tint = MicaTheme.colors.like,
                     onClick = { onAction(SongMenuAction.Delete) },
                 )
@@ -222,7 +226,7 @@ internal fun SongMenuHeader(
     onAlbumClick: (AlbumBrowseKey) -> Unit,
 ) {
     val artistDisplay = ArtistNames.normalizeDisplay(song.artist)
-    val albumDisplay = song.album.ifBlank { "未知专辑" }
+    val albumDisplay = song.album.ifBlank { stringResource(R.string.unknown_album) }
 
     Row(
         modifier = Modifier
@@ -329,7 +333,7 @@ private fun LandscapeSongActionMenu(
 ) {
     val entries = buildList {
         if (!showLibraryActions) {
-            add(LandscapeSongMenuEntry(Icons.Outlined.Share, "分享") {
+            add(LandscapeSongMenuEntry(Icons.Outlined.Share, stringResource(R.string.song_menu_share)) {
                 onAction(SongMenuAction.Share)
             })
             if (showSleepTimer && onSleepTimerClick != null) {
@@ -339,16 +343,16 @@ private fun LandscapeSongActionMenu(
                 add(LandscapeSongMenuEntry(Icons.Outlined.Speed, playbackTuningLabel, onClick = onPlaybackTuningClick))
             }
             if (showLyricsOffset) {
-                add(LandscapeSongMenuEntry(Icons.Outlined.Tune, "歌词偏移") {
+                add(LandscapeSongMenuEntry(Icons.Outlined.Tune, stringResource(R.string.song_menu_lyrics_offset)) {
                     onAction(SongMenuAction.LyricsOffset)
                 })
             }
         }
         if (showLibraryActions) {
-        add(LandscapeSongMenuEntry(Icons.Outlined.PlaylistAdd, "添加到歌单") {
+        add(LandscapeSongMenuEntry(Icons.Outlined.PlaylistAdd, stringResource(R.string.song_menu_add_to_playlist)) {
             onAction(SongMenuAction.AddToPlaylist)
         })
-        add(LandscapeSongMenuEntry(Icons.Outlined.SkipNext, "下一首播放") {
+        add(LandscapeSongMenuEntry(Icons.Outlined.SkipNext, stringResource(R.string.song_menu_play_next)) {
             onAction(SongMenuAction.PlayNext)
         })
         if (showSleepTimer && onSleepTimerClick != null) {
@@ -358,28 +362,28 @@ private fun LandscapeSongActionMenu(
             add(LandscapeSongMenuEntry(Icons.Outlined.Speed, playbackTuningLabel, onClick = onPlaybackTuningClick))
         }
         if (showLyricsOffset) {
-            add(LandscapeSongMenuEntry(Icons.Outlined.Tune, "歌词偏移") {
+            add(LandscapeSongMenuEntry(Icons.Outlined.Tune, stringResource(R.string.song_menu_lyrics_offset)) {
                 onAction(SongMenuAction.LyricsOffset)
             })
         }
-        add(LandscapeSongMenuEntry(Icons.Outlined.Share, "分享") {
+        add(LandscapeSongMenuEntry(Icons.Outlined.Share, stringResource(R.string.song_menu_share)) {
             onAction(SongMenuAction.Share)
         })
         if (showFileActions) {
-            add(LandscapeSongMenuEntry(Icons.Outlined.Edit, "使用 Lyrico 编辑音乐标签") {
+            add(LandscapeSongMenuEntry(Icons.Outlined.Edit, stringResource(R.string.song_menu_edit_tags_lyrico)) {
                 onAction(SongMenuAction.EditTags)
             })
         }
-        add(LandscapeSongMenuEntry(Icons.Outlined.Info, "歌曲信息") {
+        add(LandscapeSongMenuEntry(Icons.Outlined.Info, stringResource(R.string.song_menu_track_info)) {
             onAction(SongMenuAction.SongInfo)
         })
         if (fromPlaylistId != null) {
-            add(LandscapeSongMenuEntry(Icons.Outlined.PlaylistRemove, "从此歌单中移除") {
+            add(LandscapeSongMenuEntry(Icons.Outlined.PlaylistRemove, stringResource(R.string.song_menu_remove_from_playlist)) {
                 onAction(SongMenuAction.RemoveFromPlaylist)
             })
         }
         if (showFileActions) {
-            add(LandscapeSongMenuEntry(Icons.Outlined.Delete, "删除音乐", MicaTheme.colors.like) {
+            add(LandscapeSongMenuEntry(Icons.Outlined.Delete, stringResource(R.string.song_menu_delete_track), MicaTheme.colors.like) {
                 onAction(SongMenuAction.Delete)
             })
         }
@@ -401,7 +405,7 @@ private fun LandscapeSongActionMenu(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "关闭菜单",
+                    contentDescription = stringResource(R.string.song_menu_close_cd),
                     tint = MicaTheme.colors.textSecondary,
                 )
             }
@@ -466,6 +470,7 @@ fun AddToPlaylistSheet(
     landscape: Boolean = false,
 ) {
     if (songs.isEmpty()) return
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = MicaTheme.colors.isDark
     val sheetBackground = if (isDark) HifiPalette.MicaFogDarkEnd else HifiPalette.MicaFogStart
@@ -477,7 +482,7 @@ fun AddToPlaylistSheet(
     val songIds = songs.map { it.id }
     val subtitle = when (songs.size) {
         1 -> songs.first().title
-        else -> "已选 ${songs.size} 首"
+        else -> pluralStringResource(R.plurals.selected_track_count, songs.size, songs.size)
     }
     fun addToPlaylist(playlistId: String, playlistName: String) {
         scope.launch {
@@ -488,9 +493,14 @@ fun AddToPlaylistSheet(
                 playlistStore.addSongsToPlaylist(playlistId, songIds)
             }
             val message = if (songs.size == 1) {
-                "已添加到「$playlistName」"
+                context.getString(R.string.playlist_added_single, playlistName)
             } else {
-                "已将 ${songs.size} 首添加到「$playlistName」"
+                context.resources.getQuantityString(
+                    R.plurals.playlist_added_multiple,
+                    songs.size,
+                    songs.size,
+                    playlistName,
+                )
             }
             onCreated(message)
             onDismiss()
@@ -500,9 +510,9 @@ fun AddToPlaylistSheet(
     if (showCreate) {
         MicaTextInputDialog(
             visible = true,
-            title = "新建歌单",
-            hint = "歌单名称",
-            confirmLabel = "创建并添加",
+            title = stringResource(R.string.drawer_item_new_playlist),
+            hint = stringResource(R.string.playlist_name_hint),
+            confirmLabel = stringResource(R.string.playlist_create_and_add),
             saving = creatingPlaylist,
             errorMessage = createError,
             onConfirm = { name ->
@@ -512,12 +522,19 @@ fun AddToPlaylistSheet(
                     scope.launch {
                         try {
                             val playlist = playlistStore.createPlaylist(name, songIds)
-                            onCreated("已将 ${playlist.songIds.size} 首添加到「${playlist.name}」")
+                            onCreated(
+                                context.resources.getQuantityString(
+                                    R.plurals.playlist_added_multiple,
+                                    playlist.songIds.size,
+                                    playlist.songIds.size,
+                                    playlist.name,
+                                ),
+                            )
                             onDismiss()
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
-                            createError = "创建歌单失败，请重试"
+                            createError = context.getString(R.string.playlist_create_failed)
                         } finally {
                             creatingPlaylist = false
                         }
@@ -548,7 +565,7 @@ fun AddToPlaylistSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "添加到歌单",
+                            text = stringResource(R.string.song_menu_add_to_playlist),
                             style = MicaTheme.typography.titleMd,
                             color = MicaTheme.colors.textPrimary,
                         )
@@ -563,7 +580,7 @@ fun AddToPlaylistSheet(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "关闭歌单选择",
+                            contentDescription = stringResource(R.string.playlist_picker_close_cd),
                             tint = MicaTheme.colors.textSecondary,
                         )
                     }
@@ -571,7 +588,7 @@ fun AddToPlaylistSheet(
                 HorizontalDivider(color = MicaTheme.colors.divider)
             } else {
                 Text(
-                    text = "添加到歌单",
+                    text = stringResource(R.string.song_menu_add_to_playlist),
                     style = MicaTheme.typography.titleMd,
                     color = MicaTheme.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.sm),
@@ -587,12 +604,12 @@ fun AddToPlaylistSheet(
             }
             SongMenuItem(
                 icon = Icons.Outlined.Add,
-                label = "新建歌单",
+                label = stringResource(R.string.drawer_item_new_playlist),
                 onClick = { showCreate = true },
             )
             if (playlists.isEmpty()) {
                 Text(
-                    text = "暂无歌单，请新建",
+                    text = stringResource(R.string.playlist_picker_empty),
                     style = MicaTheme.typography.bodyMd,
                     color = MicaTheme.colors.textTertiary,
                     modifier = Modifier.padding(HifiSpacing.lg),
@@ -617,7 +634,7 @@ fun AddToPlaylistSheet(
             onDismiss = onDismiss,
             containerColor = sheetBackground,
             scrimColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.28f),
-            paneTitle = "添加到歌单",
+            paneTitle = stringResource(R.string.song_menu_add_to_playlist),
             content = content,
         )
     } else {
@@ -651,7 +668,7 @@ private fun PlaylistPickRow(
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = "${playlist.songIds.size} 首",
+            text = pluralStringResource(R.plurals.track_count_short, playlist.songIds.size, playlist.songIds.size),
             style = MicaTheme.typography.monoSm,
             color = MicaTheme.colors.textTertiary,
         )

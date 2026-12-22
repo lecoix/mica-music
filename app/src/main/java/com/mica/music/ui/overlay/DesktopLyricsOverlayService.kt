@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -304,7 +305,7 @@ class DesktopLyricsOverlayService : Service() {
                 setImageResource(com.mica.music.R.drawable.ic_desktop_lock)
                 setColorFilter(AndroidColor.WHITE)
                 setBackgroundColor(AndroidColor.TRANSPARENT)
-                contentDescription = "锁定桌面歌词"
+                contentDescription = getString(com.mica.music.R.string.external_lyrics_action_lock)
                 setOnClickListener { setDesktopLocked(true) }
             },
             LinearLayout.LayoutParams(dp(40), dp(40)),
@@ -601,10 +602,11 @@ private fun ExternalInterludeDots(
     motionEnabled: Boolean,
 ) {
     val em = with(LocalDensity.current) { fontSizeSp.sp.toDp() }
+    val interludeCd = stringResource(com.mica.music.R.string.cd_lyrics_interlude)
     Box(
         Modifier
             .size(width = em * 2.1f, height = em * 1.4f)
-            .semantics { contentDescription = "间奏" }
+            .semantics { contentDescription = interludeCd }
             .drawWithCache {
                 val brush = externalLyricsBrush(style, size, style.opacityFraction)
                 val diameter = size.width / 4.2f

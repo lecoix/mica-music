@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
+import com.mica.music.R
 import com.mica.music.data.FastScrollIndex
 import com.mica.music.data.LibraryFastScrollIndex
 import com.mica.music.data.MusicLibrary
@@ -583,10 +585,13 @@ internal fun SongZoomSceneItem(
     val subtitleVisibleWidth = lerp(lowerScene.subtitleVisibleWidth, upperScene.subtitleVisibleWidth).coerceAtLeast(1f)
     val accentAlpha = lerp(lowerScene.accentAlpha, upperScene.accentAlpha).coerceIn(0f, 1f)
     val rightAccessoryAlpha = lerp(lowerScene.rightAccessoryAlpha, upperScene.rightAccessoryAlpha).coerceIn(0f, 1f)
+    val resources = LocalContext.current.resources
     val subtitle = if (selectionMode && selected && upperPreset.gridTile && p > 0.5f) {
-        "已选择"
+        stringResource(R.string.song_selected_label)
     } else {
-        songSubtitle(song, infoVisibility)
+        songSubtitle(song, infoVisibility) { count ->
+            resources.getQuantityString(R.plurals.song_play_count, count, count)
+        }
     }
     val qualityBadge = songQualityBadgeLabel(song, infoVisibility)
         .takeUnless { selectionMode && selected && upperPreset.gridTile && p > 0.5f }

@@ -11,12 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -29,11 +31,12 @@ fun SharpPlayPauseButton(
     color: Color = Color.White,
 ) {
     val touchSize = maxOf(size, 48.dp)
+    val playPauseCd = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play)
     Box(
         modifier = modifier
             .size(touchSize)
             .semantics {
-                contentDescription = if (isPlaying) "暂停" else "播放"
+                contentDescription = playPauseCd
                 role = Role.Button
             }
             .combinedClickable(

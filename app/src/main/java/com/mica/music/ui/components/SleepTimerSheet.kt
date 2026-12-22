@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import com.mica.music.R
 import com.mica.music.playback.SleepTimerController
 import com.mica.music.data.preferences.SleepTimerPreferences
 import com.mica.music.ui.theme.HifiPalette
@@ -103,7 +105,7 @@ fun SleepTimerSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "睡眠定时",
+                        text = stringResource(R.string.sleep_timer_menu_title),
                         style = MicaTheme.typography.titleMd,
                         color = MicaTheme.colors.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -111,7 +113,7 @@ fun SleepTimerSheet(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "关闭睡眠定时",
+                            contentDescription = stringResource(R.string.sleep_timer_close_cd),
                             tint = MicaTheme.colors.textSecondary,
                         )
                     }
@@ -119,20 +121,24 @@ fun SleepTimerSheet(
                 HorizontalDivider(color = MicaTheme.colors.divider)
             } else {
                 Text(
-                    text = "睡眠定时",
+                    text = stringResource(R.string.sleep_timer_menu_title),
                     style = MicaTheme.typography.titleMd,
                     color = MicaTheme.colors.textPrimary,
                 )
             }
             if (isActive && activeRemainingLabel != null) {
                 Text(
-                    text = if (waitingForTrackEnd) "已到设定时间，将在当前曲结束后停止" else "当前剩余 $activeRemainingLabel",
+                    text = if (waitingForTrackEnd) {
+                        stringResource(R.string.sleep_timer_waiting_track_end)
+                    } else {
+                        stringResource(R.string.sleep_timer_remaining_status, activeRemainingLabel)
+                    },
                     style = MicaTheme.typography.bodySm,
                     color = MicaTheme.colors.accent,
                 )
             } else {
                 Text(
-                    text = "滑动选择时长，最后 30 秒渐弱并自动暂停。",
+                    text = stringResource(R.string.sleep_timer_slider_hint),
                     style = MicaTheme.typography.bodySm,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -156,12 +162,12 @@ fun SleepTimerSheet(
                 SongSelectionCheckbox(selected = extendToTrackEnd)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "自动延长到当前曲结束",
+                        text = stringResource(R.string.sleep_timer_extend_title),
                         style = MicaTheme.typography.bodyMd,
                         color = MicaTheme.colors.textPrimary,
                     )
                     Text(
-                        text = "到点后不切断当前曲，仅在当前曲最后 30 秒渐弱。",
+                        text = stringResource(R.string.sleep_timer_extend_desc),
                         style = MicaTheme.typography.bodySm,
                         color = MicaTheme.colors.textSecondary,
                     )
@@ -169,7 +175,11 @@ fun SleepTimerSheet(
             }
 
             SleepTimerActionBar(
-                label = if (isActive) "更新定时" else "开始定时 ($selectedMinutes 分钟)",
+                label = if (isActive) {
+                    stringResource(R.string.sleep_timer_update_action)
+                } else {
+                    stringResource(R.string.sleep_timer_start_action, selectedMinutes)
+                },
                 backgroundColor = Color.Transparent,
                 labelColor = MicaTheme.colors.accent,
                 onClick = { onSelectMinutes(selectedMinutes, extendToTrackEnd) },
@@ -177,7 +187,7 @@ fun SleepTimerSheet(
 
             if (isActive) {
                 SleepTimerActionBar(
-                    label = "关闭定时",
+                    label = stringResource(R.string.sleep_timer_turn_off_action),
                     backgroundColor = MicaTheme.colors.like.copy(alpha = if (isDark) 0.18f else 0.12f),
                     labelColor = MicaTheme.colors.like,
                     onClick = {
@@ -194,7 +204,7 @@ fun SleepTimerSheet(
             onDismiss = onDismiss,
             containerColor = sheetBackground,
             scrimColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.28f),
-            paneTitle = "睡眠定时",
+            paneTitle = stringResource(R.string.sleep_timer_menu_title),
             content = content,
         )
     } else {
@@ -318,7 +328,7 @@ private fun SleepTimerMinuteWheel(
         }
 
         Text(
-            text = "分钟",
+            text = stringResource(R.string.sleep_timer_unit_minutes),
             style = MicaTheme.typography.bodyLg,
             color = MicaTheme.colors.textSecondary,
             modifier = Modifier

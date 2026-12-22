@@ -1,5 +1,5 @@
 # Auto-generated hardcoded Chinese literal baseline (path=count)
-# Total files: 111, Total literals: 1886
+# Total files: 88, Total literals: 1660
 com/mica/music/ExternalAudioOpen.kt=2
 com/mica/music/data/AppFontImporter.kt=7
 com/mica/music/data/AppHiResBadgeImporter.kt=5
@@ -30,29 +30,6 @@ com/mica/music/data/scanner/MediaStoreScanner.kt=5
 com/mica/music/data/scanner/MetadataProbe.kt=31
 com/mica/music/data/scanner/VideoCoverMatcher.kt=1
 com/mica/music/data/update/AppUpdate.kt=1
-com/mica/music/ui/components/BrowseGroupDisplaySheet.kt=31
-com/mica/music/ui/components/EmptyState.kt=19
-com/mica/music/ui/components/FolderBrowseModeSheet.kt=3
-com/mica/music/ui/components/HomeDrawer.kt=15
-com/mica/music/ui/components/LibrarySearchPanel.kt=2
-com/mica/music/ui/components/LyricsOffsetSheet.kt=8
-com/mica/music/ui/components/MicaDialogs.kt=3
-com/mica/music/ui/components/MicaSnackbarHost.kt=19
-com/mica/music/ui/components/MiniPlayer.kt=2
-com/mica/music/ui/components/PlaybackQueueSheet.kt=10
-com/mica/music/ui/components/PlaybackTuningSheet.kt=10
-com/mica/music/ui/components/PlayerPlaybackChrome.kt=13
-com/mica/music/ui/components/PlayerSidePanel.kt=1
-com/mica/music/ui/components/PlaylistSongListPanel.kt=1
-com/mica/music/ui/components/SharpPlayButton.kt=2
-com/mica/music/ui/components/SleepTimerSheet.kt=13
-com/mica/music/ui/components/SongActionMenuSheet.kt=38
-com/mica/music/ui/components/SongListPanel.kt=1
-com/mica/music/ui/components/SongRow.kt=2
-com/mica/music/ui/components/SongSortSheet.kt=28
-com/mica/music/ui/components/TextToggle.kt=2
-com/mica/music/ui/overlay/AndroidExternalLyricsOverlayControl.kt=1
-com/mica/music/ui/overlay/DesktopLyricsOverlayService.kt=2
 com/mica/music/ui/screens/AboutScreen.kt=40
 com/mica/music/ui/screens/CustomPlayerLowerPanel.kt=26
 com/mica/music/ui/screens/EqualizerScreen.kt=23

@@ -1,5 +1,6 @@
 package com.mica.music.ui.components
 
+import com.mica.music.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,23 +10,23 @@ class MicaSnackbarHostTest {
     fun scanSummaryUsesLibraryCompletionStyle() {
         assertEquals(
             MicaSnackbarKind.ScanComplete,
-            micaSnackbarKind("扫描完成，新增 12，更新 3"),
+            micaSnackbarKind("Scan complete: 12 added, 3 updated"),
         )
         assertEquals(
-            "曲库扫描完成" to "新增 12，更新 3",
-            micaSnackbarCopy("扫描完成，新增 12，更新 3"),
+            MicaSnackbarCopy(R.string.snackbar_title_scan_complete, "12 added, 3 updated"),
+            micaSnackbarCopy("Scan complete: 12 added, 3 updated"),
         )
     }
 
     @Test
     fun sleepTimerMessagesUseSleepTimerStyle() {
         assertEquals(
-            "睡眠定时已生效" to "将在 30 分钟后停止播放",
-            micaSnackbarCopy("将在 30 分钟后停止播放"),
+            MicaSnackbarCopy(R.string.snackbar_title_sleep_active, "Will stop playback in 30 min"),
+            micaSnackbarCopy("Will stop playback in 30 min"),
         )
         assertEquals(
-            "睡眠定时已结束" to "播放已暂停",
-            micaSnackbarCopy("睡眠定时已结束，播放已暂停"),
+            MicaSnackbarCopy(R.string.snackbar_title_sleep_ended, "Playback paused"),
+            micaSnackbarCopy("Sleep timer ended, Playback paused"),
         )
     }
 
@@ -33,7 +34,7 @@ class MicaSnackbarHostTest {
     fun failuresUseErrorStyle() {
         assertEquals(
             MicaSnackbarKind.Error,
-            micaSnackbarKind("无法分享此歌曲"),
+            micaSnackbarKind("Unable to share this track"),
         )
     }
 }

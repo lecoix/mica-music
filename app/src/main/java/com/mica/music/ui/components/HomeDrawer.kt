@@ -34,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.UserPlaylist
 import com.mica.music.data.PlaylistSidebarStyle
 import com.mica.music.ui.screens.home.HomeSection
@@ -85,35 +87,35 @@ fun HomeDrawerPanel(
     )
     val libraryItems = buildList {
             add(
-                DrawerItem("歌曲", Icons.Outlined.LibraryMusic, selectedSection == HomeSection.Songs) {
+                DrawerItem(stringResource(R.string.drawer_item_songs), Icons.Outlined.LibraryMusic, selectedSection == HomeSection.Songs) {
                     onSectionSelected(HomeSection.Songs)
                 },
             )
             add(
-                DrawerItem("艺术家", Icons.Outlined.Person, selectedSection == HomeSection.Artists) {
+                DrawerItem(stringResource(R.string.drawer_item_artists), Icons.Outlined.Person, selectedSection == HomeSection.Artists) {
                     onSectionSelected(HomeSection.Artists)
                 },
             )
             add(
-                DrawerItem("专辑", Icons.Outlined.Album, selectedSection == HomeSection.Albums) {
+                DrawerItem(stringResource(R.string.drawer_item_albums), Icons.Outlined.Album, selectedSection == HomeSection.Albums) {
                     onSectionSelected(HomeSection.Albums)
                 },
             )
             add(
-                DrawerItem("文件夹", Icons.Outlined.Folder, selectedSection == HomeSection.Folders) {
+                DrawerItem(stringResource(R.string.drawer_item_folders), Icons.Outlined.Folder, selectedSection == HomeSection.Folders) {
                     onSectionSelected(HomeSection.Folders)
                 },
             )
             if (remoteLibraryEnabled) {
                 add(
-                    DrawerItem("远程曲库", Icons.Outlined.Cloud, selectedSection == HomeSection.Remote) {
+                    DrawerItem(stringResource(R.string.drawer_item_remote), Icons.Outlined.Cloud, selectedSection == HomeSection.Remote) {
                         onSectionSelected(HomeSection.Remote)
                     },
                 )
             }
         } + if (playlistSidebarStyle == PlaylistSidebarStyle.OVERVIEW) {
         listOf(
-            DrawerItem("歌单", Icons.Outlined.PlaylistPlay, selectedSection == HomeSection.Playlist) {
+            DrawerItem(stringResource(R.string.drawer_item_playlists), Icons.Outlined.PlaylistPlay, selectedSection == HomeSection.Playlist) {
                 onSectionSelected(HomeSection.Playlist)
             },
         )
@@ -122,11 +124,11 @@ fun HomeDrawerPanel(
     }
     val discoveryItems =
         listOf(
-            DrawerItem("最近播放", Icons.Outlined.History, selectedSection == HomeSection.Recent) {
+            DrawerItem(stringResource(R.string.drawer_item_recent), Icons.Outlined.History, selectedSection == HomeSection.Recent) {
                 onSectionSelected(HomeSection.Recent)
             },
             DrawerItem(
-                "音乐库分析",
+                stringResource(R.string.drawer_item_library_analysis),
                 Icons.Outlined.Analytics,
                 selectedSection == HomeSection.LibraryAnalysis,
             ) {
@@ -146,7 +148,7 @@ fun HomeDrawerPanel(
     } + if (playlistSidebarStyle == PlaylistSidebarStyle.DEFAULT) {
         listOf(
             DrawerItem(
-                label = "新建歌单",
+                label = stringResource(R.string.drawer_item_new_playlist),
                 icon = Icons.Outlined.Add,
                 selected = false,
                 muted = true,
@@ -157,9 +159,9 @@ fun HomeDrawerPanel(
         emptyList()
     }
     val bottomItems = listOf(
-        DrawerItem("均衡器", Icons.Outlined.GraphicEq, false, onClick = onOpenEqualizer),
-        DrawerItem("关于", Icons.Outlined.Info, false, onClick = onOpenAbout),
-        DrawerItem("设置", Icons.Outlined.Settings, selectedSection == HomeSection.Settings) {
+        DrawerItem(stringResource(R.string.drawer_item_equalizer), Icons.Outlined.GraphicEq, false, onClick = onOpenEqualizer),
+        DrawerItem(stringResource(R.string.drawer_item_about), Icons.Outlined.Info, false, onClick = onOpenAbout),
+        DrawerItem(stringResource(R.string.drawer_item_settings), Icons.Outlined.Settings, selectedSection == HomeSection.Settings) {
             onSectionSelected(HomeSection.Settings)
         },
     )
@@ -180,17 +182,17 @@ fun HomeDrawerPanel(
                         bottom = HifiSpacing.md,
                     ),
             ) {
-                DrawerSectionLabel("曲库")
+                DrawerSectionLabel(stringResource(R.string.drawer_section_library))
                 DrawerNavGrid(items = libraryItems, columns = columns)
 
                 Spacer(Modifier.height(HifiSpacing.xl))
 
-                DrawerSectionLabel("发现")
+                DrawerSectionLabel(stringResource(R.string.drawer_section_discover))
                 DrawerNavGrid(items = discoveryItems, columns = columns)
 
                 if (playlistSidebarStyle == PlaylistSidebarStyle.DEFAULT) {
                     Spacer(Modifier.height(HifiSpacing.xl))
-                    DrawerSectionLabel("歌单")
+                    DrawerSectionLabel(stringResource(R.string.drawer_section_playlists))
                     DrawerNavGrid(items = playlistItems, columns = columns)
                 }
             }

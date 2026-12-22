@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
@@ -161,7 +163,7 @@ fun PlaylistSongListPanel(
             )
             Icon(
                 imageVector = Icons.Outlined.DragHandle,
-                contentDescription = "拖动排序",
+                contentDescription = stringResource(R.string.cd_drag_reorder),
                 tint = if (isDragging) {
                     MicaTheme.colors.accent
                 } else {

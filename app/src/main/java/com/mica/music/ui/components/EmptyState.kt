@@ -34,9 +34,13 @@ import androidx.compose.ui.Modifier
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.ui.text.style.TextAlign
 
 import androidx.compose.ui.unit.dp
+
+import com.mica.music.R
 
 import com.mica.music.ui.theme.HifiSize
 
@@ -222,15 +226,15 @@ object EmptyStatePresets {
 
             icon = Icons.Outlined.LibraryMusic,
 
-            title = "还没有导入音乐",
+            title = stringResource(R.string.empty_no_music_title),
 
-            subtitle = "选择曲库文件夹，直接扫描目录及子目录；\n或读取系统已收录的音乐（需读取权限）。",
+            subtitle = stringResource(R.string.empty_no_music_subtitle),
 
-            primaryActionLabel = "选择曲库文件夹",
+            primaryActionLabel = stringResource(R.string.empty_select_music_folder),
 
             onPrimaryAction = onPickFolderClick,
 
-            secondaryActionLabel = "扫描系统音乐库",
+            secondaryActionLabel = stringResource(R.string.empty_scan_system_library),
 
             onSecondaryAction = onScanAllClick,
 
@@ -248,11 +252,11 @@ object EmptyStatePresets {
 
             icon = Icons.Outlined.LibraryMusic,
 
-            title = "需要读取音频权限",
+            title = stringResource(R.string.empty_permission_title),
 
-            subtitle = "你之前拒绝了访问权限。\n请在系统设置中允许「音乐与音频」或「存储」权限。",
+            subtitle = stringResource(R.string.empty_permission_subtitle),
 
-            primaryActionLabel = "打开设置",
+            primaryActionLabel = stringResource(R.string.empty_open_settings),
 
             onPrimaryAction = onOpenSettings,
 
@@ -274,11 +278,11 @@ object EmptyStatePresets {
 
         val subtitle = if (!folderLabel.isNullOrBlank()) {
 
-            "将扫描「$folderLabel」中的音频文件。\n不会上传任何内容。"
+            stringResource(R.string.empty_scan_folder_subtitle, folderLabel)
 
         } else {
 
-            "将扫描本机音频并生成列表。\n不会上传任何内容。"
+            stringResource(R.string.empty_scan_device_subtitle)
 
         }
 
@@ -286,11 +290,11 @@ object EmptyStatePresets {
 
             icon = Icons.Outlined.LibraryMusic,
 
-            title = "还没有导入本地音乐",
+            title = stringResource(R.string.empty_no_local_music_title),
 
             subtitle = subtitle,
 
-            primaryActionLabel = "开始扫描",
+            primaryActionLabel = stringResource(R.string.empty_start_scan),
 
             onPrimaryAction = onScanClick,
 
@@ -308,9 +312,9 @@ object EmptyStatePresets {
 
             icon = Icons.Outlined.LibraryMusic,
 
-            title = "正在扫描…",
+            title = stringResource(R.string.empty_scanning_title),
 
-            subtitle = progressLabel ?: "正在读取音质、封面与歌曲列表",
+            subtitle = progressLabel ?: stringResource(R.string.empty_scanning_default_subtitle),
 
             isLoading = true,
 
@@ -334,11 +338,11 @@ object EmptyStatePresets {
 
         val subtitle = if (!folderLabel.isNullOrBlank()) {
 
-            "在「$folderLabel」中未找到符合条件的音频，\n请检查文件与时长过滤，或更换曲库文件夹。"
+            stringResource(R.string.empty_not_found_folder_subtitle, folderLabel)
 
         } else {
 
-            "系统音乐库中未找到符合条件的音频。\n若文件已下载，请选择曲库文件夹直接扫描。"
+            stringResource(R.string.empty_not_found_device_subtitle)
 
         }
 
@@ -346,16 +350,20 @@ object EmptyStatePresets {
 
             icon = Icons.Outlined.LibraryMusic,
 
-            title = "没找到音乐文件",
+            title = stringResource(R.string.empty_not_found_title),
 
             subtitle = subtitle,
 
-            primaryActionLabel = "重新扫描",
+            primaryActionLabel = stringResource(R.string.empty_rescan),
 
             onPrimaryAction = onRescanClick,
 
             secondaryActionLabel = onPickFolderClick?.let {
-                if (folderLabel.isNullOrBlank()) "选择曲库文件夹" else "更换曲库文件夹"
+                if (folderLabel.isNullOrBlank()) {
+                    stringResource(R.string.empty_select_music_folder)
+                } else {
+                    stringResource(R.string.empty_change_music_folder)
+                }
             },
 
             onSecondaryAction = onPickFolderClick,

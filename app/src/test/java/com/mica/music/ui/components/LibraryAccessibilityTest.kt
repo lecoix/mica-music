@@ -1,5 +1,6 @@
 package com.mica.music.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.LyricLine
 import com.mica.music.data.MiniPlayerSwipeAction
 import com.mica.music.data.MiniPlayerStyle
@@ -38,6 +41,7 @@ class LibraryAccessibilityTest {
 
     @Test
     fun miniPlayerExposesExpandAndPlaybackActionsWithMinimumTargets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.setContent {
             MicaTheme {
                 Box(Modifier.fillMaxSize()) {
@@ -53,9 +57,11 @@ class LibraryAccessibilityTest {
             }
         }
 
-        composeRule.onNode(hasContentDescription("展开播放器：Golden Track") and hasClickAction())
+        composeRule.onNode(
+            hasContentDescription(context.getString(R.string.cd_expand_player, "Golden Track")) and hasClickAction(),
+        )
             .assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, Role.Button))
-        composeRule.onNode(hasContentDescription("播放") and hasClickAction())
+        composeRule.onNode(hasContentDescription(context.getString(R.string.cd_play)) and hasClickAction())
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
     }
@@ -173,6 +179,7 @@ class LibraryAccessibilityTest {
 
     @Test
     fun currentSongRowIsSelectedClickableAndAtLeastFortyEightDpHigh() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.setContent {
             MicaTheme {
                 SongRow(
@@ -185,7 +192,7 @@ class LibraryAccessibilityTest {
         }
 
         composeRule.onNode(
-            hasContentDescription("播放 Current Track，Artist 0") and hasClickAction(),
+            hasContentDescription(context.getString(R.string.cd_song_play, "Current Track", "Artist 0")) and hasClickAction(),
         )
             .assertIsSelected()
             .assertHeightIsAtLeast(48.dp)

@@ -166,7 +166,7 @@ internal fun LyricsSettingsPanel(
     SettingsActionRow(
         title = "全局歌词偏移",
         modifier = settingsSearchAnchor("lyrics.global-offset"),
-        subtitle = "当前 ${formatLyricsOffset(uiSettings.globalLyricsOffsetMs)}；正数提前，负数延后",
+        subtitle = "当前 ${formatLyricsOffset(androidx.compose.ui.platform.LocalContext.current, uiSettings.globalLyricsOffsetMs)}；正数提前，负数延后",
         onClick = { showGlobalLyricsOffset = true },
     )
 

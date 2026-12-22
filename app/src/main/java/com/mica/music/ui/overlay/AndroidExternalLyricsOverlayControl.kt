@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.net.toUri
+import com.mica.music.R
 import com.mica.music.data.ExternalLyricsMode
 import com.mica.music.data.preferences.LyricsPreferences
 import com.mica.music.externallyrics.ExternalLyricsOverlayControl
@@ -58,7 +59,11 @@ internal class AndroidExternalLyricsOverlayControl(
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { appContext.startActivity(intent) }
             .onFailure {
-                Toast.makeText(appContext, "无法打开悬浮窗权限设置", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(R.string.overlay_permission_settings_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
     }
 }

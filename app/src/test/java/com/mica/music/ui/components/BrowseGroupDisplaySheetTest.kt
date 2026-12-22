@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.SortDirection
 import com.mica.music.data.preferences.MicaSettingsStore
@@ -53,8 +54,8 @@ class BrowseGroupDisplaySheetTest {
             }
         }
 
-        composeRule.onNodeWithText("专辑副行").assertExists()
-        composeRule.onNodeWithText("艺术家").performScrollTo().performClick()
+        composeRule.onNodeWithText(context.getString(R.string.album_subtitle_label)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.subtitle_item_artist)).performScrollTo().performClick()
 
         composeRule.runOnIdle {
             assertFalse(uiSettings.browseListInfoVisibility.showAlbumSubtitleArtist)

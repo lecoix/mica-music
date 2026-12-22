@@ -1,5 +1,6 @@
 package com.mica.music.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.PlayerControlButton
 import com.mica.music.playback.PlaybackSurfaceState
 import com.mica.music.ui.theme.MicaTheme
@@ -30,7 +33,16 @@ class PlayerPlaybackControlsVisibilityTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val allDescriptions = listOf("顺序播放", "上一首", "播放", "下一首", "播放列表")
+    private val context: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private fun allDescriptions(): List<String> = listOf(
+        context.getString(R.string.queue_mode_sequential),
+        context.getString(R.string.cd_previous_track),
+        context.getString(R.string.cd_play),
+        context.getString(R.string.cd_next_track),
+        context.getString(R.string.cd_playback_queue),
+    )
 
     private fun setControls(
         initialHidden: Set<PlayerControlButton> = emptySet(),
@@ -61,7 +73,7 @@ class PlayerPlaybackControlsVisibilityTest {
     }
 
     private fun playButtonCenterX(): Float = composeRule
-        .onNodeWithContentDescription("播放")
+        .onNodeWithContentDescription(context.getString(R.string.cd_play))
         .getUnclippedBoundsInRoot()
         .let { ((it.left + it.right) / 2).value }
 
@@ -69,7 +81,7 @@ class PlayerPlaybackControlsVisibilityTest {
     fun defaultShowsAllFiveButtons() {
         setControls()
 
-        allDescriptions.forEach { description ->
+        allDescriptions().forEach { description ->
             composeRule.onNodeWithContentDescription(description).assertIsDisplayed()
         }
     }
@@ -78,9 +90,13 @@ class PlayerPlaybackControlsVisibilityTest {
     fun hidingButtonsRemovesOnlyThoseButtons() {
         setControls(setOf(PlayerControlButton.QUEUE_MODE, PlayerControlButton.QUEUE))
 
-        composeRule.onNodeWithContentDescription("顺序播放").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("播放列表").assertDoesNotExist()
-        listOf("上一首", "播放", "下一首").forEach { description ->
+        composeRule.onNodeWithContentDescription(context.getString(R.string.queue_mode_sequential)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.cd_playback_queue)).assertDoesNotExist()
+        listOf(
+            context.getString(R.string.cd_previous_track),
+            context.getString(R.string.cd_play),
+            context.getString(R.string.cd_next_track),
+        ).forEach { description ->
             composeRule.onNodeWithContentDescription(description).assertIsDisplayed()
         }
     }

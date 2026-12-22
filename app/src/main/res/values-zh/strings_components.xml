@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common toggle & sheet labels -->
+    <string name="toggle_on">开</string>
+    <string name="toggle_off">关</string>
+    <string name="sort_and_display_title">排序与显示</string>
+    <string name="sort_by_label">排序方式</string>
+    <string name="sort_order_label">顺序</string>
+    <string name="grid_columns_label">列数</string>
+    <string name="grid_columns_option">%1$d列</string>
+    <string name="info_row_content_label">信息行内容</string>
+    <string name="info_item_artist_count">艺术家数量</string>
+    <string name="info_item_album_count">专辑数量</string>
+    <string name="info_item_song_count">歌曲数量</string>
+    <string name="info_item_library_size">曲库大小</string>
+    <string name="info_item_sort_order">排序方式</string>
+    <string name="info_item_grid_columns">列表列数</string>
+    <string name="info_item_last_scan_time">上次扫描时间</string>
+    <string name="info_item_custom_text">自定义文字</string>
+    <string name="custom_text_placeholder">输入自定义文本</string>
+    <string name="album_subtitle_label">专辑副行</string>
+    <string name="song_subtitle_label">歌曲副行</string>
+    <string name="subtitle_item_artist">艺术家</string>
+    <string name="subtitle_item_album">专辑</string>
+    <string name="subtitle_item_release_date">发行日期</string>
+    <string name="subtitle_item_play_count">播放次数</string>
+    <string name="subtitle_item_duration">歌曲时长</string>
+    <string name="subtitle_item_quality">音质</string>
+    <string name="trailing_info_label">右侧信息</string>
+    <string name="batch_actions_label">批量操作</string>
+    <string name="action_multi_select">多选</string>
+    <string name="playlist_actions_label">歌单操作</string>
+    <string name="sort_field_locked">%1$s·锁定</string>
+
+    <!-- Empty states -->
+    <string name="empty_no_music_title">还没有导入音乐</string>
+    <string name="empty_no_music_subtitle">选择曲库文件夹，直接扫描目录及子目录；\n或读取系统已收录的音乐（需读取权限）。</string>
+    <string name="empty_select_music_folder">选择曲库文件夹</string>
+    <string name="empty_scan_system_library">扫描系统音乐库</string>
+    <string name="empty_permission_title">需要读取音频权限</string>
+    <string name="empty_permission_subtitle">你之前拒绝了访问权限。\n请在系统设置中允许「音乐与音频」或「存储」权限。</string>
+    <string name="empty_open_settings">打开设置</string>
+    <string name="empty_scan_folder_subtitle">将扫描「%1$s」中的音频文件。\n不会上传任何内容。</string>
+    <string name="empty_scan_device_subtitle">将扫描本机音频并生成列表。\n不会上传任何内容。</string>
+    <string name="empty_no_local_music_title">还没有导入本地音乐</string>
+    <string name="empty_start_scan">开始扫描</string>
+    <string name="empty_scanning_title">正在扫描…</string>
+    <string name="empty_scanning_default_subtitle">正在读取音质、封面与歌曲列表</string>
+    <string name="empty_not_found_folder_subtitle">在「%1$s」中未找到符合条件的音频，\n请检查文件与时长过滤，或更换曲库文件夹。</string>
+    <string name="empty_not_found_device_subtitle">系统音乐库中未找到符合条件的音频。\n若文件已下载，请选择曲库文件夹直接扫描。</string>
+    <string name="empty_not_found_title">没找到音乐文件</string>
+    <string name="empty_rescan">重新扫描</string>
+    <string name="empty_change_music_folder">更换曲库文件夹</string>
+
+    <!-- Folder browse mode sheet -->
+    <string name="folder_browse_mode_title">文件夹显示模式</string>
+    <string name="folder_browse_hierarchy_desc">逐层浏览所有目录。</string>
+    <string name="folder_browse_music_folders_desc">扁平列出直接包含歌曲的目录，不包含仅有音乐子目录的父目录。</string>
+
+    <!-- Navigation drawer -->
+    <string name="drawer_section_library">曲库</string>
+    <string name="drawer_section_discover">发现</string>
+    <string name="drawer_section_playlists">歌单</string>
+    <string name="drawer_item_songs">歌曲</string>
+    <string name="drawer_item_artists">艺术家</string>
+    <string name="drawer_item_albums">专辑</string>
+    <string name="drawer_item_folders">文件夹</string>
+    <string name="drawer_item_remote">远程曲库</string>
+    <string name="drawer_item_playlists">歌单</string>
+    <string name="drawer_item_recent">最近播放</string>
+    <string name="drawer_item_library_analysis">音乐库分析</string>
+    <string name="drawer_item_new_playlist">新建歌单</string>
+    <string name="drawer_item_equalizer">均衡器</string>
+    <string name="drawer_item_about">关于</string>
+    <string name="drawer_item_settings">设置</string>
+
+    <!-- Search panel -->
+    <string name="search_prompt_start">输入关键词开始搜索</string>
+    <string name="search_no_results">未找到「%1$s」相关歌曲</string>
+
+    <!-- Lyrics offset sheet -->
+    <string name="lyrics_offset_song_title">本曲歌词偏移</string>
+    <string name="lyrics_offset_global_title">全局歌词偏移</string>
+    <string name="lyrics_offset_desc">正数让歌词提前，负数让歌词延后；不会修改音频进度或歌词文件。</string>
+    <string name="lyrics_offset_summary">全局 %1$s  ·  本曲 %2$s  ·  实际 %3$s</string>
+    <string name="lyrics_offset_range_hint">范围 −5.0 秒至 +5.0 秒，步进 0.1 秒</string>
+    <string name="lyrics_offset_seconds_positive">+%1$.1f 秒</string>
+    <string name="lyrics_offset_seconds">%1$.1f 秒</string>
+
+    <!-- Snackbar host -->
+    <string name="snackbar_dismiss_cd">关闭通知</string>
+    <string name="snackbar_title_scan_complete">曲库扫描完成</string>
+    <string name="snackbar_title_sleep_ended">睡眠定时已结束</string>
+    <string name="snackbar_title_sleep_off">睡眠定时已关闭</string>
+    <string name="snackbar_title_sleep_active">睡眠定时已生效</string>
+    <string name="snackbar_title_error">操作未完成</string>
+    <string name="snackbar_title_info">已完成</string>
+    <string name="snackbar_prefix_scan_complete">扫描完成</string>
+    <string name="snackbar_kw_sleep_timer">睡眠定时|停止播放</string>
+    <string name="snackbar_kw_error">失败|无法|错误|不支持|未找到|找不到</string>
+    <string name="snackbar_kw_sleep_ended">已结束</string>
+    <string name="snackbar_kw_sleep_off">已关闭</string>
+
+    <!-- Mini player & playback chrome -->
+    <string name="cd_expand_player">展开播放器：%1$s</string>
+    <string name="cd_previous_track">上一首</string>
+    <string name="cd_next_track">下一首</string>
+    <string name="cd_play">播放</string>
+    <string name="cd_pause">暂停</string>
+    <string name="cd_playback_queue">播放列表</string>
+    <string name="cd_player_side_panel">播放页面板</string>
+    <string name="queue_mode_sequential">顺序播放</string>
+    <string name="queue_mode_repeat_all">列表循环</string>
+    <string name="queue_mode_repeat_one">单曲循环</string>
+    <string name="queue_mode_shuffle">随机播放</string>
+
+    <!-- Playback queue sheet -->
+    <string name="queue_title">播放列表</string>
+    <string name="queue_pane_title">播放队列</string>
+    <string name="queue_drag_hint">拖动左侧把手调整顺序</string>
+    <string name="queue_drag_hint_inline">  ·  拖动左侧把手调整顺序</string>
+    <string name="queue_close_cd">关闭播放队列</string>
+    <string name="queue_empty">队列为空</string>
+    <string name="cd_drag_reorder">拖动排序</string>
+    <string name="cd_remove_from_queue">从队列移除</string>
+    <plurals name="track_count_short">
+        <item quantity="other">%1$d 首</item>
+    </plurals>
+
+    <!-- Playback tuning sheet -->
+    <string name="tuning_title">速度 / 音高</string>
+    <string name="tuning_pane_title">速度和音高</string>
+    <string name="tuning_close_cd">关闭播放调节</string>
+    <string name="tuning_speed_label">速度</string>
+    <string name="tuning_pitch_label">音高</string>
+
+    <!-- Sleep timer sheet -->
+    <string name="sleep_timer_close_cd">关闭睡眠定时</string>
+    <string name="sleep_timer_waiting_track_end">已到设定时间，将在当前曲结束后停止</string>
+    <string name="sleep_timer_remaining_status">当前剩余 %1$s</string>
+    <string name="sleep_timer_slider_hint">滑动选择时长，最后 30 秒渐弱并自动暂停。</string>
+    <string name="sleep_timer_extend_title">自动延长到当前曲结束</string>
+    <string name="sleep_timer_extend_desc">到点后不切断当前曲，仅在当前曲最后 30 秒渐弱。</string>
+    <string name="sleep_timer_update_action">更新定时</string>
+    <string name="sleep_timer_start_action">开始定时 (%1$d 分钟)</string>
+    <string name="sleep_timer_turn_off_action">关闭定时</string>
+    <string name="sleep_timer_unit_minutes">分钟</string>
+
+    <!-- Song action menu & add to playlist sheet -->
+    <string name="song_menu_pane_title">歌曲操作</string>
+    <string name="song_menu_add_to_playlist">添加到歌单</string>
+    <string name="song_menu_play_next">下一首播放</string>
+    <string name="song_menu_lyrics_offset">歌词偏移</string>
+    <string name="song_menu_share">分享</string>
+    <string name="song_menu_edit_tags_lyrico">使用 Lyrico 编辑音乐标签</string>
+    <string name="song_menu_track_info">歌曲信息</string>
+    <string name="song_menu_remove_from_playlist">从此歌单中移除</string>
+    <string name="song_menu_delete_track">删除音乐</string>
+    <string name="song_menu_close_cd">关闭菜单</string>
+    <string name="playlist_picker_close_cd">关闭歌单选择</string>
+    <string name="playlist_picker_empty">暂无歌单，请新建</string>
+    <string name="playlist_name_hint">歌单名称</string>
+    <string name="playlist_create_and_add">创建并添加</string>
+    <string name="playlist_create_failed">创建歌单失败，请重试</string>
+    <string name="playlist_added_single">已添加到「%1$s」</string>
+    <plurals name="playlist_added_multiple">
+        <item quantity="other">已将 %1$d 首添加到「%2$s」</item>
+    </plurals>
+    <plurals name="selected_track_count">
+        <item quantity="other">已选 %1$d 首</item>
+    </plurals>
+
+    <!-- Song list & row -->
+    <string name="song_selected_label">已选择</string>
+    <string name="cd_song_select">选择 %1$s，%2$s</string>
+    <string name="cd_song_deselect">取消选择 %1$s，%2$s</string>
+    <string name="cd_song_play">播放 %1$s，%2$s</string>
+    <string name="cd_song_play_with_quality">播放 %1$s，%2$s，%3$s</string>
+    <plurals name="song_play_count">
+        <item quantity="other">%1$d 次播放</item>
+    </plurals>
+
+    <!-- External lyrics overlay -->
+    <string name="overlay_permission_settings_failed">无法打开悬浮窗权限设置</string>
+    <string name="cd_lyrics_interlude">间奏</string>
+</resources>

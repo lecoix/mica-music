@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.FolderBrowseMode
 import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSpacing
@@ -47,7 +48,7 @@ fun FolderBrowseModeSheet(
             verticalArrangement = Arrangement.spacedBy(HifiSpacing.md),
         ) {
             Text(
-                text = "文件夹显示模式",
+                text = stringResource(R.string.folder_browse_mode_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -65,8 +66,8 @@ fun FolderBrowseModeSheet(
             }
             Text(
                 text = when (currentMode) {
-                    FolderBrowseMode.HIERARCHY -> "逐层浏览所有目录。"
-                    FolderBrowseMode.MUSIC_FOLDERS -> "扁平列出直接包含歌曲的目录，不包含仅有音乐子目录的父目录。"
+                    FolderBrowseMode.HIERARCHY -> stringResource(R.string.folder_browse_hierarchy_desc)
+                    FolderBrowseMode.MUSIC_FOLDERS -> stringResource(R.string.folder_browse_music_folders_desc)
                 },
                 style = MicaTheme.typography.bodySm,
                 color = MicaTheme.colors.textSecondary,

@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common toggle & sheet labels -->
+    <string name="toggle_on">On</string>
+    <string name="toggle_off">Off</string>
+    <string name="sort_and_display_title">Sort &amp; Display</string>
+    <string name="sort_by_label">Sort By</string>
+    <string name="sort_order_label">Order</string>
+    <string name="grid_columns_label">Columns</string>
+    <string name="grid_columns_option">%1$d col</string>
+    <string name="info_row_content_label">Info Bar</string>
+    <string name="info_item_artist_count">Artist Count</string>
+    <string name="info_item_album_count">Album Count</string>
+    <string name="info_item_song_count">Track Count</string>
+    <string name="info_item_library_size">Library Size</string>
+    <string name="info_item_sort_order">Sort Order</string>
+    <string name="info_item_grid_columns">Grid Columns</string>
+    <string name="info_item_last_scan_time">Last Scan</string>
+    <string name="info_item_custom_text">Custom Text</string>
+    <string name="custom_text_placeholder">Enter custom text</string>
+    <string name="album_subtitle_label">Album Subtitle</string>
+    <string name="song_subtitle_label">Track Subtitle</string>
+    <string name="subtitle_item_artist">Artist</string>
+    <string name="subtitle_item_album">Album</string>
+    <string name="subtitle_item_release_date">Release Date</string>
+    <string name="subtitle_item_play_count">Play Count</string>
+    <string name="subtitle_item_duration">Duration</string>
+    <string name="subtitle_item_quality">Quality</string>
+    <string name="trailing_info_label">Right-Side Info</string>
+    <string name="batch_actions_label">Batch Actions</string>
+    <string name="action_multi_select">Multi-Select</string>
+    <string name="playlist_actions_label">Playlist Actions</string>
+    <string name="sort_field_locked">%1$s · Locked</string>
+
+    <!-- Empty states -->
+    <string name="empty_no_music_title">No Music Imported Yet</string>
+    <string name="empty_no_music_subtitle">Select music folders to scan directly,\nor scan audio indexed by your device (requires permission).</string>
+    <string name="empty_select_music_folder">Select Music Folder</string>
+    <string name="empty_scan_system_library">Scan System Library</string>
+    <string name="empty_permission_title">Audio Permission Required</string>
+    <string name="empty_permission_subtitle">Access was previously denied.\nPlease allow “Music and audio” or “Storage” in System Settings.</string>
+    <string name="empty_open_settings">Open Settings</string>
+    <string name="empty_scan_folder_subtitle">Will scan audio files in “%1$s”.\nNothing is uploaded.</string>
+    <string name="empty_scan_device_subtitle">Will scan audio files on this device.\nNothing is uploaded.</string>
+    <string name="empty_no_local_music_title">No Local Music Imported</string>
+    <string name="empty_start_scan">Start Scan</string>
+    <string name="empty_scanning_title">Scanning…</string>
+    <string name="empty_scanning_default_subtitle">Reading audio quality, artwork, and track list</string>
+    <string name="empty_not_found_folder_subtitle">No matching audio files found in “%1$s”.\nCheck your files and duration filter, or choose another folder.</string>
+    <string name="empty_not_found_device_subtitle">No matching audio files found in the system library.\nIf you have downloaded files, select a music folder to scan directly.</string>
+    <string name="empty_not_found_title">No Music Files Found</string>
+    <string name="empty_rescan">Rescan</string>
+    <string name="empty_change_music_folder">Change Music Folder</string>
+
+    <!-- Folder browse mode sheet -->
+    <string name="folder_browse_mode_title">Folder View Mode</string>
+    <string name="folder_browse_hierarchy_desc">Browse all folders hierarchically.</string>
+    <string name="folder_browse_music_folders_desc">List folders containing tracks directly, skipping parent folders with only subfolders.</string>
+
+    <!-- Navigation drawer -->
+    <string name="drawer_section_library">Library</string>
+    <string name="drawer_section_discover">Discover</string>
+    <string name="drawer_section_playlists">Playlists</string>
+    <string name="drawer_item_songs">Tracks</string>
+    <string name="drawer_item_artists">Artists</string>
+    <string name="drawer_item_albums">Albums</string>
+    <string name="drawer_item_folders">Folders</string>
+    <string name="drawer_item_remote">Remote</string>
+    <string name="drawer_item_playlists">Playlists</string>
+    <string name="drawer_item_recent">Recently Played</string>
+    <string name="drawer_item_library_analysis">Library Insights</string>
+    <string name="drawer_item_new_playlist">New Playlist</string>
+    <string name="drawer_item_equalizer">Equalizer</string>
+    <string name="drawer_item_about">About</string>
+    <string name="drawer_item_settings">Settings</string>
+
+    <!-- Search panel -->
+    <string name="search_prompt_start">Enter keywords to search</string>
+    <string name="search_no_results">No tracks found for “%1$s”</string>
+
+    <!-- Lyrics offset sheet -->
+    <string name="lyrics_offset_song_title">Track Lyrics Offset</string>
+    <string name="lyrics_offset_global_title">Global Lyrics Offset</string>
+    <string name="lyrics_offset_desc">Positive values shift lyrics earlier; negative values delay them. Audio timing and lyric files are not modified.</string>
+    <string name="lyrics_offset_summary">Global %1$s  ·  Track %2$s  ·  Effective %3$s</string>
+    <string name="lyrics_offset_range_hint">Range −5.0 s to +5.0 s, step 0.1 s</string>
+    <string name="lyrics_offset_seconds_positive">+%1$.1f s</string>
+    <string name="lyrics_offset_seconds">%1$.1f s</string>
+
+    <!-- Snackbar host -->
+    <string name="snackbar_dismiss_cd">Dismiss notification</string>
+    <string name="snackbar_title_scan_complete">Library Scan Complete</string>
+    <string name="snackbar_title_sleep_ended">Sleep Timer Ended</string>
+    <string name="snackbar_title_sleep_off">Sleep Timer Off</string>
+    <string name="snackbar_title_sleep_active">Sleep Timer Active</string>
+    <string name="snackbar_title_error">Action Incomplete</string>
+    <string name="snackbar_title_info">Done</string>
+    <string name="snackbar_prefix_scan_complete">Scan complete</string>
+    <string name="snackbar_kw_sleep_timer">sleep timer|stop playback|stop after</string>
+    <string name="snackbar_kw_error">failed|unable|cannot|error|not supported|unsupported|not found</string>
+    <string name="snackbar_kw_sleep_ended">ended</string>
+    <string name="snackbar_kw_sleep_off">turned off|disabled|cancelled|canceled</string>
+
+    <!-- Mini player & playback chrome -->
+    <string name="cd_expand_player">Expand player: %1$s</string>
+    <string name="cd_previous_track">Previous track</string>
+    <string name="cd_next_track">Next track</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_playback_queue">Playback queue</string>
+    <string name="cd_player_side_panel">Player panel</string>
+    <string name="queue_mode_sequential">Sequential</string>
+    <string name="queue_mode_repeat_all">Repeat All</string>
+    <string name="queue_mode_repeat_one">Repeat One</string>
+    <string name="queue_mode_shuffle">Shuffle</string>
+
+    <!-- Playback queue sheet -->
+    <string name="queue_title">Up Next</string>
+    <string name="queue_pane_title">Playback Queue</string>
+    <string name="queue_drag_hint">Drag handle on left to reorder</string>
+    <string name="queue_drag_hint_inline">  ·  Drag handle on left to reorder</string>
+    <string name="queue_close_cd">Close playback queue</string>
+    <string name="queue_empty">Queue is empty</string>
+    <string name="cd_drag_reorder">Drag to reorder</string>
+    <string name="cd_remove_from_queue">Remove from queue</string>
+    <plurals name="track_count_short">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+
+    <!-- Playback tuning sheet -->
+    <string name="tuning_title">Speed / Pitch</string>
+    <string name="tuning_pane_title">Speed &amp; Pitch</string>
+    <string name="tuning_close_cd">Close playback tuning</string>
+    <string name="tuning_speed_label">Speed</string>
+    <string name="tuning_pitch_label">Pitch</string>
+
+    <!-- Sleep timer sheet -->
+    <string name="sleep_timer_close_cd">Close sleep timer</string>
+    <string name="sleep_timer_waiting_track_end">Time reached; stopping after current track</string>
+    <string name="sleep_timer_remaining_status">%1$s remaining</string>
+    <string name="sleep_timer_slider_hint">Slide to choose duration. Audio fades out over the last 30 seconds and pauses.</string>
+    <string name="sleep_timer_extend_title">Finish current track</string>
+    <string name="sleep_timer_extend_desc">Avoid cutting off the track; fade out during its final 30 seconds.</string>
+    <string name="sleep_timer_update_action">Update Timer</string>
+    <string name="sleep_timer_start_action">Start Timer (%1$d min)</string>
+    <string name="sleep_timer_turn_off_action">Turn Off Timer</string>
+    <string name="sleep_timer_unit_minutes">min</string>
+
+    <!-- Song action menu & add to playlist sheet -->
+    <string name="song_menu_pane_title">Track Actions</string>
+    <string name="song_menu_add_to_playlist">Add to Playlist</string>
+    <string name="song_menu_play_next">Play Next</string>
+    <string name="song_menu_lyrics_offset">Lyrics Offset</string>
+    <string name="song_menu_share">Share</string>
+    <string name="song_menu_edit_tags_lyrico">Edit Tags with Lyrico</string>
+    <string name="song_menu_track_info">Track Info</string>
+    <string name="song_menu_remove_from_playlist">Remove from Playlist</string>
+    <string name="song_menu_delete_track">Delete Track</string>
+    <string name="song_menu_close_cd">Close menu</string>
+    <string name="playlist_picker_close_cd">Close playlist picker</string>
+    <string name="playlist_picker_empty">No playlists yet. Create one below.</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="playlist_create_and_add">Create &amp; Add</string>
+    <string name="playlist_create_failed">Failed to create playlist. Please try again.</string>
+    <string name="playlist_added_single">Added to “%1$s”</string>
+    <plurals name="playlist_added_multiple">
+        <item quantity="one">Added %1$d track to “%2$s”</item>
+        <item quantity="other">Added %1$d tracks to “%2$s”</item>
+    </plurals>
+    <plurals name="selected_track_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+
+    <!-- Song list & row -->
+    <string name="song_selected_label">Selected</string>
+    <string name="cd_song_select">Select %1$s, %2$s</string>
+    <string name="cd_song_deselect">Deselect %1$s, %2$s</string>
+    <string name="cd_song_play">Play %1$s, %2$s</string>
+    <string name="cd_song_play_with_quality">Play %1$s, %2$s, %3$s</string>
+    <plurals name="song_play_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+
+    <!-- External lyrics overlay -->
+    <string name="overlay_permission_settings_failed">Unable to open overlay permission settings</string>
+    <string name="cd_lyrics_interlude">Interlude</string>
+</resources>

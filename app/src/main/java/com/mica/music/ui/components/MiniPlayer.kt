@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -445,10 +446,11 @@ private fun FloatingIslandMiniPlayer(
                 isDark = colors.isDark,
                 modifier = cardModifier,
             )
+            val expandCd = stringResource(R.string.cd_expand_player, song.title)
             Box(
                 modifier = cardModifier
                     .semantics {
-                        contentDescription = "展开播放器：${song.title}"
+                        contentDescription = expandCd
                         role = Role.Button
                     }
                     .combinedClickable(
@@ -549,6 +551,7 @@ private fun AudiophileMiniPlayer(
                     .height(AudiophileBarHeight),
                 contentAlignment = Alignment.Center,
             ) {
+                val expandCd = stringResource(R.string.cd_expand_player, song.title)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -556,7 +559,7 @@ private fun AudiophileMiniPlayer(
                         .fillMaxWidth()
                         .height(AudiophileBarHeight)
                         .semantics {
-                            contentDescription = "展开播放器：${song.title}"
+                            contentDescription = expandCd
                             role = Role.Button
                         }
                         .combinedClickable(

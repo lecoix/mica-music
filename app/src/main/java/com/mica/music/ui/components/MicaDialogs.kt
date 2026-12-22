@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
@@ -46,7 +48,7 @@ fun MicaConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "取消", color = MicaTheme.colors.textSecondary)
+                Text(text = stringResource(R.string.action_cancel), color = MicaTheme.colors.textSecondary)
             }
         },
     )
@@ -58,7 +60,7 @@ fun MicaTextInputDialog(
     title: String,
     hint: String,
     initialValue: String = "",
-    confirmLabel: String = "确定",
+    confirmLabel: String = stringResource(R.string.action_confirm),
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
     saving: Boolean = false,
@@ -101,7 +103,7 @@ fun MicaTextInputDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(text = "取消", color = MicaTheme.colors.textSecondary)
+                Text(text = stringResource(R.string.action_cancel), color = MicaTheme.colors.textSecondary)
             }
         },
     )

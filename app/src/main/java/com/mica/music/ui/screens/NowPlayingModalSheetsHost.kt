@@ -168,7 +168,7 @@ internal fun NowPlayingModalSheetsHost(
             },
             showPlaybackTuning = playbackTuningAvailable,
             showLyricsOffset = true,
-            playbackTuningLabel = formatPlaybackTuningMenuLabel(surfaceState.playbackTuning),
+            playbackTuningLabel = formatPlaybackTuningMenuLabel(context, surfaceState.playbackTuning),
             onPlaybackTuningClick = {
                 modalState.actionMenuSong = null
                 modalState.playbackTuningSheetOpen = true

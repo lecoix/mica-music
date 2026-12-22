@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
@@ -21,8 +23,8 @@ fun TextToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onLabel: String = "开",
-    offLabel: String = "关",
+    onLabel: String = stringResource(R.string.toggle_on),
+    offLabel: String = stringResource(R.string.toggle_off),
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,

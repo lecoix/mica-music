@@ -19,10 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 
 @Composable
 internal fun PlayerSidePanel(
@@ -32,7 +34,7 @@ internal fun PlayerSidePanel(
     widthFraction: Float = 0.44f,
     minPanelWidth: androidx.compose.ui.unit.Dp = 400.dp,
     maxPanelWidth: androidx.compose.ui.unit.Dp = 600.dp,
-    paneTitle: String = "播放页面板",
+    paneTitle: String = stringResource(R.string.cd_player_side_panel),
     content: @Composable () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)

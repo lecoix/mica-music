@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,12 +176,12 @@ fun PlaybackQueueSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${queue.size} 首",
+                        text = pluralStringResource(R.plurals.track_count_short, queue.size, queue.size),
                         style = MicaTheme.typography.bodySm,
                         color = contentColors.primary,
                     )
                     Text(
-                        text = "  ·  拖动左侧把手调整顺序",
+                        text = stringResource(R.string.queue_drag_hint_inline),
                         style = MicaTheme.typography.caption,
                         color = contentColors.secondary,
                     )
@@ -194,18 +196,18 @@ fun PlaybackQueueSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "播放列表",
+                        text = stringResource(R.string.queue_title),
                         style = MicaTheme.typography.titleMd,
                         color = contentColors.primary,
                     )
                     Text(
-                        text = "拖动左侧把手调整顺序",
+                        text = stringResource(R.string.queue_drag_hint),
                         style = MicaTheme.typography.caption,
                         color = contentColors.secondary,
                     )
                 }
                 Text(
-                    text = "${queue.size} 首",
+                    text = pluralStringResource(R.plurals.track_count_short, queue.size, queue.size),
                     style = MicaTheme.typography.bodySm,
                     color = contentColors.primary,
                 )
@@ -218,7 +220,7 @@ fun PlaybackQueueSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "关闭播放队列",
+                            contentDescription = stringResource(R.string.queue_close_cd),
                             tint = contentColors.secondary,
                         )
                     }
@@ -235,7 +237,7 @@ fun PlaybackQueueSheet(
 
             if (queue.isEmpty()) {
                 Text(
-                    text = "队列为空",
+                    text = stringResource(R.string.queue_empty),
                     style = MicaTheme.typography.bodyMd,
                     color = contentColors.secondary,
                     modifier = Modifier
@@ -388,7 +390,7 @@ fun PlaybackQueueSheet(
             widthFraction = 0.82f,
             minPanelWidth = 520.dp,
             maxPanelWidth = 900.dp,
-            paneTitle = "播放队列",
+            paneTitle = stringResource(R.string.queue_pane_title),
             content = sheetContent,
         )
     } else {
@@ -425,7 +427,7 @@ private fun QueueSongRow(
         ) {
             Icon(
                 imageVector = Icons.Outlined.DragHandle,
-                contentDescription = "拖动排序",
+                contentDescription = stringResource(R.string.cd_drag_reorder),
                 tint = colors.secondary,
                 modifier = dragModifier
                     .padding(end = if (landscape) HifiSpacing.xs else HifiSpacing.sm)
@@ -479,7 +481,7 @@ private fun QueueSongRow(
             val removeIcon: @Composable () -> Unit = {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "从队列移除",
+                    contentDescription = stringResource(R.string.cd_remove_from_queue),
                     tint = colors.secondary,
                     modifier = Modifier.size(HifiSize.iconMd),
                 )

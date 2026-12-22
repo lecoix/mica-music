@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
 import com.mica.music.data.AppUiSettings
@@ -61,14 +62,14 @@ fun SongSortSheet(
             verticalArrangement = Arrangement.spacedBy(HifiSpacing.md),
         ) {
             Text(
-                text = "排序方式",
+                text = stringResource(R.string.sort_by_label),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textSecondary,
             )
             SongSortChoices(currentField, currentDirection, includeCustomSort, customSortLocked, availableFields, onApply)
             if (showDirection) {
                 Text(
-                    text = "顺序",
+                    text = stringResource(R.string.sort_order_label),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -87,12 +88,12 @@ fun SongSortSheet(
             }
             if (onMultiSelectClick != null) {
                 Text(
-                    text = "批量操作",
+                    text = stringResource(R.string.batch_actions_label),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textSecondary,
                 )
                 AccentTextChoice(
-                    label = "多选",
+                    label = stringResource(R.string.action_multi_select),
                     selected = false,
                     onClick = {
                         onMultiSelectClick()
@@ -102,7 +103,7 @@ fun SongSortSheet(
             }
             if (playlistActions.isNotEmpty()) {
                 Text(
-                    text = "歌单操作",
+                    text = stringResource(R.string.playlist_actions_label),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -127,25 +128,25 @@ fun SongSortSheet(
                 fun update(transform: (com.mica.music.data.SongListInfoVisibility) -> com.mica.music.data.SongListInfoVisibility) {
                     uiSettings.updateSongListInfoVisibility(transform(uiSettings.songListInfoVisibility))
                 }
-                Text("信息行内容", style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
+                Text(stringResource(R.string.info_row_content_label), style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                 ) {
                     listOf(
-                        "歌曲数量" to info.showSongCount,
-                        "曲库大小" to info.showLibrarySize,
-                        "排序方式" to info.showSortOrder,
-                        "上次扫描时间" to info.showLastScanTime,
-                        "自定义文字" to info.showCustomText,
-                    ).forEach { (label, selected) ->
-                        AccentTextChoice(label, selected, onClick = {
+                        R.string.info_item_song_count to info.showSongCount,
+                        R.string.info_item_library_size to info.showLibrarySize,
+                        R.string.info_item_sort_order to info.showSortOrder,
+                        R.string.info_item_last_scan_time to info.showLastScanTime,
+                        R.string.info_item_custom_text to info.showCustomText,
+                    ).forEach { (labelRes, selected) ->
+                        AccentTextChoice(stringResource(labelRes), selected, onClick = {
                             update {
-                                when (label) {
-                                    "歌曲数量" -> it.copy(showSongCount = !selected)
-                                    "曲库大小" -> it.copy(showLibrarySize = !selected)
-                                    "排序方式" -> it.copy(showSortOrder = !selected)
-                                    "上次扫描时间" -> it.copy(showLastScanTime = !selected)
+                                when (labelRes) {
+                                    R.string.info_item_song_count -> it.copy(showSongCount = !selected)
+                                    R.string.info_item_library_size -> it.copy(showLibrarySize = !selected)
+                                    R.string.info_item_sort_order -> it.copy(showSortOrder = !selected)
+                                    R.string.info_item_last_scan_time -> it.copy(showLastScanTime = !selected)
                                     else -> it.copy(showCustomText = !selected)
                                 }
                             }
@@ -155,35 +156,35 @@ fun SongSortSheet(
                 SettingsTextFieldRow(
                     value = info.customText,
                     onValueChange = { text -> update { it.copy(customText = text) } },
-                    placeholder = "输入自定义文本",
+                    placeholder = stringResource(R.string.custom_text_placeholder),
                     enabled = info.showCustomText,
                 )
-                Text("歌曲副行", style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
+                Text(stringResource(R.string.song_subtitle_label), style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                 ) {
                     listOf(
-                        "艺术家" to info.showSongArtist,
-                        "专辑" to info.showSongAlbum,
-                        "播放次数" to info.showSongPlayCount,
-                        "歌曲时长" to info.showSongDuration,
-                        "音质" to info.showSongQualityTier,
-                    ).forEach { (label, selected) ->
-                        AccentTextChoice(label, selected, onClick = {
+                        R.string.subtitle_item_artist to info.showSongArtist,
+                        R.string.subtitle_item_album to info.showSongAlbum,
+                        R.string.subtitle_item_play_count to info.showSongPlayCount,
+                        R.string.subtitle_item_duration to info.showSongDuration,
+                        R.string.subtitle_item_quality to info.showSongQualityTier,
+                    ).forEach { (labelRes, selected) ->
+                        AccentTextChoice(stringResource(labelRes), selected, onClick = {
                             update {
-                                when (label) {
-                                    "艺术家" -> it.copy(showSongArtist = !selected)
-                                    "专辑" -> it.copy(showSongAlbum = !selected)
-                                    "播放次数" -> it.copy(showSongPlayCount = !selected)
-                                    "歌曲时长" -> it.copy(showSongDuration = !selected)
+                                when (labelRes) {
+                                    R.string.subtitle_item_artist -> it.copy(showSongArtist = !selected)
+                                    R.string.subtitle_item_album -> it.copy(showSongAlbum = !selected)
+                                    R.string.subtitle_item_play_count -> it.copy(showSongPlayCount = !selected)
+                                    R.string.subtitle_item_duration -> it.copy(showSongDuration = !selected)
                                     else -> it.copy(showSongQualityTier = !selected)
                                 }
                             }
                         })
                     }
                 }
-                Text("右侧信息", style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
+                Text(stringResource(R.string.trailing_info_label), style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
@@ -224,7 +225,7 @@ internal fun SongSortChoices(
             val locked = field == SongSortField.CUSTOM && currentField == SongSortField.CUSTOM && customSortLocked
             val fieldLabel = stringResource(field.labelRes)
             AccentTextChoice(
-                label = if (locked) "$fieldLabel·锁定" else fieldLabel,
+                label = if (locked) stringResource(R.string.sort_field_locked, fieldLabel) else fieldLabel,
                 selected = field == currentField,
                 onClick = { onApply(field, if (field == SongSortField.CUSTOM) SortDirection.ASC else currentDirection) },
             )

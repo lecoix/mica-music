@@ -33,9 +33,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import com.mica.music.R
 import com.mica.music.data.PlaybackTuning
 import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSpacing
@@ -55,6 +59,7 @@ fun PlaybackTuningSheet(
     landscape: Boolean = false,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     val isDark = MicaTheme.colors.isDark
     val sheetBackground = if (isDark) HifiPalette.MicaFogDarkEnd else HifiPalette.MicaFogStart
 
@@ -73,7 +78,7 @@ fun PlaybackTuningSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "速度 / 音高",
+                        text = stringResource(R.string.tuning_title),
                         style = MicaTheme.typography.titleMd,
                         color = MicaTheme.colors.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -81,7 +86,7 @@ fun PlaybackTuningSheet(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "关闭播放调节",
+                            contentDescription = stringResource(R.string.tuning_close_cd),
                             tint = MicaTheme.colors.textSecondary,
                         )
                     }
@@ -89,7 +94,7 @@ fun PlaybackTuningSheet(
                 HorizontalDivider(color = MicaTheme.colors.divider)
             }
             PlaybackTuningSlider(
-                label = "速度",
+                label = stringResource(R.string.tuning_speed_label),
                 valueLabel = formatSpeed(tuning.speed),
                 value = tuning.speed,
                 valueRange = PlaybackTuning.MIN_SPEED..PlaybackTuning.MAX_SPEED,
@@ -99,8 +104,8 @@ fun PlaybackTuningSheet(
                 onValueChange = onSpeedChange,
             )
             PlaybackTuningSlider(
-                label = "音高",
-                valueLabel = formatPitchSemitones(tuning.pitchSemitones),
+                label = stringResource(R.string.tuning_pitch_label),
+                valueLabel = formatPitchSemitones(context, tuning.pitchSemitones),
                 value = tuning.pitchSemitones,
                 valueRange = PlaybackTuning.MIN_PITCH_SEMITONES..PlaybackTuning.MAX_PITCH_SEMITONES,
                 step = 1f,
@@ -109,7 +114,7 @@ fun PlaybackTuningSheet(
                 onValueChange = onPitchSemitonesChange,
             )
             Text(
-                text = "重置",
+                text = stringResource(R.string.action_reset),
                 style = MicaTheme.typography.bodyLg,
                 color = MicaTheme.colors.accent,
                 modifier = Modifier
@@ -125,7 +130,7 @@ fun PlaybackTuningSheet(
             onDismiss = onDismiss,
             containerColor = sheetBackground,
             scrimColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.28f),
-            paneTitle = "速度和音高",
+            paneTitle = stringResource(R.string.tuning_pane_title),
             content = content,
         )
     } else {
@@ -277,11 +282,11 @@ internal fun PlaybackTuningRuler(
     }
 }
 
-fun formatPlaybackTuningMenuLabel(tuning: PlaybackTuning): String =
+fun formatPlaybackTuningMenuLabel(context: Context, tuning: PlaybackTuning): String =
     if (tuning.isDefault) {
-        "速度 / 音高"
+        context.getString(R.string.tuning_title)
     } else {
-        "${formatSpeed(tuning.speed)} · ${formatPitchSemitones(tuning.pitchSemitones)}"
+        "${formatSpeed(tuning.speed)} · ${formatPitchSemitones(context, tuning.pitchSemitones)}"
     }
 
 private fun formatSpeed(speed: Float): String =
@@ -296,12 +301,12 @@ private fun formatSpeedTick(speed: Float): String {
     }
 }
 
-private fun formatPitchSemitones(semitones: Float): String {
+private fun formatPitchSemitones(context: Context, semitones: Float): String {
     val rounded = semitones.roundToInt()
     return when {
-        rounded > 0 -> "+$rounded 半音"
-        rounded < 0 -> "$rounded 半音"
-        else -> "0 半音"
+        rounded > 0 -> context.getString(R.string.player_info_pitch_positive, rounded)
+        rounded < 0 -> context.getString(R.string.player_info_pitch_negative, rounded)
+        else -> context.getString(R.string.player_info_pitch_zero)
     }
 }
 

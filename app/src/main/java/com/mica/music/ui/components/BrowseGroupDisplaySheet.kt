@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.SortDirection
 import com.mica.music.data.AppUiSettings
 import com.mica.music.ui.theme.HifiPalette
@@ -58,13 +59,13 @@ fun BrowseGroupDisplaySheet(
             verticalArrangement = Arrangement.spacedBy(HifiSpacing.md),
         ) {
             Text(
-                text = "排序与显示",
+                text = stringResource(R.string.sort_and_display_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
             if (sortFieldLabels.isNotEmpty()) {
                 Text(
-                    text = "排序方式",
+                    text = stringResource(R.string.sort_by_label),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -82,7 +83,7 @@ fun BrowseGroupDisplaySheet(
                 }
             }
             Text(
-                text = "顺序",
+                text = stringResource(R.string.sort_order_label),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textSecondary,
             )
@@ -99,7 +100,7 @@ fun BrowseGroupDisplaySheet(
                 }
             }
             Text(
-                text = "列数",
+                text = stringResource(R.string.grid_columns_label),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textSecondary,
             )
@@ -109,7 +110,7 @@ fun BrowseGroupDisplaySheet(
             ) {
                 (1..4).forEach { columns ->
                     AccentTextChoice(
-                        label = "${columns}列",
+                        label = stringResource(R.string.grid_columns_option, columns),
                         selected = columns == currentColumns,
                         onClick = { onColumnsSelected(columns) },
                     )
@@ -120,30 +121,42 @@ fun BrowseGroupDisplaySheet(
                 uiSettings.updateBrowseListInfoVisibility(transform(uiSettings.browseListInfoVisibility))
             }
             val customEnabled = if (isArtist) info.showArtistCustomText else info.showAlbumCustomText
-            Text("信息行内容", style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
+            Text(stringResource(R.string.info_row_content_label), style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
             ) {
                 val selections = if (isArtist) {
-                    listOf("艺术家数量" to info.showArtistCount, "排序方式" to info.showArtistSortOrder, "列表列数" to info.showArtistGridColumns, "上次扫描时间" to info.showArtistLastScanTime, "自定义文字" to info.showArtistCustomText)
+                    listOf(
+                        R.string.info_item_artist_count to info.showArtistCount,
+                        R.string.info_item_sort_order to info.showArtistSortOrder,
+                        R.string.info_item_grid_columns to info.showArtistGridColumns,
+                        R.string.info_item_last_scan_time to info.showArtistLastScanTime,
+                        R.string.info_item_custom_text to info.showArtistCustomText,
+                    )
                 } else {
-                    listOf("专辑数量" to info.showAlbumCount, "排序方式" to info.showAlbumSortOrder, "列表列数" to info.showAlbumGridColumns, "上次扫描时间" to info.showAlbumLastScanTime, "自定义文字" to info.showAlbumCustomText)
+                    listOf(
+                        R.string.info_item_album_count to info.showAlbumCount,
+                        R.string.info_item_sort_order to info.showAlbumSortOrder,
+                        R.string.info_item_grid_columns to info.showAlbumGridColumns,
+                        R.string.info_item_last_scan_time to info.showAlbumLastScanTime,
+                        R.string.info_item_custom_text to info.showAlbumCustomText,
+                    )
                 }
-                selections.forEach { (label, selected) ->
-                    AccentTextChoice(label, selected, onClick = {
+                selections.forEach { (labelRes, selected) ->
+                    AccentTextChoice(stringResource(labelRes), selected, onClick = {
                         update {
-                            if (isArtist) when (label) {
-                                "艺术家数量" -> it.copy(showArtistCount = !selected)
-                                "排序方式" -> it.copy(showArtistSortOrder = !selected)
-                                "列表列数" -> it.copy(showArtistGridColumns = !selected)
-                                "上次扫描时间" -> it.copy(showArtistLastScanTime = !selected)
+                            if (isArtist) when (labelRes) {
+                                R.string.info_item_artist_count -> it.copy(showArtistCount = !selected)
+                                R.string.info_item_sort_order -> it.copy(showArtistSortOrder = !selected)
+                                R.string.info_item_grid_columns -> it.copy(showArtistGridColumns = !selected)
+                                R.string.info_item_last_scan_time -> it.copy(showArtistLastScanTime = !selected)
                                 else -> it.copy(showArtistCustomText = !selected)
-                            } else when (label) {
-                                "专辑数量" -> it.copy(showAlbumCount = !selected)
-                                "排序方式" -> it.copy(showAlbumSortOrder = !selected)
-                                "列表列数" -> it.copy(showAlbumGridColumns = !selected)
-                                "上次扫描时间" -> it.copy(showAlbumLastScanTime = !selected)
+                            } else when (labelRes) {
+                                R.string.info_item_album_count -> it.copy(showAlbumCount = !selected)
+                                R.string.info_item_sort_order -> it.copy(showAlbumSortOrder = !selected)
+                                R.string.info_item_grid_columns -> it.copy(showAlbumGridColumns = !selected)
+                                R.string.info_item_last_scan_time -> it.copy(showAlbumLastScanTime = !selected)
                                 else -> it.copy(showAlbumCustomText = !selected)
                             }
                         }
@@ -153,25 +166,25 @@ fun BrowseGroupDisplaySheet(
             SettingsTextFieldRow(
                 value = if (isArtist) info.artistCustomText else info.albumCustomText,
                 onValueChange = { text -> update { if (isArtist) it.copy(artistCustomText = text) else it.copy(albumCustomText = text) } },
-                placeholder = "输入自定义文本",
+                placeholder = stringResource(R.string.custom_text_placeholder),
                 enabled = customEnabled,
             )
             if (!isArtist) {
-                Text("专辑副行", style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
+                Text(stringResource(R.string.album_subtitle_label), style = MicaTheme.typography.caption, color = MicaTheme.colors.textSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                 ) {
                     listOf(
-                        "艺术家" to info.showAlbumSubtitleArtist,
-                        "发行日期" to info.showAlbumSubtitleReleaseDate,
-                        "歌曲数量" to info.showAlbumSubtitleSongCount,
-                    ).forEach { (label, selected) ->
-                        AccentTextChoice(label, selected, onClick = {
+                        R.string.subtitle_item_artist to info.showAlbumSubtitleArtist,
+                        R.string.subtitle_item_release_date to info.showAlbumSubtitleReleaseDate,
+                        R.string.info_item_song_count to info.showAlbumSubtitleSongCount,
+                    ).forEach { (labelRes, selected) ->
+                        AccentTextChoice(stringResource(labelRes), selected, onClick = {
                             update {
-                                when (label) {
-                                    "艺术家" -> it.copy(showAlbumSubtitleArtist = !selected)
-                                    "发行日期" -> it.copy(showAlbumSubtitleReleaseDate = !selected)
+                                when (labelRes) {
+                                    R.string.subtitle_item_artist -> it.copy(showAlbumSubtitleArtist = !selected)
+                                    R.string.subtitle_item_release_date -> it.copy(showAlbumSubtitleReleaseDate = !selected)
                                     else -> it.copy(showAlbumSubtitleSongCount = !selected)
                                 }
                             }

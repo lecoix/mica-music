@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -75,6 +77,17 @@ fun SongRow(
     val rowHeight = if (compact) 48.dp else HifiSize.listRowHeight
     val qualityBadge = songQualityBadgeLabel(song, infoVisibility).takeIf { subtitleOverride == null }
     val artistDisplay = ArtistNames.normalizeDisplay(song.artist)
+    val rowContentDescription = if (selectionMode) {
+        if (isSelected) {
+            stringResource(R.string.cd_song_deselect, song.title, artistDisplay)
+        } else {
+            stringResource(R.string.cd_song_select, song.title, artistDisplay)
+        }
+    } else if (!compact && qualityBadge != null) {
+        stringResource(R.string.cd_song_play_with_quality, song.title, artistDisplay, qualityBadge)
+    } else {
+        stringResource(R.string.cd_song_play, song.title, artistDisplay)
+    }
     Column(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -82,16 +95,7 @@ fun SongRow(
                 .fillMaxWidth()
                 .height(rowHeight)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = if (selectionMode) {
-                        "${if (isSelected) "取消选择" else "选择"} ${song.title}，$artistDisplay"
-                    } else {
-                        buildString {
-                            append("播放 ${song.title}，$artistDisplay")
-                            if (!compact && qualityBadge != null) {
-                                append("，$qualityBadge")
-                            }
-                        }
-                    }
+                    contentDescription = rowContentDescription
                     selected = if (selectionMode) isSelected else isCurrent
                     role = Role.Button
                 }
@@ -193,11 +197,15 @@ internal fun songTrailingLabel(song: Song, mode: SongTrailingInfo): String? = wh
 internal fun songQualityBadgeLabel(song: Song, visibility: SongListInfoVisibility): String? =
     if (visibility.showSongQualityTier) LibraryAnalyzer.qualityBadgeLabel(song.metadata) else null
 
-internal fun songSubtitle(song: Song, visibility: SongListInfoVisibility): String =
+internal fun songSubtitle(
+    song: Song,
+    visibility: SongListInfoVisibility,
+    playCountFormatter: (Int) -> String = { count -> if (count == 1) "1 play" else "$count plays" },
+): String =
     listOfNotNull(
         ArtistNames.normalizeDisplay(song.artist).takeIf { visibility.showSongArtist },
         song.album.takeIf { visibility.showSongAlbum },
-        "${song.playCount} 次播放".takeIf { visibility.showSongPlayCount && song.playCount > 0 },
+        playCountFormatter(song.playCount).takeIf { visibility.showSongPlayCount && song.playCount > 0 },
         song.durationLabel.takeIf { visibility.showSongDuration && song.durationSec > 0 },
     ).joinToString(" · ")
 
@@ -244,7 +252,10 @@ internal fun SongSubtitleLine(
     modifier: Modifier = Modifier,
 ) {
     val badge = if (subtitleOverride == null) songQualityBadgeLabel(song, visibility) else null
-    val text = subtitleOverride ?: songSubtitle(song, visibility)
+    val resources = LocalContext.current.resources
+    val text = subtitleOverride ?: songSubtitle(song, visibility) { count ->
+        resources.getQuantityString(R.plurals.song_play_count, count, count)
+    }
     if (badge == null && text.isBlank()) return
     Row(
         modifier = modifier,

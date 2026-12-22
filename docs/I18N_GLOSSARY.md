@@ -176,4 +176,72 @@
 | `diag_crash_log_subject` | Mica Music 闪退日志 | Mica Music Crash Log | 分享主题 |
 | `diag_crash_log_chooser` | 导出闪退日志 | Export Crash Log | 分享选择器标题 |
 
+## 批 4：`ui/components/` 与 `ui/overlay/`（`strings_components.xml`）
+
+### 侧边抽屉导航
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `drawer_section_library` | 曲库 | Library | 抽屉分组标题 |
+| `drawer_section_discover` | 发现 | Discover | 抽屉分组标题 |
+| `drawer_section_playlists` | 歌单 | Playlists | 抽屉分组标题 |
+| `drawer_item_songs` | 歌曲 | Tracks | 导航项（与 `Track` 术语一致） |
+| `drawer_item_artists` | 艺术家 | Artists | 导航项 |
+| `drawer_item_albums` | 专辑 | Albums | 导航项 |
+| `drawer_item_folders` | 文件夹 | Folders | 导航项 |
+| `drawer_item_remote` | 远程曲库 | Remote | 导航项 |
+| `drawer_item_recent` | 最近播放 | Recently Played | 导航项 |
+| `drawer_item_library_analysis` | 音乐库分析 | Library Insights | 导航项 |
+| `drawer_item_new_playlist` | 新建歌单 | New Playlist | 操作项 |
+| `drawer_item_equalizer` | 均衡器 | Equalizer | 底部导航项 |
+| `drawer_item_about` | 关于 | About | 底部导航项 |
+| `drawer_item_settings` | 设置 | Settings | 底部导航项 |
+
+### 排序、显示设置与列表信息栏
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `sort_and_display_title` | 排序与显示 | Sort & Display | 排序面板标题 |
+| `sort_by_label` | 排序依据 | Sort By | 排序字段分组 |
+| `sort_order_label` | 方向 | Order | 升降序分组 |
+| `info_row_content_label` | 信息行内容 | Info Bar | 曲目副行/信息栏设置 |
+| `album_subtitle_label` | 专辑副行 | Album Subtitle | 专辑卡片副行显示 |
+| `song_subtitle_label` | 歌曲副行 | Track Subtitle | 歌曲列表副行显示 |
+| `trailing_info_label` | 右侧信息 | Right-Side Info | 列表项右侧信息 |
+| `action_multi_select` | 多选 | Multi-Select | 批量选择入口 |
+| `sort_field_locked` | `%1$s · 已锁定` | `%1$s · Locked` | 固定排序字段提示 |
+
+### 播放队列、调速/音高、歌词偏移与睡眠定时
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `queue_title` | 播放列表 | Up Next | 底部队列 Sheet 标题 |
+| `queue_pane_title` | 播放队列 | Playback Queue | 宽屏侧边栏队列标题 |
+| `queue_mode_sequential` / `repeat_all` / `repeat_one` / `shuffle` | 顺序播放 / 列表循环 / 单曲循环 / 随机播放 | Sequential / Repeat All / Repeat One / Shuffle | 四态循环模式 |
+| `tuning_title` | 速度 / 音高 | Speed / Pitch | 播放微调面板标题 |
+| `lyrics_offset_song_title` | 单曲歌词偏移 | Track Lyrics Offset | 单曲偏移面板 |
+| `lyrics_offset_global_title` | 全局歌词偏移 | Global Lyrics Offset | 全局偏移面板 |
+| `sleep_timer_extend_title` | 自动延长到当前曲结束 | Finish current track | 睡眠定时选项 |
+| `sleep_timer_update_action` | 更新定时 | Update Timer | 更新已有定时 |
+| `sleep_timer_turn_off_action` | 关闭定时 | Turn Off Timer | 关闭当前定时 |
+
+### 歌曲菜单、歌单选择、空状态、Snackbar 与桌面歌词
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `song_menu_add_to_playlist` | 添加到歌单 | Add to Playlist | 歌曲长按菜单 |
+| `song_menu_play_next` | 下一首播放 | Play Next | 歌曲长按菜单 |
+| `song_menu_lyrics_offset` | 歌词偏移 | Lyrics Offset | 歌曲长按菜单 |
+| `song_menu_share` | 分享 | Share | 歌曲长按菜单 |
+| `song_menu_edit_tags_lyrico` | 使用 Lyrico 编辑音乐标签 | Edit Tags with Lyrico | 外部标签编辑入口 |
+| `song_menu_track_info` | 歌曲信息 | Track Info | 歌曲详情入口 |
+| `song_menu_remove_from_playlist` | 从此歌单中移除 | Remove from Playlist | 歌单内移除 |
+| `song_menu_delete_track` | 删除音乐 | Delete Track | 删除曲目 |
+| `playlist_create_and_add` | 创建并添加 | Create & Add | 新建歌单并加入 |
+| `empty_no_music_title` | 还没有导入音乐 | No Music Imported Yet | 空曲库主标题 |
+| `empty_select_music_folder` | 选择曲库文件夹 | Select Music Folder | 空曲库主按钮 |
+| `empty_scan_system_library` | 扫描系统音乐库 | Scan System Library | 空曲库次按钮 |
+| `empty_permission_title` | 需要读取音频权限 | Audio Permission Required | 权限空状态 |
+| `snackbar_title_scan_complete` | 曲库扫描完成 | Library Scan Complete | Snackbar 标题 |
+| `snackbar_title_sleep_active` / `ended` / `off` | 睡眠定时已生效 / 已结束 / 已关闭 | Sleep Timer Active / Ended / Off | 睡眠定时反馈 |
+| `snackbar_title_error` | 操作未完成 | Action Incomplete | 错误类 Snackbar 标题 |
+| `cd_lyrics_interlude` | 间奏 | Interlude | 桌面歌词间奏无障碍标签 |
+
+
 

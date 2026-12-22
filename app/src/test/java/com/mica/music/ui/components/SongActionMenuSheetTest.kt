@@ -1,7 +1,10 @@
 package com.mica.music.ui.components
 
+import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.SongSource
 import com.mica.music.testutil.SongFixtures
 import com.mica.music.ui.theme.MicaTheme
@@ -19,6 +22,7 @@ class SongActionMenuSheetTest {
 
     @Test
     fun remoteMenuKeepsLibraryActionsButHidesLocalFileWrites() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val song = SongFixtures.song("remote-menu", "Remote menu").copy(source = SongSource.REMOTE)
 
         composeRule.setContent {
@@ -35,11 +39,11 @@ class SongActionMenuSheetTest {
             }
         }
 
-        composeRule.onNodeWithText("添加到歌单").assertExists()
-        composeRule.onNodeWithText("下一首播放").assertExists()
-        composeRule.onNodeWithText("分享").assertExists()
-        composeRule.onNodeWithText("歌曲信息").assertExists()
-        composeRule.onNodeWithText("使用Lyrico编辑音乐标签").assertDoesNotExist()
-        composeRule.onNodeWithText("删除音乐").assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_add_to_playlist)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_play_next)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_share)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_track_info)).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_edit_tags_lyrico)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.song_menu_delete_track)).assertDoesNotExist()
     }
 }

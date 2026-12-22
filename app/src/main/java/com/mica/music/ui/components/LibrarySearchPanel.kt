@@ -3,8 +3,10 @@ package com.mica.music.ui.components
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
@@ -27,9 +29,9 @@ fun LibrarySearchPanel(
     modifier: Modifier = Modifier,
 ) {
     val emptyMessage = if (query.isBlank()) {
-        "输入关键词开始搜索"
+        stringResource(R.string.search_prompt_start)
     } else {
-        "未找到「$query」相关歌曲"
+        stringResource(R.string.search_no_results, query)
     }
 
     SongListPanel(

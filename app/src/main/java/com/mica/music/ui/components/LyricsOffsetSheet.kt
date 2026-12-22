@@ -61,25 +61,33 @@ fun LyricsOffsetSheet(
                 .padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.md),
             verticalArrangement = Arrangement.spacedBy(HifiSpacing.md),
         ) {
+            val context = androidx.compose.ui.platform.LocalContext.current
             Text(
-                text = if (editingSong) "本曲歌词偏移" else "全局歌词偏移",
+                text = androidx.compose.ui.res.stringResource(
+                    if (editingSong) com.mica.music.R.string.lyrics_offset_song_title else com.mica.music.R.string.lyrics_offset_global_title,
+                ),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
             Text(
-                text = "正数让歌词提前，负数让歌词延后；不会修改音频进度或歌词文件。",
+                text = androidx.compose.ui.res.stringResource(com.mica.music.R.string.lyrics_offset_desc),
                 style = MicaTheme.typography.bodySm,
                 color = MicaTheme.colors.textSecondary,
             )
             if (editingSong) {
                 Text(
-                    text = "全局 ${formatLyricsOffset(globalOffsetMs)}  ·  本曲 ${formatLyricsOffset(current)}  ·  实际 ${formatLyricsOffset(effective)}",
+                    text = androidx.compose.ui.res.stringResource(
+                        com.mica.music.R.string.lyrics_offset_summary,
+                        formatLyricsOffset(context, globalOffsetMs),
+                        formatLyricsOffset(context, current),
+                        formatLyricsOffset(context, effective),
+                    ),
                     style = MicaTheme.typography.monoMd,
                     color = MicaTheme.colors.accent,
                 )
             } else {
                 Text(
-                    text = formatLyricsOffset(current),
+                    text = formatLyricsOffset(context, current),
                     style = MicaTheme.typography.monoMd,
                     color = MicaTheme.colors.accent,
                 )
@@ -94,7 +102,11 @@ fun LyricsOffsetSheet(
                 OffsetButton("−0.1", Modifier.weight(1f), showCornerDots = true) {
                     update((current - 100).coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS))
                 }
-                OffsetButton("重置", Modifier.weight(1f), selected = current == 0) { update(0) }
+                OffsetButton(
+                    androidx.compose.ui.res.stringResource(com.mica.music.R.string.action_reset),
+                    Modifier.weight(1f),
+                    selected = current == 0,
+                ) { update(0) }
                 OffsetButton("+0.1", Modifier.weight(1f), showCornerDots = true) {
                     update((current + 100).coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS))
                 }
@@ -103,7 +115,7 @@ fun LyricsOffsetSheet(
                 }
             }
             Text(
-                text = "范围 −5.0 秒至 +5.0 秒，步进 0.1 秒",
+                text = androidx.compose.ui.res.stringResource(com.mica.music.R.string.lyrics_offset_range_hint),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(bottom = 20.dp),
@@ -152,7 +164,7 @@ private fun OffsetButton(
     }
 }
 
-fun formatLyricsOffset(offsetMs: Int): String = when {
-    offsetMs > 0 -> "+%.1f 秒".format(offsetMs / 1000f)
-    else -> "%.1f 秒".format(offsetMs / 1000f)
+fun formatLyricsOffset(context: android.content.Context, offsetMs: Int): String = when {
+    offsetMs > 0 -> context.getString(com.mica.music.R.string.lyrics_offset_seconds_positive, offsetMs / 1000f)
+    else -> context.getString(com.mica.music.R.string.lyrics_offset_seconds, offsetMs / 1000f)
 }
