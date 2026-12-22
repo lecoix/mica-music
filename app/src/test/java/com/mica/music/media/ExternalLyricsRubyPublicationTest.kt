@@ -28,8 +28,11 @@ import org.robolectric.annotation.Config
 class ExternalLyricsRubyPublicationTest {
     @Test fun oldNonCancellableLoadCannotOverwriteNewStatusBarRuby() = runTest { exercise(releaseBeforeCompletion = false) }
     @Test fun releasedCoordinatorCannotRepublishLateDesktopRuby() = runTest { exercise(releaseBeforeCompletion = true) }
+    @Test fun lateInterludeCannotReplaceNewStatusBarLine() = runTest {
+        exercise(releaseBeforeCompletion = false, oldHasInterlude = true)
+    }
 
-    private suspend fun TestScope.exercise(releaseBeforeCompletion: Boolean) {
+    private suspend fun TestScope.exercise(releaseBeforeCompletion: Boolean, oldHasInterlude: Boolean = false) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val previousMode = LyricsPreferences.externalLyricsMode(context)
         val previousReading = LyricsPreferences.lyricReadingEnabled(context)
@@ -42,7 +45,12 @@ class ExternalLyricsRubyPublicationTest {
                 LyricTextPart(LyricTextRole.READING, reading),
             )),
         )))
-        val old = song("ruby-old", "old")
+        val old = if (oldHasInterlude) SongFixtures.song("gap-old").copy(
+            lyricsDocument = listOf(
+                LyricLine(100, "old", endTimeMs = 500),
+                LyricLine(9_000, "next"),
+            ).toLyricsDocumentCompat(),
+        ) else song("ruby-old", "old")
         val fresh = song("ruby-new", "new")
         var item = SongMediaItemCodec.encode(old)
         val listener = slot<Player.Listener>()
@@ -87,6 +95,7 @@ class ExternalLyricsRubyPublicationTest {
                 assertNull(store.state.value.statusBar.line)
             } else {
                 assertEquals("new", store.state.value.statusBar.line!!.original!!.ruby.single().reading)
+                assertNull(store.state.value.statusBar.activeInterlude)
             }
         } finally {
             unblock.complete(Unit)

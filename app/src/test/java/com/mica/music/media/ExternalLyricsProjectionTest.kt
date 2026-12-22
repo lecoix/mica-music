@@ -17,6 +17,8 @@ import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsDocument
 import com.mica.music.data.toLegacyLyricLines
 import com.mica.music.data.toLyricsDocumentCompat
+import com.mica.music.data.renderStateAt
+import com.mica.music.ui.screens.LyricsSurfaceModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -24,6 +26,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExternalLyricsProjectionTest {
+    @Test
+    fun externalInterludeMatchesClassicEvenWithWordFillDisabledAndOverlappingLines() {
+        val previous = LyricLine(1_000, "previous", endTimeMs = 2_000)
+        val next = LyricLine(9_000, "next")
+        for (lines in listOf(
+            listOf(previous, next),
+            listOf(previous.copy(endTimeMs = null), next),
+            listOf(previous, next.copy(timeMs = 8_999)),
+            listOf(previous),
+            listOf(LyricLine(500, "overlap", endTimeMs = 4_000), previous, next),
+            listOf(LyricLine(500, "unknown"), previous, next),
+        )) {
+            val document = lines.toLyricsDocumentCompat()
+            val line = checkNotNull(buildExternalLyricsLine(
+                document, lines, lines.indexOfFirst { it.text == "previous" },
+                LyricsDisplayOptions(false, LyricsBilingualDisplayMode.ALL, wordByWordEnabled = false),
+            ))
+            val store = DesktopLyricsOverlayStateStore()
+            store.publish(line, 1_000, desktopEnabled = true, statusBarEnabled = false)
+            store.setPlaying(true)
+            for (position in listOf(1_999, 2_000, 3_999, 4_000, 8_999, 9_000, 3_000, 1_500)) {
+                store.updatePosition(position)
+                val classic = LyricsSurfaceModel(document.renderStateAt(position)).interlude
+                val external = store.state.value.desktop.activeInterlude
+                assertEquals("at $position for $lines", classic?.startTimeMs, external?.startMs)
+                assertEquals(classic?.endTimeMs, external?.endMs)
+                assertEquals(classic != null, store.needsPositionUpdates())
+            }
+        }
+    }
+
+    @Test
+    fun statusBarWakesAtGapAtPlaybackSpeedAndDropsItOnPauseOrReplacement() {
+        val lines = listOf(LyricLine(1_000, "one", endTimeMs = 3_000), LyricLine(11_000, "two"))
+        val line = checkNotNull(buildExternalLyricsLine(
+            lines.toLyricsDocumentCompat(), lines, 0, LyricsDisplayOptions(false, LyricsBilingualDisplayMode.ALL),
+        ))
+        val store = DesktopLyricsOverlayStateStore()
+        store.publish(line, 1_500, desktopEnabled = false, statusBarEnabled = true)
+        store.setPlaybackState(true, 2f)
+        assertEquals(750L, store.interludeWakeInMs())
+        store.updatePosition(3_000)
+        assertNotNull(store.state.value.statusBar.activeInterlude)
+        assertNull(store.state.value.desktop.activeInterlude)
+        assertNull(store.interludeWakeInMs())
+        store.setPlaying(false)
+        assertNull(store.state.value.statusBar.activeInterlude)
+        store.setPlaying(true)
+        store.publish(line.copy(interlude = null), 3_500, false, true)
+        assertNull(store.state.value.statusBar.activeInterlude)
+        assertEquals(false, store.needsPositionUpdates())
+    }
+
 
     @Test
     fun absentSourceLineEndDoesNotTurnNextLineFallbackIntoWordBoundary() {

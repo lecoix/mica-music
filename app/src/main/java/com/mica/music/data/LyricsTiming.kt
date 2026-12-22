@@ -5,6 +5,9 @@ const val MIN_LYRICS_OFFSET_MS = -MAX_LYRICS_OFFSET_MS
 
 /** User-facing lyrics timing. Positive values make lyrics appear earlier. */
 object LyricsTiming {
+    internal fun isInterludeGap(sourceEndMs: Int, nextStartMs: Int): Boolean =
+        nextStartMs.toLong() - sourceEndMs >= 7_000L
+
     fun normalizeLayer(offsetMs: Int): Int =
         offsetMs.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
 

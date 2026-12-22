@@ -401,24 +401,25 @@ internal class NotificationLyricsCoordinator(
         val watchdogWakeInMs = WATCHDOG_MS.takeIf {
             (localLyricsEnabled && player.isPlaying) || pendingSpec != null || retryWakeInMs != null
         }
-        val externalLyricsWakeInMs = WORD_SYNC_TICK_MS.takeIf {
-            player.isPlaying &&
-                externalLyricsEnabled &&
-                document != null &&
-                desktopLyrics?.needsPositionUpdates() == true
-        }
         desktopLyrics?.updatePosition(
             LyricsTiming.effectivePositionMs(
                 player.currentPosition.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 effectiveLyricsOffsetMs,
             ),
         )
+        val externalLyricsWakeInMs = WORD_SYNC_TICK_MS.takeIf {
+            player.isPlaying &&
+                externalLyricsEnabled &&
+                document != null &&
+                desktopLyrics?.needsPositionUpdates() == true
+        }
         scheduleEarliest(
             notificationWakeInMs,
             externalBoundaryWakeInMs,
             retryWakeInMs,
             watchdogWakeInMs,
             externalLyricsWakeInMs,
+            desktopLyrics?.interludeWakeInMs(),
         )
     }
 
@@ -740,6 +741,21 @@ internal class NotificationLyricsCoordinator(
     }
 }
 
+/** Mirror LyricsTimelineEngine's no-active-line rule once per candidate, never per frame. */
+private fun LyricsDocument.externalInterludeAfter(index: Int): ExternalLyricsInterlude? {
+    val line = lines[index]
+    val start = line.endMs ?: return null
+    val end = lines.getOrNull(index + 1)?.startMs ?: return null
+    if (start < line.startMs || !LyricsTiming.isInterludeGap(start, end)) return null
+    var visibleFrom = start
+    for (earlier in 0 until index) {
+        val earlierEnd = lines[earlier].endMs ?: return null
+        visibleFrom = maxOf(visibleFrom, earlierEnd)
+        if (visibleFrom >= end) return null
+    }
+    return ExternalLyricsInterlude(start, end, visibleFrom)
+}
+
 internal fun buildExternalLyricsLine(
     document: LyricsDocument,
     lyrics: List<LyricLine>,
@@ -828,6 +844,7 @@ internal fun buildExternalLyricsLine(
                 startMs = node.startMs,
                 endMs = node.endMs,
                 nextLineTimeMs = document.lines.getOrNull(index + 1)?.startMs,
+                interlude = document.externalInterludeAfter(index),
                 rows = buildList {
                     if (display.readingEnabled && display.bilingualMode != LyricsBilingualDisplayMode.ORIGINAL && readingPart.isNotBlank() &&
                         bilingualMode != LyricsBilingualDisplayMode.TRANSLATION
@@ -889,6 +906,7 @@ internal fun buildExternalLyricsLine(
             endMs = node.endMs,
             rows = rows,
             nextLineTimeMs = document.lines.getOrNull(index + 1)?.startMs,
+            interlude = document.externalInterludeAfter(index),
         ).withSourceRuby()
     }
 

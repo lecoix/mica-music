@@ -11,6 +11,7 @@ IMPLEMENTATION_VERIFICATION = "IMPLEMENTATION_VERIFICATION"
 OBSOLETE = "OBSOLETE"
 
 REVIEWED_SUITE_CATEGORIES = {
+    "ExternalLyricsInterludeTest": BEHAVIOR_CONTRACT,
     "ExternalLyricsRubyProjectionTest": BEHAVIOR_CONTRACT,
     "ExternalLyricsRubyPublicationTest": BEHAVIOR_CONTRACT,
     "LyricsRubyTest": BEHAVIOR_CONTRACT,
@@ -136,6 +137,8 @@ REVIEWED_SUITE_DEFAULTS = {
 }
 
 REVIEWED_TEST_CATEGORIES = {
+    ("ExternalLyricsProjectionTest", "externalInterludeMatchesClassicEvenWithWordFillDisabledAndOverlappingLines"): BEHAVIOR_CONTRACT,
+    ("ExternalLyricsProjectionTest", "statusBarWakesAtGapAtPlaybackSpeedAndDropsItOnPauseOrReplacement"): BEHAVIOR_CONTRACT,
     ("ExternalRubyLyricsRenderingTest", "filledAndUnfilledOpacityAndSeekApplyToBothBaseAndReading"): BEHAVIOR_CONTRACT,
     ("ExternalRubyLyricsRenderingTest", "oneMarqueeMovesBaseAndReadingByTheSameDistance"): BEHAVIOR_CONTRACT,
     ("ExternalRubyLyricsRenderingTest", "captureDesktopStatusBarAndFallbackWithExistingEffects"): IMPLEMENTATION_VERIFICATION,

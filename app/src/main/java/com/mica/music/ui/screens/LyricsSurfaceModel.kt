@@ -3,6 +3,7 @@ package com.mica.music.ui.screens
 import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricsRenderState
 import com.mica.music.data.LyricsTimelinePhase
+import com.mica.music.data.LyricsTiming
 import kotlinx.coroutines.delay
 
 /** A view of the existing session snapshot. Never rebuild a session or parse lyrics here. */
@@ -28,7 +29,7 @@ internal value class LyricsSurfaceModel(private val state: LyricsRenderState) {
             val gap = state.timeline.phase as? LyricsTimelinePhase.Gap ?: return null
             val start = state.lyrics.getOrNull(gap.previousIndex)?.endTimeMs ?: return null
             val end = state.lyrics.getOrNull(gap.nextIndex)?.timeMs ?: return null
-            if (end - start < 7_000 || state.positionMs !in start until end) return null
+            if (!LyricsTiming.isInterludeGap(start, end) || state.positionMs !in start until end) return null
             return ExpandedLyricDisplayItem.Interlude(gap.nextIndex, start, end)
         }
 

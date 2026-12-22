@@ -34,13 +34,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -49,8 +51,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +89,8 @@ import com.mica.music.media.ExternalLyricsSurfaceState
 import com.mica.music.media.ExternalLyricsText
 import com.mica.music.media.forExternalDisplay
 import com.mica.music.ui.components.marqueeHorizontalEdgeFade
+import com.mica.music.ui.motion.rememberMicaMotionEnabled
+import com.mica.music.ui.screens.classicInterludeVisuals
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.util.DiagnosticLog
 import kotlin.math.abs
@@ -404,7 +412,7 @@ class DesktopLyricsOverlayService : Service() {
 
 }
 
-private enum class ExternalLyricsSurface {
+internal enum class ExternalLyricsSurface {
     DESKTOP,
     STATUS_BAR,
 }
@@ -447,7 +455,7 @@ internal class DesktopLyricsOverlayLifecycleOwner : LifecycleOwner, SavedStateRe
 }
 
 @Composable
-private fun DesktopLyricsOverlayContent(
+internal fun DesktopLyricsOverlayContent(
     stateStore: DesktopLyricsOverlayStateStore,
     uiSettings: AppUiSettings,
     surface: ExternalLyricsSurface,
@@ -469,10 +477,6 @@ private fun DesktopLyricsOverlayContent(
     val hiddenInApp = style.visibilityMode == ExternalLyricsVisibilityMode.HIDE_WHEN_APP_FOREGROUND &&
         renderState.appInForeground
     val visible = surfaceState.visible && !hiddenInApp
-    val displayPositionMs = rememberExternalLyricsFramePosition(
-        surfaceState = surfaceState,
-        active = visible,
-    )
     val originalFontSize = if (surface == ExternalLyricsSurface.DESKTOP) {
         style.desktopOriginalFontSizeSp
     } else {
@@ -520,6 +524,13 @@ private fun DesktopLyricsOverlayContent(
         globalFont = uiSettings.globalFont,
         lyricFont = uiSettings.lyricFont,
     ) {
+        val interlude = surfaceState.activeInterlude
+        val motionEnabled = rememberMicaMotionEnabled()
+        val animate = if (interlude != null) motionEnabled else surfaceState.line?.hasTimedCues == true
+        val displayPositionMs = rememberExternalLyricsFramePosition(
+            surfaceState = surfaceState,
+            active = visible && animate,
+        )
         Box(
             modifier = if (visible) {
                 Modifier
@@ -546,12 +557,23 @@ private fun DesktopLyricsOverlayContent(
                         horizontalAlignment = textAlignment.toHorizontalAlignment(),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        if (interlude != null) {
+                            ExternalInterludeDots(
+                                startMs = interlude.startMs,
+                                endMs = interlude.endMs,
+                                positionMs = displayPositionMs,
+                                fontSizeSp = originalFontSize,
+                                style = style,
+                                motionEnabled = motionEnabled,
+                            )
+                            return@Column
+                        }
                         line.rows.forEach { row ->
                             key(line.lineIndex, line.startMs, row.role, row.text.text) {
                                 ExternalLyricsLineText(
                                     text = row.text,
                                     line = line,
-                                    positionMs = displayPositionMs,
+                                    positionMs = displayPositionMs.intValue,
                                     fontSizeSp = when (row.role) {
                                         LyricTextRole.ORIGINAL, LyricTextRole.EXTRA -> originalFontSize
                                         LyricTextRole.READING, LyricTextRole.TRANSLATION -> translationFontSize
@@ -570,14 +592,49 @@ private fun DesktopLyricsOverlayContent(
 }
 
 @Composable
+private fun ExternalInterludeDots(
+    startMs: Int,
+    endMs: Int,
+    positionMs: IntState,
+    fontSizeSp: Int,
+    style: ExternalLyricsStyle,
+    motionEnabled: Boolean,
+) {
+    val em = with(LocalDensity.current) { fontSizeSp.sp.toDp() }
+    Box(
+        Modifier
+            .size(width = em * 2.1f, height = em * 1.4f)
+            .semantics { contentDescription = "间奏" }
+            .drawWithCache {
+                val brush = externalLyricsBrush(style, size, style.opacityFraction)
+                val diameter = size.width / 4.2f
+                onDrawBehind {
+                    val visuals = if (motionEnabled) {
+                        classicInterludeVisuals(startMs, endMs, positionMs.intValue)
+                    } else null
+                    scale(visuals?.scale ?: 1f) {
+                        repeat(3) { index ->
+                            drawCircle(
+                                brush = brush,
+                                radius = diameter / 2f,
+                                center = Offset(center.x + (index - 1) * diameter * 1.6f, center.y),
+                                alpha = if (visuals == null) 0.85f else visuals.globalAlpha * visuals.dotAlpha[index],
+                            )
+                        }
+                    }
+                }
+            },
+    )
+}
+
+@Composable
 private fun rememberExternalLyricsFramePosition(
     surfaceState: ExternalLyricsSurfaceState,
     active: Boolean,
-): Int {
+): IntState {
     val line = surfaceState.line
-    val hasTimedCues = line?.rows?.any { it.text.cues.isNotEmpty() } == true
-    var framePositionMs by remember(line?.lineIndex, line?.startMs) {
-        mutableLongStateOf(surfaceState.positionMs.toLong())
+    val framePositionMs = remember(line?.lineIndex, line?.startMs, surfaceState.positionMs) {
+        mutableIntStateOf(surfaceState.positionMs.coerceAtLeast(0))
     }
 
     LaunchedEffect(
@@ -587,26 +644,23 @@ private fun rememberExternalLyricsFramePosition(
         line?.lineIndex,
         line?.startMs,
         active,
-        hasTimedCues,
     ) {
         val anchorPositionMs = surfaceState.positionMs.toLong()
-        framePositionMs = anchorPositionMs
-        if (!active || !surfaceState.isPlaying || !hasTimedCues) return@LaunchedEffect
+        framePositionMs.intValue = surfaceState.positionMs.coerceAtLeast(0)
+        if (!active || !surfaceState.isPlaying) return@LaunchedEffect
 
         val anchorFrameNanos = withFrameNanos { it }
         while (true) {
             val frameNanos = withFrameNanos { it }
-            framePositionMs = externalLyricsFramePositionMs(
+            framePositionMs.intValue = externalLyricsFramePositionMs(
                 anchorPositionMs = anchorPositionMs,
                 elapsedFrameNanos = frameNanos - anchorFrameNanos,
                 playbackSpeed = surfaceState.playbackSpeed,
-            )
+            ).toInt()
         }
     }
 
     return framePositionMs
-        .coerceIn(0L, Int.MAX_VALUE.toLong())
-        .toInt()
 }
 
 internal fun externalLyricsFramePositionMs(

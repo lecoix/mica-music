@@ -10,6 +10,7 @@ import com.mica.music.data.LyricTextRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.ceil
 
 /** The only lyric payload retained by either external surface: the currently displayed line. */
 data class ExternalLyricsText(
@@ -23,6 +24,8 @@ data class ExternalLyricsRow(
     val text: ExternalLyricsText,
 )
 
+data class ExternalLyricsInterlude(val startMs: Int, val endMs: Int, val visibleFromMs: Int)
+
 data class ExternalLyricsLine(
     val lineIndex: Int,
     val startMs: Int,
@@ -30,6 +33,7 @@ data class ExternalLyricsLine(
     val endMs: Int?,
     val rows: List<ExternalLyricsRow> = emptyList(),
     val nextLineTimeMs: Int? = null,
+    val interlude: ExternalLyricsInterlude? = null,
 ) {
     constructor(
         lineIndex: Int,
@@ -46,6 +50,9 @@ data class ExternalLyricsLine(
             translation?.let { add(ExternalLyricsRow(LyricTextRole.TRANSLATION, it)) }
         },
     )
+
+    internal val hasTimedCues: Boolean
+        get() = rows.any { it.text.cues.isNotEmpty() }
 
     val reading: ExternalLyricsText?
         get() = rows.firstOrNull { it.role == LyricTextRole.READING }?.text
@@ -105,6 +112,9 @@ data class ExternalLyricsSurfaceState(
 ) {
     val visible: Boolean
         get() = enabled && isPlaying && line != null
+
+    val activeInterlude: ExternalLyricsInterlude?
+        get() = line?.interlude?.takeIf { visible && positionMs in it.visibleFromMs until it.endMs }
 }
 
 /**
@@ -215,12 +225,11 @@ class DesktopLyricsOverlayStateStore {
 
     fun updatePosition(positionMs: Int) {
         val current = _state.value
-        if (!current.desktop.needsPositionUpdates() && !current.statusBar.needsPositionUpdates()) return
-        val desktop = current.desktop.takeIf { it.needsPositionUpdates() }
+        val desktop = current.desktop.takeIf { it.tracksPosition() }
             ?.takeUnless { it.positionMs == positionMs }
             ?.copy(positionMs = positionMs)
             ?: current.desktop
-        val statusBar = current.statusBar.takeIf { it.needsPositionUpdates() }
+        val statusBar = current.statusBar.takeIf { it.tracksPosition() }
             ?.takeUnless { it.positionMs == positionMs }
             ?.copy(positionMs = positionMs)
             ?: current.statusBar
@@ -232,6 +241,15 @@ class DesktopLyricsOverlayStateStore {
     fun needsPositionUpdates(): Boolean {
         val current = _state.value
         return current.desktop.needsPositionUpdates() || current.statusBar.needsPositionUpdates()
+    }
+
+    /** A line without word cues only needs a single wake before the gap starts. */
+    internal fun interludeWakeInMs(): Long? {
+        val current = _state.value
+        val surface = current.desktop.takeIf { it.visible } ?: current.statusBar.takeIf { it.visible } ?: return null
+        val startMs = surface.line?.interlude?.visibleFromMs ?: return null
+        if (startMs <= surface.positionMs) return null
+        return ceil((startMs - surface.positionMs) / surface.playbackSpeed.toDouble()).toLong()
     }
 
     fun setStyle(style: ExternalLyricsStyle) {
@@ -251,5 +269,8 @@ class DesktopLyricsOverlayStateStore {
     }
 }
 
+private fun ExternalLyricsSurfaceState.tracksPosition(): Boolean =
+    visible && (line?.interlude != null || line?.hasTimedCues == true)
+
 private fun ExternalLyricsSurfaceState.needsPositionUpdates(): Boolean =
-    visible && line?.rows?.any { it.text.cues.isNotEmpty() } == true
+    visible && (activeInterlude != null || line?.hasTimedCues == true)
