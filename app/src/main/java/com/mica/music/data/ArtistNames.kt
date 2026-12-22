@@ -1,23 +1,25 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
 import java.util.Locale
 
 enum class ArtistSeparator(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    COMMA("comma", ", 半角逗号"),
-    FULL_WIDTH_COMMA("full_width_comma", "， 全角逗号"),
-    SEMICOLON("semicolon", "; 半角分号"),
-    FULL_WIDTH_SEMICOLON("full_width_semicolon", "； 全角分号"),
-    AMPERSAND("ampersand", "& 与号"),
-    MULTIPLICATION_SIGN("multiplication_sign", "× 乘号"),
-    SLASH("slash", "/ 半角斜杠"),
-    FULL_WIDTH_SLASH("full_width_slash", "／ 全角斜杠"),
-    IDEOGRAPHIC_COMMA("ideographic_comma", "、 顿号"),
-    PIPE("pipe", "| 竖线"),
-    FEAT("feat", "feat."),
-    FT("ft", "ft."),
+    COMMA("comma", R.string.artist_sep_comma),
+    FULL_WIDTH_COMMA("full_width_comma", R.string.artist_sep_full_width_comma),
+    SEMICOLON("semicolon", R.string.artist_sep_semicolon),
+    FULL_WIDTH_SEMICOLON("full_width_semicolon", R.string.artist_sep_full_width_semicolon),
+    AMPERSAND("ampersand", R.string.artist_sep_ampersand),
+    MULTIPLICATION_SIGN("multiplication_sign", R.string.artist_sep_multiplication_sign),
+    SLASH("slash", R.string.artist_sep_slash),
+    FULL_WIDTH_SLASH("full_width_slash", R.string.artist_sep_full_width_slash),
+    IDEOGRAPHIC_COMMA("ideographic_comma", R.string.artist_sep_ideographic_comma),
+    PIPE("pipe", R.string.artist_sep_pipe),
+    FEAT("feat", R.string.artist_sep_feat),
+    FT("ft", R.string.artist_sep_ft),
     ;
 
     val token: String

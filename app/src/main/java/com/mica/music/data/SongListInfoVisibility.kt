@@ -1,5 +1,8 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 data class SongListInfoVisibility(
     val showSongArtist: Boolean = true,
     val showSongAlbum: Boolean = true,
@@ -15,11 +18,11 @@ data class SongListInfoVisibility(
     val trailingInfo: SongTrailingInfo = SongTrailingInfo.FORMAT,
 )
 
-enum class SongTrailingInfo(val storageValue: Int, val label: String) {
-    PLAY_COUNT(0, "播放次数"),
-    FORMAT(1, "格式"),
-    DURATION(2, "时长"),
-    NONE(3, "不显示");
+enum class SongTrailingInfo(val storageValue: Int, @get:StringRes val labelRes: Int) {
+    PLAY_COUNT(0, R.string.sort_field_play_count),
+    FORMAT(1, R.string.song_trailing_format),
+    DURATION(2, R.string.sort_field_duration),
+    NONE(3, R.string.song_trailing_none);
 
     companion object {
         fun fromStorage(value: Int): SongTrailingInfo = entries.firstOrNull { it.storageValue == value } ?: FORMAT

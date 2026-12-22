@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.mica.music.R
 import com.mica.music.data.preferences.AppearancePreferences
 import com.mica.music.data.preferences.FontPreferences
 import com.mica.music.data.preferences.LibraryBrowseSettings
@@ -143,10 +144,16 @@ class AppearanceUiSettings(context: Context) {
                 AppWallpaperImporter.ImportResult(false, "")
             }
             AppWallpaperStore.ReplaceResult.PREPARE_FAILED -> {
-                AppWallpaperImporter.ImportResult(false, "无法读取或保存壁纸图片")
+                AppWallpaperImporter.ImportResult(
+                    false,
+                    appContext.getString(R.string.wallpaper_error_read_save),
+                )
             }
             AppWallpaperStore.ReplaceResult.COMMIT_FAILED -> {
-                AppWallpaperImporter.ImportResult(false, "壁纸图片无法提交")
+                AppWallpaperImporter.ImportResult(
+                    false,
+                    appContext.getString(R.string.wallpaper_error_commit),
+                )
             }
             AppWallpaperStore.ReplaceResult.APPLIED -> {
                 error("prepare must not return APPLIED")

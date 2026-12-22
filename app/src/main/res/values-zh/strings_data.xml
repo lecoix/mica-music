@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accent colors -->
+    <string name="accent_color_purple">紫韵</string>
+    <string name="accent_color_gold">鎏金</string>
+    <string name="accent_color_teal">青釉</string>
+    <string name="accent_color_coral">珊瑚</string>
+    <string name="accent_color_dynamic">动态取色</string>
+    <string name="accent_color_custom">自定义</string>
+
+    <!-- Launcher icons -->
+    <string name="launcher_icon_dawn">晨曦</string>
+    <string name="launcher_icon_cream">奶白墨</string>
+    <string name="launcher_icon_purple">紫韵</string>
+    <string name="launcher_icon_midnight">午夜紫</string>
+    <string name="launcher_icon_gold">鎏金夜</string>
+    <string name="launcher_icon_teal">青釉</string>
+    <string name="launcher_icon_coral">珊瑚</string>
+
+    <!-- Mica background presets -->
+    <string name="mica_preset_dawn">晨曦</string>
+    <string name="mica_preset_dusk">暮色</string>
+    <string name="mica_preset_midnight">午夜</string>
+    <string name="mica_preset_aurora">极光</string>
+    <string name="mica_preset_fog">雾霭</string>
+    <string name="mica_preset_custom">自定义</string>
+
+    <!-- Fonts & wallpaper -->
+    <string name="font_source_system">系统默认</string>
+    <string name="font_source_imported">导入字体</string>
+    <string name="wallpaper_error_read_save">无法读取或保存壁纸图片</string>
+    <string name="wallpaper_error_commit">壁纸图片无法提交</string>
+
+    <!-- Artist separators -->
+    <string name="artist_sep_comma">, 半角逗号</string>
+    <string name="artist_sep_full_width_comma">， 全角逗号</string>
+    <string name="artist_sep_semicolon">; 半角分号</string>
+    <string name="artist_sep_full_width_semicolon">； 全角分号</string>
+    <string name="artist_sep_ampersand">&amp; 与号</string>
+    <string name="artist_sep_multiplication_sign">× 乘号</string>
+    <string name="artist_sep_slash">/ 半角斜杠</string>
+    <string name="artist_sep_full_width_slash">／ 全角斜杠</string>
+    <string name="artist_sep_ideographic_comma">、 顿号</string>
+    <string name="artist_sep_pipe">| 竖线</string>
+    <string name="artist_sep_feat">feat.</string>
+    <string name="artist_sep_ft">ft.</string>
+
+    <!-- Compact lyrics & cover display -->
+    <string name="compact_lyrics_auto">自动</string>
+    <string name="compact_lyrics_three">三行</string>
+    <string name="compact_lyrics_one">一行</string>
+    <string name="cover_display_crop_fill">裁切填充</string>
+    <string name="cover_display_fit_original">原样比例</string>
+
+    <!-- External lyrics -->
+    <string name="external_lyrics_mode_off">关闭</string>
+    <string name="external_lyrics_mode_desktop">桌面歌词</string>
+    <string name="external_lyrics_mode_status_bar">状态栏歌词</string>
+    <string name="external_lyrics_visibility_default">默认</string>
+    <string name="external_lyrics_visibility_hide_in_app">在软件内隐藏</string>
+    <string name="external_lyrics_color_single">单色</string>
+    <string name="external_lyrics_color_gradient">多色混合</string>
+
+    <!-- Hi-Res badge -->
+    <string name="hires_badge_default">默认</string>
+    <string name="hires_badge_gold_label">黄底镂空</string>
+    <string name="hires_badge_custom_image">自定义图片</string>
+
+    <!-- Lyrics page settings -->
+    <string name="align_start">靠左</string>
+    <string name="align_center">居中</string>
+    <string name="align_end">靠右</string>
+    <string name="lyrics_theme_list">经典列表</string>
+    <string name="lyrics_theme_cloud">歌词云</string>
+    <string name="lyrics_theme_letter">信笺</string>
+    <string name="lyrics_word_anim_hard_fill">硬边逐字填充</string>
+    <string name="lyrics_word_anim_syllable_lift">音节抬升</string>
+    <string name="lyrics_word_anim_soft_fill">柔边逐字填充</string>
+    <string name="lyrics_word_anim_word_step">纯逐字切换</string>
+    <string name="playback_content_color_auto">自动</string>
+    <string name="playback_content_color_dynamic">动态取色</string>
+    <string name="playback_content_color_light">浅色（白）</string>
+    <string name="playback_content_color_dark">深色（黑）</string>
+    <string name="lyrics_bilingual_all">全部歌词</string>
+    <string name="lyrics_bilingual_original">仅原歌词</string>
+    <string name="lyrics_bilingual_translation">仅翻译歌词</string>
+
+    <!-- Mini player -->
+    <string name="mini_player_style_floating_island">浮岛卡片</string>
+    <string name="mini_player_style_audiophile">极简 Hi‑Fi</string>
+    <string name="mini_player_swipe_none">无</string>
+    <string name="mini_player_swipe_previous">上一曲</string>
+    <string name="mini_player_swipe_next">下一曲</string>
+
+    <!-- Player cover & background modes -->
+    <string name="player_cover_mode_standard">标准</string>
+    <string name="player_cover_mode_custom_standard">自定义标准</string>
+    <string name="player_cover_mode_particle">粒子封面</string>
+    <string name="player_cover_mode_pause_fold">平行封面带</string>
+    <string name="player_cover_mode_retro_3d">复古立体封面</string>
+    <string name="player_cover_mode_photo_stack">拍立得回忆</string>
+    <string name="player_bg_theme">主题色</string>
+    <string name="player_bg_artwork_gradient">封面渐变</string>
+    <string name="player_bg_cover_glow">封面模糊</string>
+    <string name="player_bg_dynamic_light">动态烟云</string>
+    <string name="player_bg_dynamic_artwork">流光溢彩</string>
+    <string name="player_bg_star_map">星图</string>
+    <string name="player_bg_rain_glass">雨幕玻璃</string>
+
+    <!-- Player lower layout config -->
+    <string name="player_comp_cover">专辑封面</string>
+    <string name="player_comp_info">信息行</string>
+    <string name="player_comp_title">歌曲标题</string>
+    <string name="player_comp_lyrics">紧凑歌词</string>
+    <string name="player_comp_progress">进度条</string>
+    <string name="player_comp_controls">播放控制</string>
+    <string name="player_text_target_title">歌名</string>
+    <string name="player_text_target_subtitle">副标题</string>
+    <string name="player_text_target_lyrics">紧凑歌词</string>
+    <string name="player_subtitle_artist_album">歌手 + 专辑</string>
+    <string name="player_subtitle_artist_only">仅歌手</string>
+    <string name="player_subtitle_hidden">隐藏</string>
+    <string name="player_progress_time_elapsed_total">已播 / 总时长</string>
+    <string name="player_progress_time_elapsed_remaining">已播 / 剩余</string>
+    <string name="player_progress_time_hidden">隐藏</string>
+    <string name="player_control_queue_mode">播放模式</string>
+    <string name="player_control_previous">上一首</string>
+    <string name="player_control_play_pause">播放/暂停</string>
+    <string name="player_control_next">下一首</string>
+    <string name="player_control_queue">播放列表</string>
+
+    <!-- Sidebar & status bar -->
+    <string name="playlist_sidebar_default">默认形式</string>
+    <string name="playlist_sidebar_overview">歌单总览</string>
+    <string name="status_bar_off">关闭</string>
+    <string name="status_bar_player_only">仅播放页隐藏</string>
+    <string name="status_bar_non_player_only">仅非播放页隐藏</string>
+    <string name="status_bar_all">全部隐藏</string>
+
+    <!-- Sort & browse -->
+    <string name="sort_field_title">标题</string>
+    <string name="sort_field_file_name">文件名</string>
+    <string name="sort_field_album">专辑</string>
+    <string name="sort_field_artist">艺术家</string>
+    <string name="sort_field_size">大小</string>
+    <string name="sort_field_year">日期</string>
+    <string name="sort_field_folder">文件夹</string>
+    <string name="sort_field_play_count">播放次数</string>
+    <string name="sort_field_last_played">最近播放</string>
+    <string name="sort_field_duration">时长</string>
+    <string name="sort_field_date_modified">修改时间</string>
+    <string name="sort_field_date_added">添加时间</string>
+    <string name="sort_field_custom">自定义</string>
+    <string name="sort_field_song_count">歌曲数量</string>
+    <string name="sort_direction_asc">升序</string>
+    <string name="sort_direction_desc">降序</string>
+    <string name="folder_browse_hierarchy">层级浏览</string>
+    <string name="folder_browse_music_folders">扁平浏览</string>
+    <string name="song_trailing_format">格式</string>
+    <string name="song_trailing_none">不显示</string>
+
+    <!-- Player info pitch -->
+    <string name="player_info_pitch_positive">+%1$d 半音</string>
+    <string name="player_info_pitch_negative">%1$d 半音</string>
+    <string name="player_info_pitch_zero">0 半音</string>
+
+    <!-- Song details -->
+    <string name="song_detail_title">标题</string>
+    <string name="song_detail_artist">艺术家</string>
+    <string name="song_detail_album">专辑</string>
+    <string name="song_detail_album_artist">专辑艺术家</string>
+    <string name="song_detail_disc_number">碟号</string>
+    <string name="song_detail_track_number">音轨号</string>
+    <string name="song_detail_date">日期</string>
+    <string name="song_detail_media_source">媒体来源</string>
+    <string name="song_detail_play_count">播放次数</string>
+    <string name="song_detail_total_listen_time">累计播放时长</string>
+    <string name="song_detail_duration">时长</string>
+    <string name="song_detail_bitrate">比特率</string>
+    <string name="song_detail_sample_rate">采样率</string>
+    <string name="song_detail_bit_depth">位深</string>
+    <string name="song_detail_integrated_loudness">综合响度</string>
+    <string name="song_detail_sample_peak">采样峰值</string>
+    <string name="song_detail_normalization_gain">标准化增益</string>
+    <string name="song_detail_size">大小</string>
+    <string name="song_detail_format">格式</string>
+    <string name="song_detail_path">路径</string>
+    <string name="song_detail_file_name">文件名</string>
+    <string name="song_detail_codec_settings">编码器设置</string>
+    <string name="song_detail_copyright">版权</string>
+    <string name="song_detail_comment">注释</string>
+    <string name="song_detail_date_added">添加时间</string>
+    <string name="song_detail_date_modified">修改时间</string>
+    <string name="media_source_remote">远程曲库</string>
+    <string name="media_source_mediastore">MediaStore 媒体库</string>
+    <string name="media_source_folder_saf">文件夹（SAF）</string>
+    <string name="media_source_folder_named">文件夹 · %1$s</string>
+    <string name="media_source_folder_scan">文件夹扫描</string>
+    <string name="song_detail_loudness_mica">%1$.1f LUFS · Mica 分析</string>
+    <plurals name="song_detail_listen_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+</resources>

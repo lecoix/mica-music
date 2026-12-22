@@ -1,5 +1,8 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 /**
  * 标准系播放页折叠（紧凑）歌词显示行数。
  * 适用于 [PlayerCoverFlowMode.STANDARD]、粒子封面、平行封面带、复古立体封面；
@@ -7,16 +10,16 @@ package com.mica.music.data
  */
 enum class CompactLyricsLineMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
     /** 按可用高度在一行与三行之间自适应（布局引擎现状）。 */
-    AUTO("auto", "自动"),
+    AUTO("auto", R.string.compact_lyrics_auto),
 
     /** 固定显示上一句 / 当前 / 下一句。 */
-    THREE("three", "三行"),
+    THREE("three", R.string.compact_lyrics_three),
 
     /** 固定只显示当前句。 */
-    ONE("one", "一行"),
+    ONE("one", R.string.compact_lyrics_one),
     ;
 
     companion object {

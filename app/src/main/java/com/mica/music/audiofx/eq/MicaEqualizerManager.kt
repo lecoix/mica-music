@@ -118,7 +118,7 @@ object MicaEqualizerManager {
 
     fun snapshot(context: Context): EqualizerSnapshot {
         ensurePreferencesLoaded(context)
-        val presets = readSystemPresets()
+        val presets = readSystemPresets(context)
         return EqualizerSnapshot(
             enabled = EqualizerPreferences.equalizerEnabled(context),
             selection = EqCustomProfileStore.getSelection(context),
@@ -253,13 +253,13 @@ object MicaEqualizerManager {
         }
     }
 
-    private fun readSystemPresets(): List<EqualizerPresetOption> {
+    private fun readSystemPresets(context: Context): List<EqualizerPresetOption> {
         val eq = systemEqualizer ?: return emptyList()
         return (0 until eq.numberOfPresets.toInt()).map { idx ->
             val systemName = eq.getPresetName(idx.toShort())
             EqualizerPresetOption(
                 index = idx,
-                name = EqPresetLabels.displayName(idx, systemName),
+                name = EqPresetLabels.displayName(context, idx, systemName),
             )
         }
     }

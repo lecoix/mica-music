@@ -1,13 +1,16 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 /** Hi-Res 标志展示样式；内置预设后续在此 enum 扩展。 */
 enum class HiResBadgeStyle(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    DEFAULT("default", "默认"),
-    GOLD_LABEL("gold_label", "黄底镂空"),
-    CUSTOM_IMAGE("custom_image", "自定义图片"),
+    DEFAULT("default", R.string.hires_badge_default),
+    GOLD_LABEL("gold_label", R.string.hires_badge_gold_label),
+    CUSTOM_IMAGE("custom_image", R.string.hires_badge_custom_image),
     ;
 
     companion object {

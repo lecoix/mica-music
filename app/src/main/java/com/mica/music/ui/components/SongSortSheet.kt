@@ -15,6 +15,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
 import com.mica.music.data.AppUiSettings
@@ -77,7 +78,7 @@ fun SongSortSheet(
                 ) {
                     SortDirection.entries.forEach { direction ->
                         AccentTextChoice(
-                            label = direction.label,
+                            label = stringResource(direction.labelRes),
                             selected = direction == currentDirection,
                             onClick = { onApply(currentField, direction) },
                         )
@@ -188,7 +189,7 @@ fun SongSortSheet(
                     verticalArrangement = Arrangement.spacedBy(HifiSpacing.sm),
                 ) {
                     SongTrailingInfo.entries.forEach { trailing ->
-                        AccentTextChoice(trailing.label, trailing == info.trailingInfo, onClick = {
+                        AccentTextChoice(stringResource(trailing.labelRes), trailing == info.trailingInfo, onClick = {
                             update { it.copy(trailingInfo = trailing) }
                         })
                     }
@@ -221,8 +222,9 @@ internal fun SongSortChoices(
     ) {
         fields.forEach { field ->
             val locked = field == SongSortField.CUSTOM && currentField == SongSortField.CUSTOM && customSortLocked
+            val fieldLabel = stringResource(field.labelRes)
             AccentTextChoice(
-                label = if (locked) "${field.label}·锁定" else field.label,
+                label = if (locked) "$fieldLabel·锁定" else fieldLabel,
                 selected = field == currentField,
                 onClick = { onApply(field, if (field == SongSortField.CUSTOM) SortDirection.ASC else currentDirection) },
             )

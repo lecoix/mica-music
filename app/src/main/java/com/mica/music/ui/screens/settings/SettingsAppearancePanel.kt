@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppLauncherIcon
 import com.mica.music.data.AppThemeMode
@@ -136,7 +137,7 @@ internal fun AppearanceSettingsPanel(
 
     SettingsNavigationRow(
         title = "迷你播放栏",
-        subtitle = "${uiSettings.miniPlayerStyle.settingsLabel} · 歌词与滑动手势",
+        subtitle = "${stringResource(uiSettings.miniPlayerStyle.settingsLabelRes)} · 歌词与滑动手势",
         onClick = onOpenMiniPlayer,
     )
 }
@@ -163,7 +164,7 @@ private fun LauncherIconSettingRow() {
         AlertDialog(
             onDismissRequest = { pendingIcon = null },
             shape = RectangleShape,
-            title = { Text("更换为「${icon.settingsLabel}」图标") },
+            title = { Text("更换为「${stringResource(icon.settingsLabelRes)}」图标") },
             text = {
                 Text(
                     "桌面图标可能需要几秒才会刷新；部分桌面会移除主屏上的旧图标，" +

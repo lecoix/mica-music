@@ -1,23 +1,26 @@
 package com.mica.music.data
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.mica.music.R
 import java.text.Collator
 import java.util.Locale
 
-enum class SongSortField(val storageValue: String, val label: String) {
-    TITLE("title", "标题"),
-    FILE_NAME("file_name", "文件名"),
-    ALBUM("album", "专辑"),
-    ARTIST("artist", "艺术家"),
-    SIZE("size", "大小"),
-    YEAR("year", "日期"),
-    FOLDER("folder", "文件夹"),
-    PLAY_COUNT("play_count", "播放次数"),
-    LAST_PLAYED("last_played", "最近播放"),
-    DURATION("duration", "时长"),
-    DATE_MODIFIED("date_modified", "修改时间"),
-    DATE_ADDED("date_added", "添加时间"),
+enum class SongSortField(val storageValue: String, @get:StringRes val labelRes: Int) {
+    TITLE("title", R.string.sort_field_title),
+    FILE_NAME("file_name", R.string.sort_field_file_name),
+    ALBUM("album", R.string.sort_field_album),
+    ARTIST("artist", R.string.sort_field_artist),
+    SIZE("size", R.string.sort_field_size),
+    YEAR("year", R.string.sort_field_year),
+    FOLDER("folder", R.string.sort_field_folder),
+    PLAY_COUNT("play_count", R.string.sort_field_play_count),
+    LAST_PLAYED("last_played", R.string.sort_field_last_played),
+    DURATION("duration", R.string.sort_field_duration),
+    DATE_MODIFIED("date_modified", R.string.sort_field_date_modified),
+    DATE_ADDED("date_added", R.string.sort_field_date_added),
     /** 歌单内按 [UserPlaylist.songIds] 顺序展示，可拖拽调整 */
-    CUSTOM("custom", "自定义"),
+    CUSTOM("custom", R.string.sort_field_custom),
     ;
 
     companion object {
@@ -26,9 +29,9 @@ enum class SongSortField(val storageValue: String, val label: String) {
     }
 }
 
-enum class SortDirection(val storageValue: String, val label: String) {
-    ASC("asc", "升序"),
-    DESC("desc", "降序"),
+enum class SortDirection(val storageValue: String, @get:StringRes val labelRes: Int) {
+    ASC("asc", R.string.sort_direction_asc),
+    DESC("desc", R.string.sort_direction_desc),
     ;
 
     companion object {
@@ -38,8 +41,12 @@ enum class SortDirection(val storageValue: String, val label: String) {
 }
 
 /** 统计栏等展示的排序文案，如「标题 · 升序」；自定义排序不展示方向。 */
-fun formatSortLabel(field: SongSortField, direction: SortDirection): String =
-    if (field == SongSortField.CUSTOM) field.label else "${field.label} · ${direction.label}"
+fun formatSortLabel(context: Context, field: SongSortField, direction: SortDirection): String =
+    if (field == SongSortField.CUSTOM) {
+        context.getString(field.labelRes)
+    } else {
+        "${context.getString(field.labelRes)} · ${context.getString(direction.labelRes)}"
+    }
 
 val REMOTE_SONG_SORT_FIELDS: List<SongSortField> = listOf(
     SongSortField.TITLE,

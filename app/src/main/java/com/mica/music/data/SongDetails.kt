@@ -1,5 +1,7 @@
 package com.mica.music.data
 
+import android.content.Context
+import com.mica.music.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -12,49 +14,53 @@ data class SongDetailRow(
 
 object SongDetails {
 
-    fun buildRows(song: Song, library: MusicLibrary): List<SongDetailRow> = buildList {
+    fun buildRows(context: Context, song: Song, library: MusicLibrary): List<SongDetailRow> = buildList {
         addAll(listOf(
-        SongDetailRow("标题", song.title),
-        SongDetailRow("艺术家", ArtistNames.normalizeDisplay(song.artist)),
-        SongDetailRow("专辑", song.album.ifBlank { "—" }),
-        SongDetailRow("专辑艺术家", song.albumArtist.ifBlank { "—" }),
-        SongDetailRow("碟号", trackNumberLabel(song.discNumber)),
-        SongDetailRow("音轨号", trackNumberLabel(song.trackNumber)),
-        SongDetailRow("日期", releaseDateLabel(song.year, song.releaseDate)),
-        SongDetailRow("媒体来源", mediaSourceLabel(song, library)),
-        SongDetailRow("播放次数", song.playCount.toString()),
-        SongDetailRow("累计播放时长", formatListenMinutes(song.totalListenSeconds)),
-        SongDetailRow("时长", song.durationLabel),
-        SongDetailRow("比特率", song.metadata.bitrateLabel),
-        SongDetailRow("采样率", sampleRateLabel(song.metadata)),
-        SongDetailRow("位深", bitDepthLabel(song.metadata.bitsPerSample)),
-        SongDetailRow("综合响度", loudnessLabel(song)),
-        SongDetailRow("采样峰值", loudnessPeakLabel(song)),
-        SongDetailRow("标准化增益", loudnessGainLabel(song)),
-        SongDetailRow("大小", formatFileSize(song.sizeBytes)),
-        SongDetailRow("格式", song.metadata.containerName.ifBlank { "—" }),
-        SongDetailRow("路径", displayPath(song)),
-        SongDetailRow("文件名", song.fileName.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_title), song.title),
+        SongDetailRow(context.getString(R.string.song_detail_artist), ArtistNames.normalizeDisplay(song.artist)),
+        SongDetailRow(context.getString(R.string.song_detail_album), song.album.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_album_artist), song.albumArtist.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_disc_number), trackNumberLabel(song.discNumber)),
+        SongDetailRow(context.getString(R.string.song_detail_track_number), trackNumberLabel(song.trackNumber)),
+        SongDetailRow(context.getString(R.string.song_detail_date), releaseDateLabel(song.year, song.releaseDate)),
+        SongDetailRow(context.getString(R.string.song_detail_media_source), mediaSourceLabel(context, song, library)),
+        SongDetailRow(context.getString(R.string.song_detail_play_count), song.playCount.toString()),
+        SongDetailRow(context.getString(R.string.song_detail_total_listen_time), formatListenMinutes(context, song.totalListenSeconds)),
+        SongDetailRow(context.getString(R.string.song_detail_duration), song.durationLabel),
+        SongDetailRow(context.getString(R.string.song_detail_bitrate), song.metadata.bitrateLabel),
+        SongDetailRow(context.getString(R.string.song_detail_sample_rate), sampleRateLabel(song.metadata)),
+        SongDetailRow(context.getString(R.string.song_detail_bit_depth), bitDepthLabel(song.metadata.bitsPerSample)),
+        SongDetailRow(context.getString(R.string.song_detail_integrated_loudness), loudnessLabel(context, song)),
+        SongDetailRow(context.getString(R.string.song_detail_sample_peak), loudnessPeakLabel(song)),
+        SongDetailRow(context.getString(R.string.song_detail_normalization_gain), loudnessGainLabel(song)),
+        SongDetailRow(context.getString(R.string.song_detail_size), formatFileSize(song.sizeBytes)),
+        SongDetailRow(context.getString(R.string.song_detail_format), song.metadata.containerName.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_path), displayPath(song)),
+        SongDetailRow(context.getString(R.string.song_detail_file_name), song.fileName.ifBlank { "—" }),
         SongDetailRow(
-            "编码器设置",
+            context.getString(R.string.song_detail_codec_settings),
             song.codecLabel.ifBlank { song.metadata.playbackMimeType }.ifBlank { "—" },
         ),
-        SongDetailRow("版权", song.copyright.ifBlank { "—" }),
-        SongDetailRow("注释", song.comment.ifBlank { "—" }),
-        SongDetailRow("添加时间", formatTimestamp(song.dateAddedMs)),
-        SongDetailRow("修改时间", formatTimestamp(song.dateModifiedMs)),
+        SongDetailRow(context.getString(R.string.song_detail_copyright), song.copyright.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_comment), song.comment.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_date_added), formatTimestamp(song.dateAddedMs)),
+        SongDetailRow(context.getString(R.string.song_detail_date_modified), formatTimestamp(song.dateModifiedMs)),
         ))
     }
 
-    fun mediaSourceLabel(song: Song, library: MusicLibrary): String = when {
-        song.isRemote -> "远程曲库"
-        song.id.startsWith("ms_") -> "MediaStore 媒体库"
+    fun mediaSourceLabel(context: Context, song: Song, library: MusicLibrary): String = when {
+        song.isRemote -> context.getString(R.string.media_source_remote)
+        song.id.startsWith("ms_") -> context.getString(R.string.media_source_mediastore)
         song.id.startsWith("doc_") -> {
             val folder = library.libraryFolderLabel
-            if (folder.isNullOrBlank()) "文件夹（SAF）" else "文件夹 · $folder"
+            if (folder.isNullOrBlank()) {
+                context.getString(R.string.media_source_folder_saf)
+            } else {
+                context.getString(R.string.media_source_folder_named, folder)
+            }
         }
-        library.lastScanSource == ScanSource.FOLDER -> "文件夹扫描"
-        else -> "MediaStore 媒体库"
+        library.lastScanSource == ScanSource.FOLDER -> context.getString(R.string.media_source_folder_scan)
+        else -> context.getString(R.string.media_source_mediastore)
     }
 
     private fun sampleRateLabel(metadata: TrackMetadata): String {
@@ -77,9 +83,9 @@ object SongDetails {
     private fun bitDepthLabel(bits: Int?): String =
         bits?.takeIf { it > 0 }?.let { "$it bit" } ?: "—"
 
-    private fun loudnessLabel(song: Song): String =
+    private fun loudnessLabel(context: Context, song: Song): String =
         song.loudnessAnalysis.takeIf { it.matches(song) }?.integratedLufs
-            ?.let { "%.1f LUFS · Mica 分析".format(it) }
+            ?.let { context.getString(R.string.song_detail_loudness_mica, it) }
             ?: "—"
 
     private fun loudnessPeakLabel(song: Song): String =
@@ -107,9 +113,13 @@ object SongDetails {
         return pattern.format(Date(ms))
     }
 
-    fun formatListenMinutes(seconds: Long): String {
+    fun formatListenMinutes(context: Context, seconds: Long): String {
         val minutes = seconds.coerceAtLeast(0L) / 60L
-        return "$minutes 分钟"
+        return context.resources.getQuantityString(
+            R.plurals.song_detail_listen_minutes,
+            minutes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+            minutes,
+        )
     }
 
     fun trackNumberLabel(trackNumber: Int): String =

@@ -32,6 +32,7 @@ import com.mica.music.data.HiResBadgeStyle
 import com.mica.music.data.Song
 import com.mica.music.data.buildPlayerInfoSegments
 import com.mica.music.data.formatPlayerInfoCurrentTime
+import com.mica.music.data.formatPlayerInfoPlaybackPitch
 import com.mica.music.data.millisUntilNextMinuteBoundary
 import com.mica.music.ui.components.HiFiInfoRow
 import com.mica.music.ui.components.HiResIndicator
@@ -52,7 +53,8 @@ internal fun HiFiBadgeSection(
     hiResBadgeAppearance: HiResBadgeAppearance,
     modifier: Modifier = Modifier,
 ) {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val context = LocalContext.current
+    val locale = context.resources.configuration.locales[0]
     var currentTimeLabel by remember { mutableStateOf(formatPlayerInfoCurrentTime(locale = locale)) }
     LaunchedEffect(playerInfoVisibility.showCurrentTime, locale) {
         if (!playerInfoVisibility.showCurrentTime) return@LaunchedEffect
@@ -66,6 +68,7 @@ internal fun HiFiBadgeSection(
         visibility = playerInfoVisibility,
         currentTimeLabel = currentTimeLabel.takeIf { playerInfoVisibility.showCurrentTime },
         playbackTuning = playbackTuning,
+        formatPitch = { formatPlayerInfoPlaybackPitch(context, it) },
     )
     if (segments.isEmpty()) return
     val infoRowHeight = rememberPlayerInfoRowHeight()

@@ -1,12 +1,15 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 enum class LyricsPageAlignment(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    CENTER("center", "居中"),
-    START("start", "靠左"),
-    END("end", "靠右"),
+    CENTER("center", R.string.align_center),
+    START("start", R.string.align_start),
+    END("end", R.string.align_end),
     ;
 
     companion object {
@@ -17,11 +20,11 @@ enum class LyricsPageAlignment(
 
 enum class LyricsPageTheme(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    LIST("list", "经典列表"),
-    CLOUD("cloud", "歌词云"),
-    LETTER("letter", "信笺"),
+    LIST("list", R.string.lyrics_theme_list),
+    CLOUD("cloud", R.string.lyrics_theme_cloud),
+    LETTER("letter", R.string.lyrics_theme_letter),
     ;
 
     companion object {
@@ -32,15 +35,15 @@ enum class LyricsPageTheme(
 
 enum class LyricsWordAnimationPreset(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
     val usesDiscreteCueFill: Boolean,
     val syllableLiftEnabled: Boolean,
     val wordFadeWidthEm: Float,
 ) {
-    HARD_FILL("hard_fill", "硬边逐字填充", false, false, 0f),
-    SYLLABLE_LIFT("syllable_lift", "音节抬升", true, true, 0f),
-    SOFT_FILL("soft_fill", "柔边逐字填充", false, false, 1f),
-    WORD_STEP("word_step", "纯逐字切换", true, false, 0f),
+    HARD_FILL("hard_fill", R.string.lyrics_word_anim_hard_fill, false, false, 0f),
+    SYLLABLE_LIFT("syllable_lift", R.string.lyrics_word_anim_syllable_lift, true, true, 0f),
+    SOFT_FILL("soft_fill", R.string.lyrics_word_anim_soft_fill, false, false, 1f),
+    WORD_STEP("word_step", R.string.lyrics_word_anim_word_step, true, false, 0f),
     ;
 
     companion object {
@@ -52,12 +55,12 @@ enum class LyricsWordAnimationPreset(
 /** 播放页控件/歌词前景色覆盖（自动 / 稳定动态取色 / 固定浅色 / 固定深色）。 */
 enum class PlaybackContentColorMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    AUTO("auto", "自动"),
-    DYNAMIC("dynamic", "动态取色"),
-    LIGHT("light", "浅色（白）"),
-    DARK("dark", "深色（黑）"),
+    AUTO("auto", R.string.playback_content_color_auto),
+    DYNAMIC("dynamic", R.string.playback_content_color_dynamic),
+    LIGHT("light", R.string.playback_content_color_light),
+    DARK("dark", R.string.playback_content_color_dark),
     ;
 
     companion object {
@@ -75,11 +78,11 @@ typealias LyricsPageTextColorMode = PlaybackContentColorMode
 
 enum class LyricsBilingualDisplayMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    ALL("all", "全部歌词"),
-    ORIGINAL("original", "仅原歌词"),
-    TRANSLATION("translation", "仅翻译歌词"),
+    ALL("all", R.string.lyrics_bilingual_all),
+    ORIGINAL("original", R.string.lyrics_bilingual_original),
+    TRANSLATION("translation", R.string.lyrics_bilingual_translation),
     ;
 
     companion object {

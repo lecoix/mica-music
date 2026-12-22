@@ -15,6 +15,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.SortDirection
 import com.mica.music.data.AppUiSettings
 import com.mica.music.ui.theme.HifiPalette
@@ -91,7 +92,7 @@ fun BrowseGroupDisplaySheet(
             ) {
                 SortDirection.entries.forEach { direction ->
                     AccentTextChoice(
-                        label = direction.label,
+                        label = stringResource(direction.labelRes),
                         selected = direction == currentDirection,
                         onClick = { onDirectionSelected(direction) },
                     )

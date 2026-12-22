@@ -1,9 +1,13 @@
 package com.mica.music.ui.screens.home
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.mica.music.data.BrowseListInfoVisibility
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.FolderBrowseMode
+import com.mica.music.data.SongSortField
+import com.mica.music.data.SortDirection
+import com.mica.music.data.formatSortLabel
 import com.mica.music.testutil.SongFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +22,8 @@ import org.robolectric.annotation.Config
 class HomeLibraryStatsRobolectricTest {
     @Test
     fun artistAndAlbumRootInfoLinesUseIndependentVisibility() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
         val visibility = BrowseListInfoVisibility(
             showArtistCount = false,
             showArtistSortOrder = false,
@@ -35,6 +40,7 @@ class HomeLibraryStatsRobolectricTest {
         )
 
         val artist = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Artists,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -45,6 +51,7 @@ class HomeLibraryStatsRobolectricTest {
             browseListInfoVisibility = visibility,
         )
         val album = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Albums,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -61,9 +68,11 @@ class HomeLibraryStatsRobolectricTest {
 
     @Test
     fun folderRootShowsPersistedDisplayModeActionAndMatchingCountLabel() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
 
         val hierarchy = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Folders,
             browseDestination = BrowseDestination.Folder(depth = 0),
             library = library,
@@ -74,6 +83,7 @@ class HomeLibraryStatsRobolectricTest {
             folderBrowseMode = FolderBrowseMode.HIERARCHY,
         )
         val flat = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Folders,
             browseDestination = BrowseDestination.Folder(depth = 0),
             library = library,
@@ -84,17 +94,25 @@ class HomeLibraryStatsRobolectricTest {
             folderBrowseMode = FolderBrowseMode.MUSIC_FOLDERS,
         )
 
-        assertEquals(listOf("0 个文件夹", "层级浏览"), hierarchy?.segments)
+        assertEquals(
+            listOf("0 个文件夹", context.getString(FolderBrowseMode.HIERARCHY.labelRes)),
+            hierarchy?.segments,
+        )
         assertEquals(true, hierarchy?.showFolderModeAction)
-        assertEquals(listOf("0 个文件夹", "扁平浏览"), flat?.segments)
+        assertEquals(
+            listOf("0 个文件夹", context.getString(FolderBrowseMode.MUSIC_FOLDERS.labelRes)),
+            flat?.segments,
+        )
         assertEquals(true, flat?.showFolderModeAction)
     }
 
     @Test
     fun recentSectionUsesUnifiedPresentationCountWhenProvided() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
 
         val recent = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Recent,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -110,9 +128,11 @@ class HomeLibraryStatsRobolectricTest {
 
     @Test
     fun remoteSectionShowsCountSortAndMultiSelectActions() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
 
         val remote = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Remote,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -126,7 +146,10 @@ class HomeLibraryStatsRobolectricTest {
             playlistSortDirection = null,
         )
 
-        assertEquals(listOf("2 首", "标题 · 升序"), remote?.segments)
+        assertEquals(
+            listOf("2 首", formatSortLabel(context, SongSortField.TITLE, SortDirection.ASC)),
+            remote?.segments,
+        )
         assertFalse(remote?.showMultiSelectAction == true)
         assertTrue(remote?.showSortAction == true)
         assertFalse(remote?.showFolderModeAction == true)
@@ -136,13 +159,15 @@ class HomeLibraryStatsRobolectricTest {
 
     @Test
     fun artistAndAlbumRootCountsIncludeRemoteCatalogWhenLocalLibraryIsEmpty() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
         val remoteSongs = listOf(
             SongFixtures.song(id = "remote-a").copy(artist = "Remote Artist A", album = "Remote Album A"),
             SongFixtures.song(id = "remote-b").copy(artist = "Remote Artist B", album = "Remote Album B"),
         )
 
         val artists = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Artists,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -153,6 +178,7 @@ class HomeLibraryStatsRobolectricTest {
             playlistSortDirection = null,
         )
         val albums = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Albums,
             browseDestination = BrowseDestination.Root,
             library = library,
@@ -168,9 +194,11 @@ class HomeLibraryStatsRobolectricTest {
     }
     @Test
     fun musicFolderDetailUsesDirectSongStatsNotHierarchyGroups() {
-        val library = MusicLibrary(ApplicationProvider.getApplicationContext())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val library = MusicLibrary(context)
 
         val detail = resolveLibraryStatsBarModel(
+            context = context,
             section = HomeSection.Folders,
             browseDestination = BrowseDestination.Folder(
                 depth = 0,

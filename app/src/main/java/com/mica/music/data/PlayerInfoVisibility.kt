@@ -1,5 +1,7 @@
 package com.mica.music.data
 
+import android.content.Context
+import com.mica.music.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,6 +50,7 @@ fun buildPlayerInfoSegments(
     visibility: PlayerInfoVisibility,
     currentTimeLabel: String? = null,
     playbackTuning: PlaybackTuning? = null,
+    formatPitch: (Float) -> String = ::formatPlayerInfoPlaybackPitchFallback,
 ): List<String> {
     val segments = mutableListOf<String>()
     if (visibility.showFormat) {
@@ -63,7 +66,7 @@ fun buildPlayerInfoSegments(
         playbackTuning?.let { segments += formatPlayerInfoPlaybackSpeed(it.speed) }
     }
     if (visibility.showPlaybackPitch) {
-        playbackTuning?.let { segments += formatPlayerInfoPlaybackPitch(it.pitchSemitones) }
+        playbackTuning?.let { segments += formatPitch(it.pitchSemitones) }
     }
     if (visibility.showCurrentTime) {
         currentTimeLabel?.takeIf { it.isNotBlank() }?.let { segments += it }
@@ -77,11 +80,20 @@ fun buildPlayerInfoSegments(
 private fun formatPlayerInfoPlaybackSpeed(speed: Float): String =
     String.format(Locale.US, "%.2fx", speed)
 
-private fun formatPlayerInfoPlaybackPitch(semitones: Float): String {
+fun formatPlayerInfoPlaybackPitch(context: Context, semitones: Float): String {
     val rounded = semitones.roundToInt()
     return when {
-        rounded > 0 -> "+$rounded 半音"
-        rounded < 0 -> "$rounded 半音"
-        else -> "0 半音"
+        rounded > 0 -> context.getString(R.string.player_info_pitch_positive, rounded)
+        rounded < 0 -> context.getString(R.string.player_info_pitch_negative, rounded)
+        else -> context.getString(R.string.player_info_pitch_zero)
+    }
+}
+
+private fun formatPlayerInfoPlaybackPitchFallback(semitones: Float): String {
+    val rounded = semitones.roundToInt()
+    return when {
+        rounded > 0 -> "+$rounded st"
+        rounded < 0 -> "$rounded st"
+        else -> "0 st"
     }
 }

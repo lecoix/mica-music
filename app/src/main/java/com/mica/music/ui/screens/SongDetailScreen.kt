@@ -63,8 +63,8 @@ fun SongDetailScreen(
     val scope = rememberCoroutineScope()
     var analyzing by remember(song.id) { mutableStateOf(false) }
     val displaySong = library.songs.firstOrNull { it.id == song.id } ?: song
-    val rows = remember(displaySong, library.lastScanSource) {
-        SongDetails.buildRows(displaySong, library)
+    val rows = remember(context, displaySong, library.lastScanSource) {
+        SongDetails.buildRows(context, displaySong, library)
     }
 
     Column(

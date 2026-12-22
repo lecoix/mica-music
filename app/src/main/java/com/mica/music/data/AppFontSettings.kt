@@ -1,11 +1,15 @@
 package com.mica.music.data
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 enum class AppFontSource(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    SYSTEM("system", "系统默认"),
-    IMPORTED("imported", "导入字体"),
+    SYSTEM("system", R.string.font_source_system),
+    IMPORTED("imported", R.string.font_source_imported),
     ;
 
     companion object {
@@ -19,11 +23,12 @@ data class AppFontSelection(
     val displayName: String = "",
     val filePath: String = "",
 ) {
-    val settingsLabel: String
-        get() = when (source) {
-            AppFontSource.SYSTEM -> AppFontSource.SYSTEM.settingsLabel
-            AppFontSource.IMPORTED -> displayName.ifBlank { AppFontSource.IMPORTED.settingsLabel }
+    fun settingsLabel(context: Context): String = when (source) {
+        AppFontSource.SYSTEM -> context.getString(AppFontSource.SYSTEM.settingsLabelRes)
+        AppFontSource.IMPORTED -> displayName.ifBlank {
+            context.getString(AppFontSource.IMPORTED.settingsLabelRes)
         }
+    }
 
     companion object {
         val SystemDefault = AppFontSelection()

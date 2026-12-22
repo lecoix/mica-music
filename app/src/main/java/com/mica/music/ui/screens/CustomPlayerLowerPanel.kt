@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -481,7 +482,7 @@ private fun CustomPlayerElementEditTarget(
     ) {
         if (selected) {
             Text(
-                text = component.settingsLabel,
+                text = stringResource(component.settingsLabelRes),
                 style = MicaTheme.typography.monoSm,
                 color = accent,
                 modifier = Modifier
@@ -613,7 +614,7 @@ private fun CustomPlayerEditChrome(
                         },
                     ) {
                         Text(
-                            component.settingsLabel,
+                            stringResource(component.settingsLabelRes),
                             color = when {
                                 component == selectedComponent -> colors.accent
                                 visible -> colors.textPrimary
@@ -777,14 +778,14 @@ private fun TextAlignEditRow(
     val current = config.textAlignOf(target)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = target.settingsLabel,
+            text = stringResource(target.settingsLabelRes),
             style = MicaTheme.typography.caption,
             color = colors.textSecondary,
         )
         PlayerLowerTextAlign.entries.forEach { align ->
             TextButton(onClick = { onConfigChange { it.withTextAlign(target, align) } }) {
                 Text(
-                    text = align.settingsLabel,
+                    text = stringResource(align.settingsLabelRes),
                     color = if (align == current) colors.accent else colors.textPrimary,
                 )
             }
@@ -806,7 +807,7 @@ private fun TitleSubtitleModeEditRow(
         PlayerTitleSubtitleMode.entries.forEach { mode ->
             TextButton(onClick = { onConfigChange { it.withTitleSubtitleMode(mode) } }) {
                 Text(
-                    mode.settingsLabel,
+                    stringResource(mode.settingsLabelRes),
                     color = if (mode == config.titleSubtitleMode) colors.accent else colors.textPrimary,
                 )
             }
@@ -856,7 +857,7 @@ private fun ProgressEditRows(
         PlayerProgressTimeMode.entries.forEach { mode ->
             TextButton(onClick = { onConfigChange { it.withProgressTimeMode(mode) } }) {
                 Text(
-                    mode.settingsLabel,
+                    stringResource(mode.settingsLabelRes),
                     color = if (mode == config.progressTimeMode) colors.accent else colors.textPrimary,
                 )
             }
@@ -945,7 +946,7 @@ private fun ControlButtonEditRow(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = button.settingsLabel,
+                    text = stringResource(button.settingsLabelRes),
                     color = if (visible) colors.textPrimary else colors.textTertiary,
                 )
             }

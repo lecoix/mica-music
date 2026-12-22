@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mica.music.data.ArtistSeparator
 import com.mica.music.data.ArtistSplitConfig
@@ -76,7 +77,7 @@ internal fun ArtistSplitSettingsDialog(
                                     enabled + separator
                                 }
                             },
-                            label = { Text(separator.settingsLabel) },
+                            label = { Text(stringResource(separator.settingsLabelRes)) },
                         )
                     }
                 }

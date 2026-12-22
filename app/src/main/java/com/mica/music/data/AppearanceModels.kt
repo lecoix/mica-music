@@ -1,15 +1,18 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 enum class MicaPreset(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    Dawn("dawn", "晨曦"),
-    Dusk("dusk", "暮色"),
-    Midnight("midnight", "午夜"),
-    Aurora("aurora", "极光"),
-    Fog("fog", "雾霭"),
-    CUSTOM("custom", "自定义"),
+    Dawn("dawn", R.string.mica_preset_dawn),
+    Dusk("dusk", R.string.mica_preset_dusk),
+    Midnight("midnight", R.string.mica_preset_midnight),
+    Aurora("aurora", R.string.mica_preset_aurora),
+    Fog("fog", R.string.mica_preset_fog),
+    CUSTOM("custom", R.string.mica_preset_custom),
     ;
 
     companion object {

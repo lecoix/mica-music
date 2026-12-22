@@ -1,13 +1,16 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 /** Exactly one external lyric surface can be active at a time. */
 enum class ExternalLyricsMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    OFF("off", "关闭"),
-    DESKTOP("desktop", "桌面歌词"),
-    STATUS_BAR("status_bar", "状态栏歌词"),
+    OFF("off", R.string.external_lyrics_mode_off),
+    DESKTOP("desktop", R.string.external_lyrics_mode_desktop),
+    STATUS_BAR("status_bar", R.string.external_lyrics_mode_status_bar),
     ;
 
     companion object {
@@ -20,10 +23,10 @@ enum class ExternalLyricsMode(
 /** How external lyric windows behave while Mica itself is in the foreground. */
 enum class ExternalLyricsVisibilityMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    DEFAULT("default", "默认"),
-    HIDE_WHEN_APP_FOREGROUND("hide_when_app_foreground", "在软件内隐藏"),
+    DEFAULT("default", R.string.external_lyrics_visibility_default),
+    HIDE_WHEN_APP_FOREGROUND("hide_when_app_foreground", R.string.external_lyrics_visibility_hide_in_app),
     ;
 
     companion object {
@@ -36,10 +39,10 @@ enum class ExternalLyricsVisibilityMode(
 /** Color treatment shared by the desktop and status-bar lyric surfaces. */
 enum class ExternalLyricsColorMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    SINGLE("single", "单色"),
-    GRADIENT("gradient", "多色混合"),
+    SINGLE("single", R.string.external_lyrics_color_single),
+    GRADIENT("gradient", R.string.external_lyrics_color_gradient),
     ;
 
     companion object {

@@ -62,7 +62,7 @@ class PlayerInfoSegmentsTest {
         val song = SongFixtures.song(durationSec = 125)
 
         assertEquals(
-            listOf("1.25x", "+2 半音"),
+            listOf("1.25x", "+2 st"),
             buildPlayerInfoSegments(
                 song,
                 PlayerInfoVisibility(

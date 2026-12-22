@@ -1,12 +1,15 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 /** How playlists are exposed from the home navigation drawer. */
 enum class PlaylistSidebarStyle(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    DEFAULT("default", "默认形式"),
-    OVERVIEW("overview", "歌单总览"),
+    DEFAULT("default", R.string.playlist_sidebar_default),
+    OVERVIEW("overview", R.string.playlist_sidebar_overview),
     ;
 
     companion object {

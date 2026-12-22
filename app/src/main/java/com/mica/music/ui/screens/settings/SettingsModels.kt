@@ -1,5 +1,7 @@
 package com.mica.music.ui.screens.settings
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppFontSource
 import com.mica.music.data.AppLauncherIcon
@@ -46,10 +48,11 @@ internal val ThemeChoices = listOf(
     AppThemeMode.DARK.ordinal to "深色",
 )
 
-internal val FontSourceChoices = listOf(
-    AppFontSource.SYSTEM.ordinal to AppFontSource.SYSTEM.settingsLabel,
-    AppFontSource.IMPORTED.ordinal to "导入字体…",
-)
+internal val FontSourceChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        AppFontSource.SYSTEM.ordinal to stringResource(AppFontSource.SYSTEM.settingsLabelRes),
+        AppFontSource.IMPORTED.ordinal to "导入字体…",
+    )
 
 internal val MiniPlayerLyricsModeChoices = listOf(
     0 to "关闭",
@@ -69,57 +72,70 @@ internal val LyricsLanguageDisplayChoices = listOf(
     2 to "仅译文",
 )
 
-internal val PlayerLowerBgChoices = PlayerLowerBackgroundMode.entries
-    .filterNot { it == PlayerLowerBackgroundMode.DYNAMIC_LIGHT }
-    .map { it.ordinal to it.settingsLabel }
+internal val PlayerLowerBgChoices: List<Pair<Int, String>>
+    @Composable get() = PlayerLowerBackgroundMode.entries
+        .filterNot { it == PlayerLowerBackgroundMode.DYNAMIC_LIGHT }
+        .map { it.ordinal to stringResource(it.settingsLabelRes) }
 
-internal val MiniPlayerStyleChoices = MiniPlayerStyle.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val MiniPlayerStyleChoices: List<Pair<Int, String>>
+    @Composable get() = MiniPlayerStyle.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val HiResBadgeStyleChoices = HiResBadgeStyle.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val HiResBadgeStyleChoices: List<Pair<Int, String>>
+    @Composable get() = HiResBadgeStyle.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val MiniPlayerSwipeActionChoices = MiniPlayerSwipeAction.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val MiniPlayerSwipeActionChoices: List<Pair<Int, String>>
+    @Composable get() = MiniPlayerSwipeAction.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val AccentColorChoices = AppAccentColor.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val AccentColorChoices: List<Pair<Int, String>>
+    @Composable get() = AppAccentColor.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val LauncherIconChoices = AppLauncherIcon.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val LauncherIconChoices: List<Pair<Int, String>>
+    @Composable get() = AppLauncherIcon.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val MicaBackgroundChoices = MicaPreset.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val MicaBackgroundChoices: List<Pair<Int, String>>
+    @Composable get() = MicaPreset.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val PlaylistSidebarStyleChoices = PlaylistSidebarStyle.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val PlaylistSidebarStyleChoices: List<Pair<Int, String>>
+    @Composable get() = PlaylistSidebarStyle.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val StatusBarVisibilityModeChoices = StatusBarVisibilityMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val StatusBarVisibilityModeChoices: List<Pair<Int, String>>
+    @Composable get() = StatusBarVisibilityMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val CoverDisplayChoices = CoverDisplayMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val CoverDisplayChoices: List<Pair<Int, String>>
+    @Composable get() = CoverDisplayMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val PlayerCoverFlowChoices = PlayerCoverFlowMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val PlayerCoverFlowChoices: List<Pair<Int, String>>
+    @Composable get() = PlayerCoverFlowMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val CompactLyricsLineModeChoices = CompactLyricsLineMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val CompactLyricsLineModeChoices: List<Pair<Int, String>>
+    @Composable get() = CompactLyricsLineMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val PlaybackContentColorChoices = PlaybackContentColorMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val PlaybackContentColorChoices: List<Pair<Int, String>>
+    @Composable get() = PlaybackContentColorMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
 internal val ReplayGainChoices = listOf(
     ReplayGainMode.OFF.ordinal to "关闭",
@@ -127,19 +143,23 @@ internal val ReplayGainChoices = listOf(
     ReplayGainMode.ALBUM.ordinal to "按专辑",
 )
 
-internal val LyricsPageTextColorChoices = PlaybackContentColorChoices
+internal val LyricsPageTextColorChoices: List<Pair<Int, String>>
+    @Composable get() = PlaybackContentColorChoices
 
-internal val LyricsPageAlignmentChoices = LyricsPageAlignment.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val LyricsPageAlignmentChoices: List<Pair<Int, String>>
+    @Composable get() = LyricsPageAlignment.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val LyricsPageThemeChoices = LyricsPageTheme.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val LyricsPageThemeChoices: List<Pair<Int, String>>
+    @Composable get() = LyricsPageTheme.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val LyricsWordAnimationPresetChoices = LyricsWordAnimationPreset.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val LyricsWordAnimationPresetChoices: List<Pair<Int, String>>
+    @Composable get() = LyricsWordAnimationPreset.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
 internal val ExternalLyricsBilingualDisplayChoices = listOf(
     LyricsBilingualDisplayMode.ORIGINAL.ordinal to "\u4EC5\u539F\u6587",
@@ -147,23 +167,27 @@ internal val ExternalLyricsBilingualDisplayChoices = listOf(
     LyricsBilingualDisplayMode.ALL.ordinal to "\u5168\u6587",
 )
 
-internal val StatusBarLyricsTextAlignmentChoices = listOf(
-    LyricsPageAlignment.START,
-    LyricsPageAlignment.CENTER,
-    LyricsPageAlignment.END,
-).map { it.ordinal to it.settingsLabel }
+internal val StatusBarLyricsTextAlignmentChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        LyricsPageAlignment.START,
+        LyricsPageAlignment.CENTER,
+        LyricsPageAlignment.END,
+    ).map { it.ordinal to stringResource(it.settingsLabelRes) }
 
-internal val ExternalLyricsVisibilityChoices = ExternalLyricsVisibilityMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val ExternalLyricsVisibilityChoices: List<Pair<Int, String>>
+    @Composable get() = ExternalLyricsVisibilityMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val ExternalLyricsModeChoices = ExternalLyricsMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val ExternalLyricsModeChoices: List<Pair<Int, String>>
+    @Composable get() = ExternalLyricsMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
-internal val ExternalLyricsColorModeChoices = ExternalLyricsColorMode.entries.map {
-    it.ordinal to it.settingsLabel
-}
+internal val ExternalLyricsColorModeChoices: List<Pair<Int, String>>
+    @Composable get() = ExternalLyricsColorMode.entries.map {
+        it.ordinal to stringResource(it.settingsLabelRes)
+    }
 
 internal val ExternalLyricsColorCountChoices = listOf(
     2 to "2 色",

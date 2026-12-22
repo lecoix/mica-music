@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.FolderBrowseMode
 import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSpacing
@@ -56,7 +57,7 @@ fun FolderBrowseModeSheet(
             ) {
                 FolderBrowseMode.entries.forEach { mode ->
                     AccentTextChoice(
-                        label = mode.label,
+                        label = stringResource(mode.labelRes),
                         selected = mode == currentMode,
                         onClick = { onModeSelected(mode) },
                     )

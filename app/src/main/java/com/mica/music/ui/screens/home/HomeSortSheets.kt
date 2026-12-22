@@ -1,6 +1,7 @@
 package com.mica.music.ui.screens.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.AlbumBrowseSortField
 import com.mica.music.data.ArtistBrowseSortField
 import com.mica.music.data.MusicLibrary
@@ -49,7 +50,7 @@ internal fun HomeSortSheets(
         isAlbumRootSort -> {
             val albumSortFields = AlbumBrowseSortField.entries
             BrowseGroupDisplaySheet(
-                sortFieldLabels = albumSortFields.map { it.label },
+                sortFieldLabels = albumSortFields.map { stringResource(it.labelRes) },
                 selectedSortFieldIndex = albumSortFields.indexOf(browseSort.albumSortField),
                 currentDirection = browseSort.albumSortDirection,
                 currentColumns = browseSort.albumGridColumns,
@@ -73,7 +74,7 @@ internal fun HomeSortSheets(
         isArtistRootSort -> {
             val artistSortFields = ArtistBrowseSortField.entries
             BrowseGroupDisplaySheet(
-                sortFieldLabels = artistSortFields.map { it.label },
+                sortFieldLabels = artistSortFields.map { stringResource(it.labelRes) },
                 selectedSortFieldIndex = artistSortFields.indexOf(browseSort.artistSortField),
                 currentDirection = browseSort.artistSortDirection,
                 currentColumns = browseSort.artistGridColumns,

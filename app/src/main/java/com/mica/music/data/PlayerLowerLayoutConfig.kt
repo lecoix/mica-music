@@ -1,15 +1,18 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 enum class PlayerLowerComponent(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    COVER("cover", "专辑封面"),
-    INFO("info", "信息行"),
-    TITLE("title", "歌曲标题"),
-    LYRICS("lyrics", "紧凑歌词"),
-    PROGRESS("progress", "进度条"),
-    CONTROLS("controls", "播放控制"),
+    COVER("cover", R.string.player_comp_cover),
+    INFO("info", R.string.player_comp_info),
+    TITLE("title", R.string.player_comp_title),
+    LYRICS("lyrics", R.string.player_comp_lyrics),
+    PROGRESS("progress", R.string.player_comp_progress),
+    CONTROLS("controls", R.string.player_comp_controls),
     ;
 
     companion object {
@@ -21,11 +24,11 @@ enum class PlayerLowerComponent(
 /** 自定义标准主题里可以独立设置横向对齐的文字位置。 */
 enum class PlayerLowerTextTarget(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    TITLE("title", "歌名"),
-    SUBTITLE("subtitle", "副标题"),
-    LYRICS("lyrics", "紧凑歌词"),
+    TITLE("title", R.string.player_text_target_title),
+    SUBTITLE("subtitle", R.string.player_text_target_subtitle),
+    LYRICS("lyrics", R.string.player_text_target_lyrics),
     ;
 
     companion object {
@@ -36,11 +39,11 @@ enum class PlayerLowerTextTarget(
 
 enum class PlayerLowerTextAlign(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    START("start", "靠左"),
-    CENTER("center", "居中"),
-    END("end", "靠右"),
+    START("start", R.string.align_start),
+    CENTER("center", R.string.align_center),
+    END("end", R.string.align_end),
     ;
 
     companion object {
@@ -53,11 +56,11 @@ enum class PlayerLowerTextAlign(
 
 enum class PlayerTitleSubtitleMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    ARTIST_AND_ALBUM("artist_album", "歌手 + 专辑"),
-    ARTIST_ONLY("artist", "仅歌手"),
-    HIDDEN("hidden", "隐藏"),
+    ARTIST_AND_ALBUM("artist_album", R.string.player_subtitle_artist_album),
+    ARTIST_ONLY("artist", R.string.player_subtitle_artist_only),
+    HIDDEN("hidden", R.string.player_subtitle_hidden),
     ;
 
     companion object {
@@ -70,11 +73,11 @@ enum class PlayerTitleSubtitleMode(
 
 enum class PlayerProgressTimeMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    ELAPSED_TOTAL("elapsed_total", "已播 / 总时长"),
-    ELAPSED_REMAINING("elapsed_remaining", "已播 / 剩余"),
-    HIDDEN("hidden", "隐藏"),
+    ELAPSED_TOTAL("elapsed_total", R.string.player_progress_time_elapsed_total),
+    ELAPSED_REMAINING("elapsed_remaining", R.string.player_progress_time_elapsed_remaining),
+    HIDDEN("hidden", R.string.player_progress_time_hidden),
     ;
 
     companion object {
@@ -88,13 +91,13 @@ enum class PlayerProgressTimeMode(
 /** 播放控制区的五个按钮，自定义标准主题下可逐个显隐。 */
 enum class PlayerControlButton(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    QUEUE_MODE("queue_mode", "播放模式"),
-    PREVIOUS("previous", "上一首"),
-    PLAY_PAUSE("play_pause", "播放/暂停"),
-    NEXT("next", "下一首"),
-    QUEUE("queue", "播放列表"),
+    QUEUE_MODE("queue_mode", R.string.player_control_queue_mode),
+    PREVIOUS("previous", R.string.player_control_previous),
+    PLAY_PAUSE("play_pause", R.string.player_control_play_pause),
+    NEXT("next", R.string.player_control_next),
+    QUEUE("queue", R.string.player_control_queue),
     ;
 
     companion object {

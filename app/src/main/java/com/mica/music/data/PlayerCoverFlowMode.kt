@@ -1,9 +1,12 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 /** Now Playing cover-area visual and interaction modes. */
 enum class PlayerCoverFlowMode(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
     val usesCoverFlowStage: Boolean = false,
     val usesParticleCover: Boolean = false,
     val usesPhotoStack: Boolean = false,
@@ -11,18 +14,18 @@ enum class PlayerCoverFlowMode(
     val supportsImmersiveLower: Boolean = true,
     val usesHorizontalLyricsPage: Boolean = false,
 ) {
-    STANDARD("standard", "标准"),
+    STANDARD("standard", R.string.player_cover_mode_standard),
 
     CUSTOM_STANDARD(
         storageValue = "custom_standard",
-        settingsLabel = "自定义标准",
+        settingsLabelRes = R.string.player_cover_mode_custom_standard,
         supportsImmersiveLower = false,
         usesHorizontalLyricsPage = true,
     ),
 
     PARTICLE_COVER(
         storageValue = "particle_cover",
-        settingsLabel = "粒子封面",
+        settingsLabelRes = R.string.player_cover_mode_particle,
         usesParticleCover = true,
         forcesSquareCrop = true,
         supportsImmersiveLower = false,
@@ -30,21 +33,21 @@ enum class PlayerCoverFlowMode(
 
     PAUSE_FOLD(
         storageValue = "pause_fold",
-        settingsLabel = "平行封面带",
+        settingsLabelRes = R.string.player_cover_mode_pause_fold,
         usesCoverFlowStage = true,
         forcesSquareCrop = true,
     ),
 
     RETRO_3D(
         storageValue = "retro_3d",
-        settingsLabel = "复古立体封面",
+        settingsLabelRes = R.string.player_cover_mode_retro_3d,
         usesCoverFlowStage = true,
         forcesSquareCrop = true,
     ),
 
     PHOTO_STACK(
         storageValue = "photo_stack",
-        settingsLabel = "拍立得回忆",
+        settingsLabelRes = R.string.player_cover_mode_photo_stack,
         usesPhotoStack = true,
         forcesSquareCrop = true,
     ),

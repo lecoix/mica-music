@@ -1,12 +1,15 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
+
 enum class MiniPlayerSwipeAction(
     val storageValue: String,
-    val settingsLabel: String,
+    @get:StringRes val settingsLabelRes: Int,
 ) {
-    NONE("none", "无"),
-    PREVIOUS("previous", "上一曲"),
-    NEXT("next", "下一曲"),
+    NONE("none", R.string.mini_player_swipe_none),
+    PREVIOUS("previous", R.string.mini_player_swipe_previous),
+    NEXT("next", R.string.mini_player_swipe_next),
     ;
 
     companion object {

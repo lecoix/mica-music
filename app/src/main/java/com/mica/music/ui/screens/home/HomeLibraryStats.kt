@@ -1,7 +1,10 @@
 package com.mica.music.ui.screens.home
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.mica.music.R
 import com.mica.music.data.AlbumBrowseSortField
 import com.mica.music.data.ArtistBrowseSortField
 import com.mica.music.data.BrowseListInfoVisibility
@@ -49,8 +52,10 @@ internal fun rememberLibraryStatsBarModel(
     songListInfoVisibility: SongListInfoVisibility = SongListInfoVisibility(),
     browseListInfoVisibility: BrowseListInfoVisibility = BrowseListInfoVisibility(),
 ): LibraryStatsBarModel? {
+    val context = LocalContext.current
     val songs = library.songs
     return remember(
+        context,
         section,
         browseDestination,
         shell,
@@ -79,6 +84,7 @@ internal fun rememberLibraryStatsBarModel(
         library.sortDirection,
     ) {
         resolveLibraryStatsBarModel(
+            context,
             section,
             browseDestination,
             library,
@@ -104,10 +110,11 @@ internal fun rememberLibraryStatsBarModel(
     }
 }
 
-private fun sortSegment(library: MusicLibrary): String =
-    formatSortLabel(library.sortField, library.sortDirection)
+private fun sortSegment(context: Context, library: MusicLibrary): String =
+    formatSortLabel(context, library.sortField, library.sortDirection)
 
 internal fun resolveLibraryStatsBarModel(
+    context: Context,
     section: HomeSection,
     browseDestination: BrowseDestination,
     library: MusicLibrary,
@@ -138,7 +145,7 @@ internal fun resolveLibraryStatsBarModel(
 
     return when (section) {
         HomeSection.Songs -> LibraryStatsBarModel(
-            segments = buildSongListSegments(library, songListInfoVisibility),
+            segments = buildSongListSegments(context, library, songListInfoVisibility),
             isScanning = library.isUserVisibleScanning,
             scanProgressLabel = library.scanProgressLabel,
             scanError = library.lastScanError,
@@ -148,7 +155,7 @@ internal fun resolveLibraryStatsBarModel(
         HomeSection.Remote -> LibraryStatsBarModel(
             segments = listOfNotNull(
                 if (remoteSongs.isEmpty()) "暂无远程歌曲" else "${remoteSongs.size} 首",
-                formatSortLabel(remoteSortField, remoteSortDirection).takeIf { remoteSongs.isNotEmpty() },
+                formatSortLabel(context, remoteSortField, remoteSortDirection).takeIf { remoteSongs.isNotEmpty() },
             ),
             showSortAction = remoteSongs.isNotEmpty(),
         )
@@ -179,7 +186,7 @@ internal fun resolveLibraryStatsBarModel(
                 segments = listOfNotNull(
                     if (playlistSongCount == 0) "歌单为空" else "$playlistSongCount 首",
                     if (playlistSongCount > 0 && playlistSortField != null && playlistSortDirection != null) {
-                        formatSortLabel(playlistSortField, playlistSortDirection)
+                        formatSortLabel(context, playlistSortField, playlistSortDirection)
                     } else {
                         null
                     },
@@ -196,7 +203,7 @@ internal fun resolveLibraryStatsBarModel(
                     } else {
                         null
                     },
-                    formatBrowseSortLabel(artistSortField, artistSortDirection)
+                    formatBrowseSortLabel(context, artistSortField, artistSortDirection)
                         .takeIf { browseListInfoVisibility.showArtistSortOrder },
                     formatGridColumnsLabel(artistGridColumns)
                         .takeIf { browseListInfoVisibility.showArtistGridColumns },
@@ -220,7 +227,7 @@ internal fun resolveLibraryStatsBarModel(
                     } else {
                         null
                     },
-                    formatBrowseSortLabel(albumSortField, albumSortDirection)
+                    formatBrowseSortLabel(context, albumSortField, albumSortDirection)
                         .takeIf { browseListInfoVisibility.showAlbumSortOrder },
                     formatGridColumnsLabel(albumGridColumns)
                         .takeIf { browseListInfoVisibility.showAlbumGridColumns },
@@ -240,7 +247,7 @@ internal fun resolveLibraryStatsBarModel(
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
                     folderRootCountLabel(library, folderBrowseMode),
-                    folderBrowseMode.label,
+                    context.getString(folderBrowseMode.labelRes),
                 ) + scanSegments,
                 isScanning = library.isUserVisibleScanning,
                 scanProgressLabel = library.scanProgressLabel,
@@ -254,7 +261,7 @@ internal fun resolveLibraryStatsBarModel(
                     return LibraryStatsBarModel(
                         segments = listOf(
                             folderRootCountLabel(library, folderBrowseMode),
-                            folderBrowseMode.label,
+                            context.getString(folderBrowseMode.labelRes),
                         ) + scanSegments,
                         isScanning = library.isUserVisibleScanning,
                         scanProgressLabel = library.scanProgressLabel,
@@ -272,7 +279,7 @@ internal fun resolveLibraryStatsBarModel(
                 val groups = library.folderGroupsAtDepth(browseDestination.depth, scope)
                 val songs = library.songsForFolder(scope)
                 if (groups.isEmpty() && songs.isNotEmpty()) {
-                    subsetStats(songs, library)
+                    subsetStats(context, songs, library)
                 } else {
                     LibraryStatsBarModel(
                         segments = listOfNotNull(
@@ -319,6 +326,7 @@ private fun folderRootCountLabel(library: MusicLibrary, mode: FolderBrowseMode):
     }
 
 private fun buildSongListSegments(
+    context: Context,
     library: MusicLibrary,
     visibility: SongListInfoVisibility,
 ): List<String> {
@@ -330,7 +338,7 @@ private fun buildSongListSegments(
         segments += formatSize(library.totalSizeMb)
     }
     if (visibility.showSortOrder) {
-        segments += sortSegment(library)
+        segments += sortSegment(context, library)
     }
     segments += songListScanSegments(library, visibility.showLastScanTime)
     if (visibility.showCustomText) {
@@ -347,13 +355,13 @@ private fun songListScanSegments(library: MusicLibrary, showLastScanTime: Boolea
         else -> emptyList()
     }
 
-private fun subsetStats(songs: List<Song>, library: MusicLibrary): LibraryStatsBarModel {
+private fun subsetStats(context: Context, songs: List<Song>, library: MusicLibrary): LibraryStatsBarModel {
     val sizeMb = songs.totalSizeMb()
     return LibraryStatsBarModel(
         segments = listOfNotNull(
             "${songs.size} 首歌曲",
             if (sizeMb > 0) formatSize(sizeMb) else null,
-            if (songs.isNotEmpty()) sortSegment(library) else null,
+            if (songs.isNotEmpty()) sortSegment(context, library) else null,
         ),
         showSortAction = songs.isNotEmpty(),
     )
@@ -376,14 +384,22 @@ private fun browseScanSegments(library: MusicLibrary, showLastScanTime: Boolean)
     }
 
 private fun formatBrowseSortLabel(
+    context: Context,
     field: ArtistBrowseSortField,
     direction: SortDirection,
-): String = listOf(field.label, direction.label).joinToString(" · ")
+): String = listOf(
+    context.getString(field.labelRes),
+    context.getString(direction.labelRes),
+).joinToString(" · ")
 
 private fun formatBrowseSortLabel(
+    context: Context,
     field: AlbumBrowseSortField?,
     direction: SortDirection,
-): String = listOfNotNull(field?.label ?: "标题", direction.label).joinToString(" · ")
+): String = listOf(
+    context.getString(field?.labelRes ?: R.string.sort_field_title),
+    context.getString(direction.labelRes),
+).joinToString(" · ")
 
 private fun formatGridColumnsLabel(columns: Int): String =
     "${columns.coerceIn(1, 4)}列"

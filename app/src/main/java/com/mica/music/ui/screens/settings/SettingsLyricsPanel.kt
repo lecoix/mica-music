@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.mica.music.data.AppFontImporter
 import com.mica.music.data.AppFontSelection
 import com.mica.music.data.AppFontSource
@@ -268,7 +269,7 @@ internal fun LyricsSettingsPanel(
     SettingsActionRow(
         title = "外部歌词",
         modifier = settingsSearchAnchor("lyrics.external"),
-        subtitle = "当前：${uiSettings.externalLyricsMode.settingsLabel}",
+        subtitle = "当前：${stringResource(uiSettings.externalLyricsMode.settingsLabelRes)}",
         onClick = onOpenExternalLyrics,
     )
 
@@ -360,13 +361,13 @@ internal fun LyricsSettingsPanel(
         title = "歌词字体",
         modifier = settingsSearchAnchor("lyrics.font"),
         subtitle = if (uiSettings.lyricFont.source == AppFontSource.IMPORTED) {
-            "当前：${uiSettings.lyricFont.settingsLabel} · 支持 TTF / OTF"
+            "当前：${uiSettings.lyricFont.settingsLabel(context)} · 支持 TTF / OTF"
         } else {
             "支持 TTF / OTF"
         },
         choices = if (uiSettings.lyricFont.source == AppFontSource.IMPORTED) {
             listOf(
-                AppFontSource.SYSTEM.ordinal to AppFontSource.SYSTEM.settingsLabel,
+                AppFontSource.SYSTEM.ordinal to stringResource(AppFontSource.SYSTEM.settingsLabelRes),
                 AppFontSource.IMPORTED.ordinal to "重新导入…",
             )
         } else {

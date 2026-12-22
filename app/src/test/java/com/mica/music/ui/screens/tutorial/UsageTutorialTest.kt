@@ -57,9 +57,9 @@ class UsageTutorialTest {
                 SongSortChoices(SongSortField.CUSTOM, SortDirection.DESC, true, true) { field, direction -> applied = field to direction }
             }
         }
-        compose.onNodeWithText("自定义·锁定").performClick()
+        compose.onNodeWithText("${context.getString(SongSortField.CUSTOM.labelRes)}·锁定").performClick()
         assertEquals(SongSortField.CUSTOM to SortDirection.ASC, applied)
-        compose.onNodeWithText(SongSortField.TITLE.label).performClick()
+        compose.onNodeWithText(context.getString(SongSortField.TITLE.labelRes)).performClick()
         assertEquals(SongSortField.TITLE to SortDirection.DESC, applied)
     }
 

@@ -1,5 +1,7 @@
 package com.mica.music.data
 
+import androidx.annotation.StringRes
+import com.mica.music.R
 import java.text.Collator
 import java.util.Locale
 
@@ -101,11 +103,11 @@ data class BrowseGroupPresentation(
     val fastScrollIndex: FastScrollIndex?,
 )
 
-enum class AlbumBrowseSortField(val storageValue: String, val label: String) {
-    TITLE("title", "标题"),
-    YEAR("year", "日期"),
-    SONG_COUNT("song_count", "歌曲数量"),
-    ARTIST("artist", "艺术家"),
+enum class AlbumBrowseSortField(val storageValue: String, @get:StringRes val labelRes: Int) {
+    TITLE("title", R.string.sort_field_title),
+    YEAR("year", R.string.sort_field_year),
+    SONG_COUNT("song_count", R.string.sort_field_song_count),
+    ARTIST("artist", R.string.sort_field_artist),
     ;
 
     companion object {
@@ -114,9 +116,9 @@ enum class AlbumBrowseSortField(val storageValue: String, val label: String) {
     }
 }
 
-enum class ArtistBrowseSortField(val storageValue: String, val label: String) {
-    TITLE("title", "标题"),
-    SONG_COUNT("song_count", "歌曲数量"),
+enum class ArtistBrowseSortField(val storageValue: String, @get:StringRes val labelRes: Int) {
+    TITLE("title", R.string.sort_field_title),
+    SONG_COUNT("song_count", R.string.sort_field_song_count),
     ;
 
     companion object {
@@ -158,9 +160,9 @@ internal class LibrarySearchIndex internal constructor(
     internal val entries: List<LibrarySearchEntry>,
 )
 
-enum class FolderBrowseMode(val storageValue: String, val label: String) {
-    HIERARCHY("hierarchy", "层级浏览"),
-    MUSIC_FOLDERS("music_folders", "扁平浏览"),
+enum class FolderBrowseMode(val storageValue: String, @get:StringRes val labelRes: Int) {
+    HIERARCHY("hierarchy", R.string.folder_browse_hierarchy),
+    MUSIC_FOLDERS("music_folders", R.string.folder_browse_music_folders),
     ;
 
     companion object {
