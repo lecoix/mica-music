@@ -64,8 +64,8 @@ android {
             ?: if (qaSideBySide) "com.mica.music.qa" else "com.mica.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 60
-        versionName = "0.4.5" + if (qaSideBySide) "-qa" else ""
+        versionCode = 61
+        versionName = "0.4.6" + if (qaSideBySide) "-qa" else ""
         buildConfigField(
             "String",
             "UPDATE_DOMESTIC_MANIFEST_URL",
