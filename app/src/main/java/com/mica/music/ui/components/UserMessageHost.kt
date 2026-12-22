@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.mica.music.data.UserMessage
 
 @Composable
@@ -13,9 +14,10 @@ fun UserMessageHost(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     LaunchedEffect(message?.id) {
         val msg = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg.text)
+        snackbarHostState.showSnackbar(msg.resolve(context))
         onMessageConsumed()
     }
     MicaSnackbarHost(hostState = snackbarHostState, modifier = modifier)
