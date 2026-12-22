@@ -41,6 +41,7 @@ import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.util.DiagnosticLog
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -67,10 +68,13 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
 
     LaunchedEffect(refreshRevision, syncRefreshKey) {
         loading = statuses.isEmpty()
-        statuses = runCatching { manager.statuses() }
-            .onFailure { transientMessage = it.remoteSettingsMessage("读取远程曲库失败") }
-            .getOrDefault(statuses)
-        loading = false
+        try {
+            statuses = runCatchingNonCancellation { manager.statuses() }
+                .onFailure { transientMessage = it.remoteSettingsMessage("读取远程曲库失败") }
+                .getOrDefault(statuses)
+        } finally {
+            loading = false
+        }
     }
 
     fun runSourceAction(
@@ -81,19 +85,22 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
         if (busySourceId != null) return
         busySourceId = sourceId
         scope.launch {
-            runCatching { action() }
-                .onSuccess {
-                    transientMessage = successMessage
-                    refreshRevision++
-                }
-                .onFailure { failure ->
-                    DiagnosticLog.event(
-                        "RemoteMusic",
-                        "source-action failed sourceId=$sourceId type=${failure.javaClass.name} message=${failure.message.orEmpty()}",
-                    )
-                    transientMessage = failure.remoteSettingsMessage("操作失败")
-                }
-            busySourceId = null
+            try {
+                runCatchingNonCancellation { action() }
+                    .onSuccess {
+                        transientMessage = successMessage
+                        refreshRevision++
+                    }
+                    .onFailure { failure ->
+                        DiagnosticLog.event(
+                            "RemoteMusic",
+                            "source-action failed sourceId=$sourceId type=${failure.javaClass.name} message=${failure.message.orEmpty()}",
+                        )
+                        transientMessage = failure.remoteSettingsMessage("操作失败")
+                    }
+            } finally {
+                busySourceId = null
+            }
         }
     }
 
@@ -193,7 +200,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                 },
                 onClick = {
                     scope.launch {
-                        runCatching { manager.startManualSync(source.id) }
+                        runCatchingNonCancellation { manager.startManualSync(source.id) }
                             .onFailure { failure ->
                                 transientMessage = failure.remoteSettingsMessage("同步失败")
                             }
@@ -251,22 +258,25 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                 if (busySourceId != null) return@RemoteSourceDialog
                 busySourceId = NEW_SOURCE_BUSY_ID
                 scope.launch {
-                    runCatching {
-                        when (sourceType) {
-                            RemoteSourceType.NAVIDROME -> manager.createNavidrome(name, endpoint, username, password)
-                            RemoteSourceType.WEBDAV -> manager.createWebDav(name, endpoint, username, password)
-                            RemoteSourceType.SMB -> manager.createSmb(name, endpoint, username, password)
-                            RemoteSourceType.EMBY -> manager.createEmby(name, endpoint, password)
+                    try {
+                        runCatchingNonCancellation {
+                            when (sourceType) {
+                                RemoteSourceType.NAVIDROME -> manager.createNavidrome(name, endpoint, username, password)
+                                RemoteSourceType.WEBDAV -> manager.createWebDav(name, endpoint, username, password)
+                                RemoteSourceType.SMB -> manager.createSmb(name, endpoint, username, password)
+                                RemoteSourceType.EMBY -> manager.createEmby(name, endpoint, password)
+                            }
+                        }.onSuccess {
+                            addSourceType = null
+                            transientMessage = if (it.type == RemoteSourceType.SMB) "已添加 ${it.displayName}，请到远程音乐 → 浏览 SMB 文件夹" else "已添加 ${it.displayName}"
+                            refreshRevision++
+                            if (it.type == RemoteSourceType.SMB) onBrowseSmb(it.id)
+                        }.onFailure {
+                            transientMessage = it.remoteSettingsMessage("添加失败")
                         }
-                    }.onSuccess {
-                        addSourceType = null
-                        transientMessage = if (it.type == RemoteSourceType.SMB) "已添加 ${it.displayName}，请到远程音乐 → 浏览 SMB 文件夹" else "已添加 ${it.displayName}"
-                        refreshRevision++
-                        if (it.type == RemoteSourceType.SMB) onBrowseSmb(it.id)
-                    }.onFailure {
-                        transientMessage = it.remoteSettingsMessage("添加失败")
+                    } finally {
+                        busySourceId = null
                     }
-                    busySourceId = null
                 }
             },
         )
@@ -521,6 +531,15 @@ private fun buildSourceSubtitle(status: RemoteSourceStatus): String {
     }
     return "$typeLabel · ${status.trackCount} 首 · $syncLabel\n${source.endpoint}"
 }
+
+internal inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Result.failure(t)
+    }
 
 private fun Throwable.remoteSettingsMessage(prefix: String): String {
     val detail = message?.takeIf(String::isNotBlank) ?: javaClass.simpleName
