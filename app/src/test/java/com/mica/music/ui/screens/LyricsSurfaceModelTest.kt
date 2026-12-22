@@ -94,4 +94,72 @@ class LyricsSurfaceModelTest {
         assertNull(LyricsSurfaceModel(overlap.renderStateAt(3_000)).interlude)
         assertNull(LyricsSurfaceModel(emptyList<LyricLine>().renderStateAt(0)).interlude)
     }
+
+    @Test fun introActivatesForLeadingGapAtLeastFourSecondsEvenWithoutEndTime() {
+        val plainLrc = listOf(
+            LyricLine(4_000, "first"),
+            LyricLine(10_000, "second"),
+        )
+        val atStart = LyricsSurfaceModel(plainLrc.renderStateAt(0))
+        assertEquals(4_000, atStart.intro?.endTimeMs)
+        assertNull(atStart.interlude)
+        assertEquals(0f, atStart.cloudInterlude(0)!!.progress, 0.0001f)
+        assertNull(atStart.cloudInterlude(0)!!.previousIndex)
+        assertEquals(0, atStart.cloudInterlude(0)!!.nextIndex)
+
+        val mid = LyricsSurfaceModel(plainLrc.renderStateAt(2_000))
+        assertEquals(0.5f, mid.cloudInterlude(2_000)!!.progress, 0.0001f)
+        val items = expandedLyricsDisplayItems(plainLrc, mid.interlude, mid.intro)
+        assertTrue(items.first() is ExpandedLyricDisplayItem.Intro)
+        assertEquals(3, items.size)
+
+        assertNull(LyricsSurfaceModel(plainLrc.renderStateAt(4_000)).intro)
+
+        val shortIntro = listOf(LyricLine(3_999, "too short"))
+        assertNull(LyricsSurfaceModel(shortIntro.renderStateAt(1_000)).intro)
+        assertNull(LyricsSurfaceModel(shortIntro.renderStateAt(1_000)).cloudInterlude(1_000))
+    }
+
+    @Test fun hidingLeadingCreditsExposesFourSecondIntroAutomatically() {
+        val doc = com.mica.music.data.LyricsDocument(
+            format = com.mica.music.data.LyricsFormat.LRC,
+            lines = listOf(
+                com.mica.music.data.LyricLineNode(
+                    id = "0",
+                    startMs = 0,
+                    parts = listOf(com.mica.music.data.LyricTextPart(com.mica.music.data.LyricTextRole.ORIGINAL, "作词：张三")),
+                ),
+                com.mica.music.data.LyricLineNode(
+                    id = "1",
+                    startMs = 12_000,
+                    parts = listOf(com.mica.music.data.LyricTextPart(com.mica.music.data.LyricTextRole.ORIGINAL, "真正的首句")),
+                ),
+            ),
+        )
+        assertNull(LyricsSurfaceModel(doc.renderStateAt(2_000)).intro)
+
+        val hidden = com.mica.music.data.LyricsMetadataFilter.filter(doc)
+        val introModel = LyricsSurfaceModel(hidden.renderStateAt(2_000))
+        assertEquals(12_000, introModel.intro?.endTimeMs)
+    }
+
+    @Test fun classicIntroRulerVisualsFadesInAdvancesAndExitsSmoothlyBeforeFirstLine() {
+        val atZero = classicIntroRulerVisuals(endMs = 6_000, positionMs = 0)
+        assertEquals(0f, atZero.fillProgress, 0.0001f)
+        assertEquals(0f, atZero.globalAlpha, 0.0001f)
+
+        val mid = classicIntroRulerVisuals(endMs = 6_000, positionMs = 3_000)
+        assertTrue(mid.fillProgress in 0.5f..0.6f)
+        assertEquals(1f, mid.globalAlpha, 0.0001f)
+        assertEquals(0f, mid.exitShiftFraction, 0.0001f)
+
+        val exiting = classicIntroRulerVisuals(endMs = 6_000, positionMs = 5_775)
+        assertEquals(1f, exiting.fillProgress, 0.0001f)
+        assertTrue(exiting.globalAlpha in 0.1f..0.9f)
+        assertTrue(exiting.exitShiftFraction in 0.1f..0.9f)
+
+        val atEnd = classicIntroRulerVisuals(endMs = 6_000, positionMs = 6_000)
+        assertEquals(1f, atEnd.fillProgress, 0.0001f)
+        assertEquals(0f, atEnd.globalAlpha, 0.0001f)
+    }
 }

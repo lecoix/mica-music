@@ -24,4 +24,15 @@ class LyricsTimingTest {
         assertEquals(10_000, LyricsTiming.effectiveOffsetMs(9_000, 8_000))
         assertEquals(-10_000, LyricsTiming.effectiveOffsetMs(-9_000, -8_000))
     }
+
+    @Test
+    fun introGapRequiresAtLeastFourSecondsWhileInterludeStaysSevenSeconds() {
+        org.junit.Assert.assertFalse(LyricsTiming.isIntroGap(0))
+        org.junit.Assert.assertFalse(LyricsTiming.isIntroGap(3_999))
+        org.junit.Assert.assertTrue(LyricsTiming.isIntroGap(4_000))
+        org.junit.Assert.assertTrue(LyricsTiming.isIntroGap(15_000))
+
+        org.junit.Assert.assertFalse(LyricsTiming.isInterludeGap(1_000, 7_999))
+        org.junit.Assert.assertTrue(LyricsTiming.isInterludeGap(1_000, 8_000))
+    }
 }

@@ -45,6 +45,30 @@ class LyricsCloudLayoutTest {
     }
 
     @Test
+    fun leadingIntroAtLeastFourSecondsReusesCloudInterludeAndCameraApproachesFirstNode() {
+        val lyrics = listOf(
+            LyricLine(timeMs = 5_000, text = "first"),
+            LyricLine(timeMs = 10_000, text = "second"),
+        )
+        val introStart = lyricsCloudInterlude(lyrics.renderStateAt(1_000))
+        assertEquals(null, introStart?.previousIndex)
+        assertEquals(0, introStart?.nextIndex)
+        assertEquals(0.2f, introStart?.progress ?: -1f, 0.0001f)
+
+        val nodes = listOf(
+            LyricsCloudNode(x = 1.0f, y = 2.0f, width = 1f, height = 0.3f),
+            LyricsCloudNode(x = 2.0f, y = 3.0f, width = 1f, height = 0.3f),
+        )
+        val earlyCamera = cloudInterludeCameraNode(nodes, introStart!!)!!
+        assertEquals(1.0f, earlyCamera.x, 0.0001f)
+        assertTrue(earlyCamera.y < 2.0f)
+
+        val endCamera = cloudInterludeCameraNode(nodes, introStart.copy(progress = 1f))!!
+        assertEquals(1.0f, endCamera.x, 0.0001f)
+        assertEquals(2.0f, endCamera.y, 0.0001f)
+    }
+
+    @Test
     fun layoutIsStableAndDoesNotOverlap() {
         val sizes = List(80) { index ->
             LyricsCloudSize(width = 0.4f + index % 7 * 0.13f, height = 0.22f + index % 3 * 0.05f)

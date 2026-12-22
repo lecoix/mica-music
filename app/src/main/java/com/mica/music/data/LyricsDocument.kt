@@ -8,6 +8,20 @@ data class LyricsDocument(
     val lines: List<LyricLineNode> = emptyList(),
 )
 
+/**
+ * Runtime display projection for [LyricsDocument].
+ * Never mutates persisted Room rows; returns `this` unchanged when [hideMetadata] is false.
+ */
+fun LyricsDocument.forDisplay(
+    hideMetadata: Boolean,
+    songTitle: String? = null,
+    songArtist: String? = null,
+): LyricsDocument = if (hideMetadata) {
+    LyricsMetadataFilter.filter(this, songTitle = songTitle, songArtist = songArtist)
+} else {
+    this
+}
+
 const val CURRENT_LYRICS_DOCUMENT_VERSION = 2
 
 enum class LyricsFormat {

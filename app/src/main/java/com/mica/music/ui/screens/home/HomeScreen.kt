@@ -61,6 +61,7 @@ import com.mica.music.data.AppUiSettings
 import com.mica.music.data.AlbumBrowseKey
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsSession
+import com.mica.music.data.forDisplay
 import com.mica.music.data.LyricsTiming
 import com.mica.music.data.MiniPlayerStyle
 import com.mica.music.data.MusicLibrary
@@ -736,8 +737,22 @@ fun HomeScreen(
         stablePlaybackPositionMs,
         effectiveLyricsOffsetMs,
     )
-    val infoRowLyricsSession = remember(currentSong?.id, currentSong?.lyricsDocument) {
-        currentSong?.let { LyricsSession(it.lyricsDocument) }
+    val infoRowLyricsSession = remember(
+        currentSong?.id,
+        currentSong?.title,
+        currentSong?.artist,
+        currentSong?.lyricsDocument,
+        uiSettings.hideLyricsMetadataEnabled,
+    ) {
+        currentSong?.let {
+            LyricsSession(
+                it.lyricsDocument.forDisplay(
+                    hideMetadata = uiSettings.hideLyricsMetadataEnabled,
+                    songTitle = it.title,
+                    songArtist = it.artist,
+                ),
+            )
+        }
     }
     val lineStartTimesMs = remember(infoRowLyricsSession) {
         infoRowLyricsSession?.lyrics?.map { it.timeMs }?.toIntArray() ?: IntArray(0)

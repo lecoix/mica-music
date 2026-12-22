@@ -205,6 +205,14 @@ internal fun LyricsSettingsPanel(
         onCheckedChange = { uiSettings.updateLyricReadingEnabled(it) },
     )
 
+    SettingsToggleRow(
+        title = "隐藏作词 / 作曲信息",
+        modifier = settingsSearchAnchor("lyrics.hide-metadata"),
+        subtitle = "自动隐藏歌词首尾的作词、作曲、编曲等制作人员行",
+        checked = uiSettings.hideLyricsMetadataEnabled,
+        onCheckedChange = uiSettings::updateHideLyricsMetadataEnabled,
+    )
+
 
     SettingsChoiceRow(
         title = "歌词颜色",

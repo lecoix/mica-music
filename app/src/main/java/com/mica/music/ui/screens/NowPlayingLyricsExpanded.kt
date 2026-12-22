@@ -7,6 +7,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -140,15 +144,21 @@ internal fun ExpandedLyricsPanel(
     // layout slot with that lyric change: retaining an invisible slot would let
     // follow scroll past the final geometry before a second, delayed reflow.
     val surface = LyricsSurfaceModel(renderState)
+    val activeIntro = surface.intro
     val activeInterlude = surface.interlude
-    val displayItems = remember(lyrics, activeInterlude) {
-        expandedLyricsDisplayItems(lyrics, activeInterlude)
+    val displayItems = remember(lyrics, activeInterlude, activeIntro) {
+        expandedLyricsDisplayItems(lyrics, activeInterlude, activeIntro)
     }
     val timed = surface.canSeek
     val currentIndex = surface.currentIndex
-    val currentDisplayItemIndex = if (activeInterlude != null && currentIndex >= activeInterlude.nextLyricIndex) {
-        currentIndex + 1
-    } else currentIndex
+    val introOffset = if (activeIntro != null) 1 else 0
+    val currentDisplayItemIndex = when {
+        activeIntro != null && currentIndex < 0 -> 0
+        currentIndex < 0 -> -1
+        activeInterlude != null && currentIndex >= activeInterlude.nextLyricIndex ->
+            currentIndex + introOffset + 1
+        else -> currentIndex + introOffset
+    }
     val interludeKey = activeInterlude?.key
     val listState = rememberLazyListState()
     val scrollAuthority = remember(lyrics) { LyricsScrollAuthority() }
@@ -530,6 +540,8 @@ internal fun ExpandedLyricsPanel(
 
     LaunchedEffect(
         currentIndex,
+        currentDisplayItemIndex,
+        activeIntro != null,
         timed,
         lyricsContentKey,
         renderState.document,
@@ -549,28 +561,32 @@ internal fun ExpandedLyricsPanel(
         if (debugFreezeFollowAfterSnap && revealedLyricsKey == lyricsContentKey) {
             return@LaunchedEffect
         }
-        if (!timed || currentIndex < 0 || currentDisplayItemIndex < 0) {
+        if (!timed || currentDisplayItemIndex < 0) {
             revealedLyricsKey = lyricsContentKey
             return@LaunchedEffect
         }
         if (viewportHeightPx <= 0) return@LaunchedEffect
         staggerOffsets.clear()
-        val currentRows = lyrics.getOrNull(currentIndex)?.text
-            ?.let {
-                LyricDisplayRows.rowsForDocumentLine(
-                    document = renderState.document,
-                    index = currentIndex,
-                    text = it,
-                    enabled = lyricSplitEnabled,
-                    mode = bilingualDisplayMode,
-                    readingEnabled = lyricReadingEnabled,
-                )
-            }.orEmpty()
-        val bilingualGapPx = with(density) { HifiSpacing.lyricBilingualGap.roundToPx() }
-        val itemHeightPx = if (currentRows.isEmpty()) {
-            lineHeightPx
+        val currentRows = if (currentIndex >= 0) {
+            lyrics.getOrNull(currentIndex)?.text
+                ?.let {
+                    LyricDisplayRows.rowsForDocumentLine(
+                        document = renderState.document,
+                        index = currentIndex,
+                        text = it,
+                        enabled = lyricSplitEnabled,
+                        mode = bilingualDisplayMode,
+                        readingEnabled = lyricReadingEnabled,
+                    )
+                }.orEmpty()
         } else {
-            currentRows.sumOf { row ->
+            emptyList()
+        }
+        val bilingualGapPx = with(density) { HifiSpacing.lyricBilingualGap.roundToPx() }
+        val itemHeightPx = when {
+            currentIndex < 0 -> with(density) { INTRO_RULER_SLOT_HEIGHT_DP.dp.roundToPx() }
+            currentRows.isEmpty() -> lineHeightPx
+            else -> currentRows.sumOf { row ->
                 if (row.usesSecondaryStyle) translationLineHeightPx else lineHeightPx
             } + bilingualGapPx * (currentRows.size - 1).coerceAtLeast(0)
         }
@@ -737,6 +753,23 @@ internal fun ExpandedLyricsPanel(
                     label = "ownedLyricsEnterFade",
                 )
                 when (item) {
+                    is ExpandedLyricDisplayItem.Intro -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onPlaced { synchronizePosition() }
+                            .graphicsLayer {
+                                alpha = itemFadeAlpha
+                                translationY = staggerOffsetY + ownedMotion.translationFor(item.key)
+                            },
+                    ) {
+                        IntroProgressRuler(
+                            colors = colors,
+                            animate = isPlaying,
+                            endTimeMs = item.endTimeMs,
+                            positionMs = positionMs,
+                            alignment = lyricsAlignment,
+                        )
+                    }
                     is ExpandedLyricDisplayItem.Line -> {
                         val index = item.lyricIndex
                         val line = item.line
@@ -962,6 +995,118 @@ internal fun classicLyricsMoveStiffness(intervalMs: Int): Float {
 }
 
 private const val CLASSIC_LYRICS_DYNAMIC_DAMPING_RATIO = 1.16f
+private const val INTRO_RULER_SLOT_HEIGHT_DP = 20
+private const val INTRO_RULER_WIDTH_DP = 72
+private const val INTRO_RULER_STROKE_HEIGHT_DP = 2
+private const val INTRO_RULER_HEAD_WIDTH_DP = 6
+private const val INTRO_ENTER_FADE_MS = 240
+private const val INTRO_EXIT_LEAD_MS = 450
+
+internal data class ClassicIntroRulerVisuals(
+    val fillProgress: Float,
+    val globalAlpha: Float,
+    val exitShiftFraction: Float,
+    val headGlowAlpha: Float,
+)
+
+internal fun classicIntroRulerVisuals(
+    endMs: Int,
+    positionMs: Int,
+    animatePulse: Boolean = true,
+): ClassicIntroRulerVisuals {
+    val duration = endMs.coerceAtLeast(1)
+    val elapsed = positionMs.coerceIn(0, duration)
+    val fillDuration = (duration - INTRO_EXIT_LEAD_MS).coerceAtLeast(1).toFloat()
+    val fillProgress = (elapsed / fillDuration).coerceIn(0f, 1f)
+
+    val enterAlpha = if (elapsed < INTRO_ENTER_FADE_MS) {
+        (elapsed.toFloat() / INTRO_ENTER_FADE_MS).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
+
+    val remaining = duration - elapsed
+    val exitFraction = if (remaining < INTRO_EXIT_LEAD_MS) {
+        val raw = ((INTRO_EXIT_LEAD_MS - remaining).toFloat() / INTRO_EXIT_LEAD_MS).coerceIn(0f, 1f)
+        // Smooth FastOutSlowIn cubic-style curve matching MicaMotion feel.
+        raw * raw * (3f - 2f * raw)
+    } else {
+        0f
+    }
+
+    val globalAlpha = (enterAlpha * (1f - exitFraction)).coerceIn(0f, 1f)
+    val headGlowAlpha = if (animatePulse) {
+        0.55f + 0.45f * (0.5f + 0.5f * kotlin.math.sin(elapsed * 0.006f))
+    } else {
+        0.75f
+    }
+
+    return ClassicIntroRulerVisuals(
+        fillProgress = fillProgress,
+        globalAlpha = globalAlpha,
+        exitShiftFraction = exitFraction,
+        headGlowAlpha = headGlowAlpha.coerceIn(0f, 1f),
+    )
+}
+
+@Composable
+internal fun IntroProgressRuler(
+    colors: PlayerContentColors,
+    animate: Boolean,
+    endTimeMs: Int,
+    positionMs: Int,
+    alignment: LyricsPageAlignment,
+) {
+    val motionEnabled = rememberMicaMotionEnabled()
+    val framePositionMs = rememberClassicInterludePositionMs(positionMs, animate && motionEnabled)
+    val visuals = classicIntroRulerVisuals(
+        endMs = endTimeMs,
+        positionMs = framePositionMs,
+        animatePulse = animate && motionEnabled,
+    )
+    val boxAlignment = when (alignment) {
+        LyricsPageAlignment.START -> Alignment.CenterStart
+        LyricsPageAlignment.CENTER -> Alignment.Center
+        LyricsPageAlignment.END -> Alignment.CenterEnd
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(INTRO_RULER_SLOT_HEIGHT_DP.dp)
+            .graphicsLayer {
+                alpha = if (motionEnabled) visuals.globalAlpha else 0.85f
+                translationY = if (motionEnabled) -4.dp.toPx() * visuals.exitShiftFraction else 0f
+            },
+        contentAlignment = boxAlignment,
+    ) {
+        Canvas(
+            modifier = Modifier
+                .width(INTRO_RULER_WIDTH_DP.dp)
+                .height(INTRO_RULER_STROKE_HEIGHT_DP.dp),
+        ) {
+            // 0dp sharp track
+            drawRect(
+                color = colors.primary.copy(alpha = 0.22f),
+                topLeft = Offset.Zero,
+                size = size,
+            )
+            val fillWidth = (size.width * visuals.fillProgress).coerceIn(0f, size.width)
+            if (fillWidth > 0f) {
+                drawRect(
+                    color = colors.primary.copy(alpha = 0.85f),
+                    topLeft = Offset.Zero,
+                    size = Size(fillWidth, size.height),
+                )
+                val headWidth = INTRO_RULER_HEAD_WIDTH_DP.dp.toPx().coerceAtMost(fillWidth)
+                drawRect(
+                    color = colors.primary.copy(alpha = visuals.headGlowAlpha),
+                    topLeft = Offset(fillWidth - headWidth, 0f),
+                    size = Size(headWidth, size.height),
+                )
+            }
+        }
+    }
+}
 
 @Composable
 internal fun InterludeDots(

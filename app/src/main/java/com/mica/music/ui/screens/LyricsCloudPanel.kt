@@ -285,15 +285,23 @@ internal fun cloudInterludeCameraNode(
     nodes: List<LyricsCloudNode>,
     interlude: LyricsCloudInterlude,
 ): LyricsCloudNode? {
-    val previous = nodes.getOrNull(interlude.previousIndex) ?: return null
     val next = nodes.getOrNull(interlude.nextIndex) ?: return null
-    val midpointX = (previous.x + next.x) / 2f
-    val midpointY = (previous.y + next.y) / 2f
+    val previous = interlude.previousIndex?.let(nodes::getOrNull)
+    val originX: Float
+    val originY: Float
+    if (previous != null) {
+        originX = (previous.x + next.x) / 2f
+        originY = (previous.y + next.y) / 2f
+    } else {
+        // Leading intro has no previous line: rest slightly above the first line and ease into it.
+        originX = next.x
+        originY = next.y - 0.55f
+    }
     val approach = ((interlude.progress - 0.72f) / 0.28f).coerceIn(0f, 1f)
     val eased = approach * approach * (3f - 2f * approach)
     return LyricsCloudNode(
-        x = midpointX + (next.x - midpointX) * eased,
-        y = midpointY + (next.y - midpointY) * eased,
+        x = originX + (next.x - originX) * eased,
+        y = originY + (next.y - originY) * eased,
         width = 0f,
         height = 0f,
     )

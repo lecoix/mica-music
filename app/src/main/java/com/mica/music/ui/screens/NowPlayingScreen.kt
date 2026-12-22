@@ -46,6 +46,7 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.LyricsPageTheme
 import com.mica.music.data.LyricsSession
 import com.mica.music.data.LyricsTiming
+import com.mica.music.data.forDisplay
 import com.mica.music.data.SongLyricsOffsetStore
 import com.mica.music.playback.PlaybackProgressState
 import com.mica.music.playback.PlaybackQueueState
@@ -530,8 +531,20 @@ fun NowPlayingContent(
             }
 
             val darkTheme = uiSettings.isDarkTheme()
-            val hasTimedPageLyrics = remember(song.lyricsDocument) {
-                song.lyricsDocument.lines.any { it.startMs > 0 }
+            val effectiveLyricsDocument = remember(
+                song.lyricsDocument,
+                uiSettings.hideLyricsMetadataEnabled,
+                song.title,
+                song.artist,
+            ) {
+                song.lyricsDocument.forDisplay(
+                    hideMetadata = uiSettings.hideLyricsMetadataEnabled,
+                    songTitle = song.title,
+                    songArtist = song.artist,
+                )
+            }
+            val hasTimedPageLyrics = remember(effectiveLyricsDocument) {
+                effectiveLyricsDocument.lines.any { it.startMs > 0 }
             }
             val letterLyricsAvailable =
                 uiSettings.lyricsPageTheme == LyricsPageTheme.LETTER &&
@@ -559,13 +572,13 @@ fun NowPlayingContent(
 
             val lyricsCloudAvailable = uiSettings.lyricsPageTheme == LyricsPageTheme.CLOUD &&
                 hasTimedPageLyrics
-            val cloudPrewarmLyrics = remember(song.lyricsDocument) {
-                LyricsSession(song.lyricsDocument).lyrics
+            val lyricsSession = remember(effectiveLyricsDocument) {
+                LyricsSession(effectiveLyricsDocument)
             }
             LyricsCloudLayoutPrewarm(
                 enabled = lyricsCloudAvailable,
-                document = song.lyricsDocument,
-                lyrics = cloudPrewarmLyrics,
+                document = effectiveLyricsDocument,
+                lyrics = lyricsSession.lyrics,
                 bilingualDisplayMode = uiSettings.lyricsBilingualDisplayMode,
             )
             val lyricsCloudRequested = lyricsExpanded && lyricsCloudAvailable
@@ -859,7 +872,6 @@ fun NowPlayingContent(
                         pendingDirection = effectiveTrackWipeDirection,
                     )
                 }
-            val lyricsSession = remember(song.lyricsDocument) { LyricsSession(song.lyricsDocument) }
             val lyricsRenderState = remember(
                 lyricsSession,
                 displayPositionMs,

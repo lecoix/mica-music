@@ -151,6 +151,7 @@ class AppUiSettings(context: Context) {
     // --- In-app lyrics domain ---
     val lyricSplitEnabled: Boolean get() = lyrics.lyricSplitEnabled
     val lyricReadingEnabled: Boolean get() = lyrics.lyricReadingEnabled
+    val hideLyricsMetadataEnabled: Boolean get() = lyrics.hideLyricsMetadataEnabled
     val lyricsBilingualDisplayMode: LyricsBilingualDisplayMode get() = lyrics.lyricsBilingualDisplayMode
     val lyricLineFillEnabled: Boolean get() = lyrics.lyricLineFillEnabled
     val playerPageTextColorMode: PlaybackContentColorMode get() = lyrics.playerPageTextColorMode
@@ -174,6 +175,7 @@ class AppUiSettings(context: Context) {
 
     fun updateLyricSplitEnabled(enabled: Boolean) = lyrics.updateLyricSplitEnabled(enabled)
     fun updateLyricReadingEnabled(enabled: Boolean) = lyrics.updateLyricReadingEnabled(enabled)
+    fun updateHideLyricsMetadataEnabled(enabled: Boolean) = lyrics.updateHideLyricsMetadataEnabled(enabled)
     fun updateLyricsBilingualDisplayMode(mode: LyricsBilingualDisplayMode) =
         lyrics.updateLyricsBilingualDisplayMode(mode)
     fun updateLyricLineFillEnabled(enabled: Boolean) = lyrics.updateLyricLineFillEnabled(enabled)

@@ -799,3 +799,16 @@ REVIEWED_SUITE_CATEGORIES.update({
 REVIEWED_TEST_CATEGORIES.update({
     ("MusicLibraryTest", "tenThousandRemovalsRespectBindBudgetAndRollbackTogether"): ARCHITECTURE_CONTRACT,
 })
+
+# Lyrics metadata hiding (runtime-only, opt-in) and 4-second intro indicators.
+REVIEWED_SUITE_CATEGORIES.update({
+    "LyricsMetadataFilterTest": BEHAVIOR_CONTRACT,
+})
+REVIEWED_TEST_CATEGORIES.update({
+    ("LyricsTimingTest", "introGapRequiresAtLeastFourSecondsWhileInterludeStaysSevenSeconds"): BEHAVIOR_CONTRACT,
+    ("LyricsPreferencesRobolectricTest", "hideLyricsMetadataDefaultsToFalseRoundTripsAndNotifiesDisplayChange"): BEHAVIOR_CONTRACT,
+    ("LyricsSurfaceModelTest", "introActivatesForLeadingGapAtLeastFourSecondsEvenWithoutEndTime"): BEHAVIOR_CONTRACT,
+    ("LyricsSurfaceModelTest", "hidingLeadingCreditsExposesFourSecondIntroAutomatically"): BEHAVIOR_CONTRACT,
+    ("LyricsSurfaceModelTest", "classicIntroRulerVisualsFadesInAdvancesAndExitsSmoothlyBeforeFirstLine"): IMPLEMENTATION_VERIFICATION,
+    ("LyricsCloudLayoutTest", "leadingIntroAtLeastFourSecondsReusesCloudInterludeAndCameraApproachesFirstNode"): BEHAVIOR_CONTRACT,
+})

@@ -132,6 +132,7 @@ internal object SettingsSearchIndex {
         setting("lyrics.split", "自动拆分同行歌词", "双语歌词", "不分割", "自动拆分", "分隔符", "逐行歌词", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),
         setting("lyrics.bilingual", "歌词显示内容", "双语歌词", "语言显示", "全部", "仅原文", "仅译文", "翻译", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),
         setting("lyrics.reading", "显示读音 / 罗马音", "读音", "罗马音", "音译", "x-roman", "transliteration", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),
+        setting("lyrics.hide-metadata", "隐藏作词 / 作曲信息", "作词", "作曲", "编曲", "制作人", "演职员", "元信息", "过滤", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),
         setting("lyrics.color", "歌词颜色", "颜色", "浅色", "深色", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),
         setting("lyrics.info-row", "信息行歌词", "歌词输出", "歌曲列表", "关闭", "整行", "逐字", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_OUTPUT),
         setting("lyrics.global-offset", "全局歌词偏移", "歌词同步", "提前", "延后", "微调", category = SettingsCategory.LYRICS, section = SettingsIndexSections.LYRICS_GENERAL),

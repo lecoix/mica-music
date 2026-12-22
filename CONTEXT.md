@@ -39,13 +39,17 @@ _Avoid_: 每个歌词界面各自计算当前行或空档
 _Avoid_: 在 UI 或轮询回调中直接调用 `renderStateAt()` 重建会话；把运行时会话写入 Room
 _Avoid_: 在不同显示面各自解释 `lyrics + positionMs`
 
+**前奏进度标尺（intro progress ruler）**：
+全屏经典列表在 `LyricsTimelinePhase.BeforeFirstLine` 阶段的极简 0dp 直角纯细线前奏指示器（72dp × 2dp）。仅当存在带时间戳歌词且首句开始时间 `>= 4000ms` 时在首句上方插入，按真实播放进度推进并在开唱前 450ms 平滑收拢淡出；暂停时冻结相位，系统减少动效时静态呈现。开启 `hideLyricsMetadataEnabled` 隐藏开头词曲行后，自然暴露的 `>= 4000ms` 前奏区间会自动触发该指示器。
+_Avoid_: 在普通 LRC 的行间使用前奏规则推断中段间奏
+
 **Y 间奏行（Y interlude）**：
 全屏歌词中的合成三点间奏。仅当当前 active line id 集合为空、存在 `begin > playbackPositionMs` 的下一句、到下一句的 `delta >= 7000ms`，且上一句具有来源提供的 `endTimeMs` 并已结束时插入；普通 LRC 不得由大时间戳间隔推断间奏。
 _Avoid_: 静态地按相邻歌词开始时间插入间奏
 
-**歌词云间奏（lyrics cloud interlude）**：
-歌词云对可信长空档的沉浸式表达。仅当上一句具有来源提供的 `endTimeMs`，且到下一句的完整空档至少为 7000ms 时覆盖整个空档：取消当前句高亮，歌词云轻微退远，主题色呼吸光团叠在歌词上方，镜头停留于前后句之间并在空档末段靠近下一句。暂停或系统关闭动效时保留静态柔光。此视觉状态不改变 Y 间奏行的插入规则。
-_Avoid_: 从普通 LRC 的相邻开始时间推断歌词云间奏；让光团拦截歌词点击
+**歌词云间奏 / 前奏（lyrics cloud interlude & intro）**：
+歌词云对可信长空档的沉浸式表达：中段间奏仅当上一句具有来源提供的 `endTimeMs` 且空档 `>= 7000ms` 时触发；前奏在 `BeforeFirstLine` 且首句开始时间 `>= 4000ms` 时复用同一表达。触发时取消当前句高亮，歌词云轻微退远（`0.92f`），主题色呼吸光团叠在歌词上方，镜头在中段停于前后句之间（前奏停于首句上方偏置处）并在空档末段靠近下一句。暂停或系统关闭动效时保留静态柔光。此视觉状态不改变 Y 间奏行的插入规则。
+_Avoid_: 从普通 LRC 的相邻开始时间推断歌词云中段间奏；让光团拦截歌词点击
 
 **Playlist（歌单）**：
 用户保存的静态曲目集合；选中后**装入**播放队列，本身不驱动出声。`MicaApp.playlistStore` 是进程内唯一 `PlaylistStore` owner；主页与播放页由装配层接收同一实例。持久化由 Room `playlists` / `playlist_songs`（当前 schema **v35**）承载；首次启动把旧 `mica_playlists` JSON 一次性迁入，之后所有增删改先写 Room 成功再更新内存，写失败不发布内存变更。AUTO `CONFIRMED_MISSING` 的歌单清理经 `library_followup_outbox`（`PLAYLIST_REMOVE_CONFIRMED_MISSING`）异步消费；**手动**删歌在曲库删除的同一 Room 事务中落盘 `PLAYLIST_REMOVE_MANUAL_DELETE` 补偿 outbox（保留原删除来源身份与代次），随后走即时 `removeSongFromAllPlaylists`：成功则立即 ack 该 outbox 事件，失败或在清理前中断/换源则由 `LibraryFollowupConsumer` 后续幂等消费；结果经 `DeleteSongResult.playlistCleanupSucceeded` / `playlistCleanupQueued` 反馈 UI。
@@ -72,7 +76,7 @@ _Avoid_: 在每个 Compose root 内分别 `remember` viewport；把像素坐标�
 _Avoid_: 在 UI 层直接写 theme / accent key
 
 **Lyrics preferences（歌词偏好）**：
-`LyricsPreferences`：歌词拆分、双语展示、字号与对齐、列表主题逐字动画预设、通知歌词开关与全局歌词偏移等。列表主题逐字动画预设只改变具有真实逐字时间轴的当前行渲染，默认保持音节抬升；`AppUiSettings`、`NotificationLyricsCoordinator` 与 `NotificationLyrics` 经此读写。歌词偏移的正数表示提前，有效值为全局层与 Room 单曲层相加；零偏移不含隐藏提前量，完整决策见 `docs/adr/0003-lyrics-timing-offset.md`。
+`LyricsPreferences`：歌词拆分、双语展示、隐藏首尾作词/作曲元信息（`hideLyricsMetadataEnabled`，默认关闭；仅在运行期经 `LyricsDocument.forDisplay` 投影过滤，不改写 Room `song_lyrics`）、字号与对齐、列表主题逐字动画预设、通知歌词开关与全局歌词偏移等。列表主题逐字动画预设只改变具有真实逐字时间轴的当前行渲染，默认保持音节抬升；`AppUiSettings`、`NotificationLyricsCoordinator` 与 `NotificationLyrics` 经此读写。歌词偏移的正数表示提前，有效值为全局层与 Room 单曲层相加；零偏移不含隐藏提前量，完整决策见 `docs/adr/0003-lyrics-timing-offset.md`。
 _Avoid_: 在通知或播放页组件内直接读 lyric key
 
 **Equalizer preferences（均衡器偏好）**：

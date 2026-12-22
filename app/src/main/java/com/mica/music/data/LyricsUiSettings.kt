@@ -20,6 +20,9 @@ class LyricsUiSettings(context: Context) {
     var lyricReadingEnabled by mutableStateOf(LyricsPreferences.lyricReadingEnabled(appContext))
         private set
 
+    var hideLyricsMetadataEnabled by mutableStateOf(LyricsPreferences.hideLyricsMetadataEnabled(appContext))
+        private set
+
     var lyricsBilingualDisplayMode by mutableStateOf(LyricsPreferences.lyricsBilingualDisplayMode(appContext))
         private set
 
@@ -98,6 +101,11 @@ class LyricsUiSettings(context: Context) {
     fun updateLyricReadingEnabled(enabled: Boolean) {
         lyricReadingEnabled = enabled
         LyricsPreferences.setLyricReadingEnabled(appContext, enabled)
+    }
+
+    fun updateHideLyricsMetadataEnabled(enabled: Boolean) {
+        hideLyricsMetadataEnabled = enabled
+        LyricsPreferences.setHideLyricsMetadataEnabled(appContext, enabled)
     }
 
     fun updateLyricsBilingualDisplayMode(mode: LyricsBilingualDisplayMode) {

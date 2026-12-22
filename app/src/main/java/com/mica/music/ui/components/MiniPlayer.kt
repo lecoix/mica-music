@@ -50,6 +50,7 @@ import com.mica.music.data.ArtistNames
 import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsSession
+import com.mica.music.data.forDisplay
 import com.mica.music.data.MiniPlayerSwipeAction
 import com.mica.music.data.MiniPlayerStyle
 import com.mica.music.data.Song
@@ -139,6 +140,7 @@ fun MiniPlayer(
     miniPlayerLyricsEnabled: Boolean = true,
     miniPlayerWordLyricsEnabled: Boolean = false,
     lyricSplitEnabled: Boolean = true,
+    hideLyricsMetadataEnabled: Boolean = false,
     lyricsBilingualDisplayMode: LyricsBilingualDisplayMode = LyricsBilingualDisplayMode.ALL,
     swipeEnabled: Boolean = false,
     leftSwipeAction: MiniPlayerSwipeAction = MiniPlayerSwipeAction.NEXT,
@@ -166,8 +168,25 @@ fun MiniPlayer(
             onPrevious = onPrevious,
             onNext = onNext,
         )
-    val lyricsSession = remember(song.id, song.lyricsDocument, resolvedText == null) {
-        if (resolvedText == null) LyricsSession(song.lyricsDocument) else null
+    val lyricsSession = remember(
+        song.id,
+        song.title,
+        song.artist,
+        song.lyricsDocument,
+        hideLyricsMetadataEnabled,
+        resolvedText == null,
+    ) {
+        if (resolvedText == null) {
+            LyricsSession(
+                song.lyricsDocument.forDisplay(
+                    hideMetadata = hideLyricsMetadataEnabled,
+                    songTitle = song.title,
+                    songArtist = song.artist,
+                ),
+            )
+        } else {
+            null
+        }
     }
     val effectiveBilingualMode = if (miniPlayerWordLyricsEnabled) {
         LyricsBilingualDisplayMode.ORIGINAL

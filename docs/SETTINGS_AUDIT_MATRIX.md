@@ -99,6 +99,7 @@
 | Letter 朱印图片 | `LyricsPreferences` / `letter_seal_custom_image_path` | 仅 `LyricsPageTheme.LETTER`；播放页信笺渲染消费 | `CONDITIONAL` | 放入 Letter 专属详情 |
 | Letter 朱印大小/浓度/旋转 | `LyricsPreferences` / `letter_seal_size_dp`、`letter_seal_opacity_percent`、`letter_seal_rotation_degrees` | 仅 Letter 主题 | `CONDITIONAL` | 同上，不能出现在通用歌词设置 |
 | 分割双语歌词 | `LyricsPreferences` / `lyric_split_enabled` | parser/显示行选择路径 | `ACTIVE` | 保留 |
+| 隐藏作词 / 作曲信息 | `LyricsPreferences` / `hide_lyrics_metadata`（默认关闭） | `LyricsDocument.forDisplay` / `LyricsMetadataFilter`；全显示面（`NowPlayingScreen`、`HomeScreen`、`MiniPlayer`、`NotificationLyricsCoordinator` 含通知/桌面/状态栏/Lyricon）运行期投影生效，不修改 Room 原始歌词 | `ACTIVE` | 位于歌词设置“通用显示”；变更经 `NotificationLyricsChange.DISPLAY` 通知媒体侧即时刷新 |
 | 双语歌词显示 | `LyricsPreferences` / `lyrics_bilingual_display_mode` | 仅父开关开启且当前行可拆分时生效 | `CONDITIONAL` | 跟随父开关折叠 |
 | 歌词颜色 | `LyricsPreferences` / `lyrics_page_text_color` | 全屏歌词与播放页迷你歌词 | `ACTIVE` | 保留 |
 | 逐字动画 | `LyricsPreferences` / `lyrics_word_animation_preset` | 经典列表及歌词云不可用时的回退页；需要真实逐字时间轴 | `CONDITIONAL` | 放入“经典列表/动画”详情 |

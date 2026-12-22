@@ -17,6 +17,7 @@ import com.mica.music.data.LyricsHydrationResult
 import com.mica.music.data.LyricsSession
 import com.mica.music.data.LyricsSync
 import com.mica.music.data.LyricsTiming
+import com.mica.music.data.forDisplay
 import com.mica.music.data.LyricDisplayRows
 import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricToken
@@ -112,6 +113,10 @@ internal class NotificationLyricsCoordinator(
     private var forceReload = false
 
     private var sessionDocument: LyricsDocument? = null
+    private var sessionSourceDocument: LyricsDocument? = null
+    private var sessionHideMetadata: Boolean = false
+    private var sessionSongTitle: String? = null
+    private var sessionSongArtist: String? = null
     private var lyricsSession: LyricsSession? = null
     private var lineStartTimesMs = IntArray(0)
 
@@ -308,7 +313,11 @@ internal class NotificationLyricsCoordinator(
         )
         ensureLyrics(decoded, spec, nowRealtimeMs)
 
-        val document = activeDocument.takeIf { activeSpec?.songId == decoded.id }
+        val rawDocument = activeDocument.takeIf { activeSpec?.songId == decoded.id }
+        val hideMetadata = LyricsPreferences.hideLyricsMetadataEnabled(appContext)
+        val document = rawDocument?.let {
+            effectiveDocumentFor(it, hideMetadata, decoded.title, decoded.artist)
+        }
         if (lyriconEnabled) {
             val lyriconSpec = activeSpec.takeIf { document != null } ?: spec
             val lyriconSignature = listOf(
@@ -320,6 +329,7 @@ internal class NotificationLyricsCoordinator(
                 lyriconSpec.lyricsDataVersion.toString(),
                 effectiveLyricsOffsetMs.toString(),
                 lyriconDocumentRevision.toString(),
+                hideMetadata.toString(),
                 if (document == null) "metadata" else "lyrics",
             ).joinToString(separator = "|")
             lyriconLyrics?.publishSong(
@@ -488,6 +498,9 @@ internal class NotificationLyricsCoordinator(
         activeDocument = null
         lyriconDocumentRevision += 1
         sessionDocument = null
+        sessionSourceDocument = null
+        sessionSongTitle = null
+        sessionSongArtist = null
         lyricsSession = null
         lineStartTimesMs = IntArray(0)
         failedSpec = null
@@ -579,6 +592,7 @@ internal class NotificationLyricsCoordinator(
             display.splitEnabled.toString(),
             display.bilingualMode.name,
             display.wordByWordEnabled.toString(),
+            LyricsPreferences.hideLyricsMetadataEnabled(appContext).toString(),
             effectiveLyricsOffsetMs.toString(),
         ).joinToString("|")
         val signature = NotificationLyrics.signature(song.id, index, "$inputRevision|$displayLine")
@@ -610,8 +624,39 @@ internal class NotificationLyricsCoordinator(
         }
     }
 
+    private fun effectiveDocumentFor(
+        raw: LyricsDocument,
+        hideMetadata: Boolean,
+        songTitle: String,
+        songArtist: String,
+    ): LyricsDocument {
+        val cached = sessionDocument
+        if (
+            cached != null &&
+            sessionSourceDocument === raw &&
+            sessionHideMetadata == hideMetadata &&
+            sessionSongTitle == songTitle &&
+            sessionSongArtist == songArtist
+        ) {
+            return cached
+        }
+        val filtered = raw.forDisplay(
+            hideMetadata = hideMetadata,
+            songTitle = songTitle,
+            songArtist = songArtist,
+        )
+        sessionSourceDocument = raw
+        sessionHideMetadata = hideMetadata
+        sessionSongTitle = songTitle
+        sessionSongArtist = songArtist
+        sessionDocument = filtered
+        lyricsSession = LyricsSession(filtered)
+        lineStartTimesMs = filtered.lines.map { it.startMs }.toIntArray()
+        return filtered
+    }
+
     private fun sessionFor(document: LyricsDocument): LyricsSession {
-        if (sessionDocument !== document) {
+        if (sessionDocument !== document || lyricsSession == null) {
             sessionDocument = document
             lyricsSession = LyricsSession(document)
             lineStartTimesMs = document.lines.map { it.startMs }.toIntArray()
@@ -693,6 +738,9 @@ internal class NotificationLyricsCoordinator(
         retryAtRealtimeMs = null
         forceReload = false
         sessionDocument = null
+        sessionSourceDocument = null
+        sessionSongTitle = null
+        sessionSongArtist = null
         lyricsSession = null
         lineStartTimesMs = IntArray(0)
         lastPublishedIndex = null

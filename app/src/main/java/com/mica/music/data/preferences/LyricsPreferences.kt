@@ -61,6 +61,7 @@ object LyricsPreferences {
     }
     private const val KEY_LYRIC_SPLIT_ENABLED = "lyric_split_enabled"
     private const val KEY_LYRIC_READING_ENABLED = "lyric_reading_enabled"
+    private const val KEY_HIDE_LYRICS_METADATA = "hide_lyrics_metadata"
     private const val KEY_LYRICS_BILINGUAL_DISPLAY_MODE = "lyrics_bilingual_display_mode"
     // Legacy UI encoded OFF as splitEnabled=false and left a dormant language choice.
     // Decoupled UI cannot safely reactivate that hidden choice on upgrade.
@@ -195,6 +196,15 @@ object LyricsPreferences {
     fun setLyricReadingEnabled(context: Context, enabled: Boolean) {
         MicaSettingsStore.prefs(context).edit()
             .putBoolean(KEY_LYRIC_READING_ENABLED, enabled)
+            .apply()
+    }
+
+    fun hideLyricsMetadataEnabled(context: Context): Boolean =
+        MicaSettingsStore.prefs(context).getBoolean(KEY_HIDE_LYRICS_METADATA, false)
+
+    fun setHideLyricsMetadataEnabled(context: Context, enabled: Boolean) {
+        MicaSettingsStore.prefs(context).edit()
+            .putBoolean(KEY_HIDE_LYRICS_METADATA, enabled)
             .apply()
     }
 
@@ -848,6 +858,7 @@ object LyricsPreferences {
                 KEY_EXTERNAL_LYRICS_MODE -> NotificationLyricsChange.DISPLAY
                 KEY_DESKTOP_LYRICS_LOCKED -> NotificationLyricsChange.DISPLAY
                 KEY_LYRIC_SPLIT_ENABLED,
+                KEY_HIDE_LYRICS_METADATA,
                 KEY_LYRICS_BILINGUAL_DISPLAY_MODE,
                 KEY_DESKTOP_LYRICS_ORIGINAL_FONT_SIZE,
                 KEY_DESKTOP_LYRICS_TRANSLATION_FONT_SIZE,

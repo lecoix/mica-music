@@ -42,6 +42,22 @@ class LyricsPreferencesRobolectricTest {
     }
 
     @Test
+    fun hideLyricsMetadataDefaultsToFalseRoundTripsAndNotifiesDisplayChange() {
+        assertFalse(LyricsPreferences.hideLyricsMetadataEnabled(context))
+        val changes = mutableListOf<LyricsPreferences.NotificationLyricsChange>()
+        val unregister = LyricsPreferences.registerNotificationLyricsChangeListener(context) {
+            changes += it
+        }
+        try {
+            LyricsPreferences.setHideLyricsMetadataEnabled(context, true)
+            assertTrue(LyricsPreferences.hideLyricsMetadataEnabled(context))
+            assertTrue(LyricsPreferences.NotificationLyricsChange.DISPLAY in changes)
+        } finally {
+            unregister()
+        }
+    }
+
+    @Test
     fun lyricsPageTextColorModeDefaultsToAutoAndRoundTrips() {
         assertEquals(PlaybackContentColorMode.AUTO, LyricsPreferences.lyricsPageTextColorMode(context))
 
