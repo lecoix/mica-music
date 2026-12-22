@@ -1,10 +1,13 @@
 package com.mica.music.playback
 
+import androidx.annotation.StringRes
 import androidx.media3.common.PlaybackException
+import com.mica.music.R
+import com.mica.music.util.UiText
 
 data class PlaybackErrorPresentation(
-    val inlineMessage: String,
-    val snackbarMessage: String? = null,
+    val inlineMessage: UiText,
+    val snackbarMessage: UiText? = null,
 )
 
 object PlaybackErrorMapper {
@@ -23,26 +26,26 @@ object PlaybackErrorMapper {
         -> networkUnavailable()
 
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> PlaybackErrorPresentation(
-            inlineMessage = "文件不存在",
-            snackbarMessage = withSong(songTitle, "找不到音频文件，请重新扫描曲库"),
+            inlineMessage = UiText.res(R.string.playback_error_file_not_found_inline),
+            snackbarMessage = withSong(songTitle, R.string.playback_error_file_not_found_snackbar),
         )
 
         PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> PlaybackErrorPresentation(
-            inlineMessage = "无权读取音频文件",
-            snackbarMessage = withSong(songTitle, "无法读取，请重新授权音乐目录"),
+            inlineMessage = UiText.res(R.string.playback_error_no_permission_inline),
+            snackbarMessage = withSong(songTitle, R.string.playback_error_no_permission_snackbar),
         )
 
         PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
         PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
-        -> PlaybackErrorPresentation(inlineMessage = "无法读取音频文件")
+        -> PlaybackErrorPresentation(inlineMessage = UiText.res(R.string.playback_error_io_read_inline))
 
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
         -> PlaybackErrorPresentation(
-            inlineMessage = "文件格式不受支持或已损坏",
-            snackbarMessage = withSong(songTitle, "格式不受支持或文件已损坏"),
+            inlineMessage = UiText.res(R.string.playback_error_format_unsupported_inline),
+            snackbarMessage = withSong(songTitle, R.string.playback_error_format_unsupported_snackbar),
         )
 
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
@@ -50,26 +53,26 @@ object PlaybackErrorMapper {
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         -> PlaybackErrorPresentation(
-            inlineMessage = "当前设备不支持此音频编码",
-            snackbarMessage = withSong(songTitle, "当前设备不支持此音频编码"),
+            inlineMessage = UiText.res(R.string.playback_error_codec_unsupported_inline),
+            snackbarMessage = withSong(songTitle, R.string.playback_error_codec_unsupported_snackbar),
         )
 
         PlaybackException.ERROR_CODE_DECODING_FAILED ->
-            PlaybackErrorPresentation(inlineMessage = "音频解码失败")
+            PlaybackErrorPresentation(inlineMessage = UiText.res(R.string.playback_error_decode_failed_inline))
 
         PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
         PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
         -> PlaybackErrorPresentation(
-            inlineMessage = "音频输出异常",
-            snackbarMessage = "音频输出异常，请检查耳机或音频设备",
+            inlineMessage = UiText.res(R.string.playback_error_audio_output_inline),
+            snackbarMessage = UiText.res(R.string.playback_error_audio_output_snackbar),
         )
 
         PlaybackException.ERROR_CODE_REMOTE_ERROR -> PlaybackErrorPresentation(
-            inlineMessage = "播放服务异常",
-            snackbarMessage = "播放服务异常，请稍后重试",
+            inlineMessage = UiText.res(R.string.playback_error_service_inline),
+            snackbarMessage = UiText.res(R.string.playback_error_service_snackbar),
         )
 
-        else -> PlaybackErrorPresentation(inlineMessage = "播放失败")
+        else -> PlaybackErrorPresentation(inlineMessage = UiText.res(R.string.playback_error_generic_inline))
         }
     }
 
@@ -86,8 +89,8 @@ object PlaybackErrorMapper {
             (isRemote && error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION)
         ) {
             return PlaybackErrorPresentation(
-                inlineMessage = "远程登录失败",
-                snackbarMessage = "远程曲库登录失败，请到设置更新登录信息",
+                inlineMessage = UiText.res(R.string.playback_error_remote_auth_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_remote_auth_snackbar),
             )
         }
         if (messages.any { message ->
@@ -97,20 +100,20 @@ object PlaybackErrorMapper {
             }
         ) {
             return PlaybackErrorPresentation(
-                inlineMessage = "远程来源不可用",
-                snackbarMessage = "无法解析该远程歌曲，请检查来源是否已启用",
+                inlineMessage = UiText.res(R.string.playback_error_remote_unavailable_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_remote_unavailable_snackbar),
             )
         }
         if (httpCode == 404 || (isRemote && error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)) {
             return PlaybackErrorPresentation(
-                inlineMessage = "远程文件不存在",
-                snackbarMessage = withSong(songTitle, "在服务器上找不到，请重新同步曲库"),
+                inlineMessage = UiText.res(R.string.playback_error_remote_not_found_inline),
+                snackbarMessage = withSong(songTitle, R.string.playback_error_remote_not_found_snackbar),
             )
         }
         if (httpCode != null || (isRemote && error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)) {
             return PlaybackErrorPresentation(
-                inlineMessage = "远程服务器返回错误",
-                snackbarMessage = "远程服务器暂时无法提供音频，请稍后重试",
+                inlineMessage = UiText.res(R.string.playback_error_remote_server_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_remote_server_snackbar),
             )
         }
         if (!remoteTransport) return null
@@ -126,8 +129,8 @@ object PlaybackErrorMapper {
                 return networkUnavailable()
             }
             return PlaybackErrorPresentation(
-                inlineMessage = "无法读取远程音频",
-                snackbarMessage = "无法读取远程音频，请检查网络或来源连接",
+                inlineMessage = UiText.res(R.string.playback_error_remote_io_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_remote_io_snackbar),
             )
         }
         return null
@@ -137,8 +140,8 @@ object PlaybackErrorMapper {
         val messages = causeMessages(error)
         if (messages.any { it.contains("USB Exact PCM accepts only integer PCM", ignoreCase = true) }) {
             return PlaybackErrorPresentation(
-                inlineMessage = "USB Exact PCM 不支持当前音频格式",
-                snackbarMessage = "USB Exact PCM 仅支持整数 PCM16/24/32；DSD 请切换到 DoP、Native DSD，或关闭 USB 独占使用 Android 共享输出",
+                inlineMessage = UiText.res(R.string.playback_error_usb_exact_pcm_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_usb_exact_pcm_snackbar),
             )
         }
         val looksUsb = messages.any { message ->
@@ -158,20 +161,20 @@ object PlaybackErrorMapper {
         }
         return if (disconnected) {
             PlaybackErrorPresentation(
-                inlineMessage = "USB 音频设备已断开",
-                snackbarMessage = "USB 音频设备已断开，请重新连接并授权",
+                inlineMessage = UiText.res(R.string.playback_error_usb_disconnected_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_usb_disconnected_snackbar),
             )
         } else {
             PlaybackErrorPresentation(
-                inlineMessage = "USB 音频输出异常",
-                snackbarMessage = "USB 音频输出异常，请重新连接设备或重试",
+                inlineMessage = UiText.res(R.string.playback_error_usb_output_inline),
+                snackbarMessage = UiText.res(R.string.playback_error_usb_output_snackbar),
             )
         }
     }
 
     private fun networkUnavailable(): PlaybackErrorPresentation = PlaybackErrorPresentation(
-        inlineMessage = "网络不可用或连接超时",
-        snackbarMessage = "网络不可用，请检查连接",
+        inlineMessage = UiText.res(R.string.playback_error_network_inline),
+        snackbarMessage = UiText.res(R.string.playback_error_network_snackbar),
     )
 
     private fun looksRemoteTransport(message: String): Boolean =
@@ -192,6 +195,10 @@ object PlaybackErrorMapper {
     private fun causeMessages(error: Throwable): List<String> =
         generateSequence(error) { it.cause }.mapNotNull(Throwable::message).toList()
 
-    private fun withSong(songTitle: String?, message: String): String =
-        songTitle?.takeIf(String::isNotBlank)?.let { "「$it」$message" } ?: message
+    private fun withSong(songTitle: String?, @StringRes messageRes: Int): UiText {
+        val base = UiText.res(messageRes)
+        return songTitle?.takeIf(String::isNotBlank)?.let {
+            UiText.res(R.string.playback_error_with_song, it, base)
+        } ?: base
+    }
 }

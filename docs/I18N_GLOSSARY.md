@@ -134,3 +134,46 @@
 | `media_source_folder_saf` | 文件夹（SAF） | Folder (SAF) | |
 | `media_source_folder_scan` | 文件夹扫描 | Folder Scan | |
 
+## 批 3：`playback/`、`media/`、`actions/`、`util/`、`widget/` 与根包（`strings_playback.xml`）
+
+### 小组件、外部打开与歌曲操作
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `widget_no_playback_history` | 暂无播放记录 | No playback history | 同时修复 `MicaPlaybackWidget.kt` 原有 UTF-8 乱码 |
+| `external_audio_unreadable` | 无法读取所选音乐文件 | Unable to read the selected audio file | 外部音频打开失败提示 |
+| `song_action_share_chooser` | 分享歌曲 | Share Song | 系统分享选择器标题 |
+| `song_action_edit_tags_chooser` | 编辑音乐标签 | Edit Music Tags | 外部标签编辑器选择器标题 |
+| `song_delete_file_and_lib` | 已从设备删除 | Deleted from device | 删除文件并移除曲库 |
+| `song_delete_lib_only` | 已从曲库移除（无法删除文件） | Removed from library (unable to delete file) | 仅从曲库移除 |
+
+### 外部歌词会话按钮与睡眠定时
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `external_lyrics_action_show` / `hide` | 开启桌面歌词 / 关闭桌面歌词 | Show Floating Lyrics / Hide Floating Lyrics | MediaSession 自定义按钮 |
+| `external_lyrics_action_lock` / `unlock` | 锁定桌面歌词 / 解锁桌面歌词 | Lock Floating Lyrics / Unlock Floating Lyrics | MediaSession 自定义按钮 |
+| `sleep_timer_menu_title` | 睡眠定时 | Sleep Timer | 菜单标题 |
+| `sleep_timer_menu_track_end` | 睡眠定时 · 当前曲结束后停止 | Sleep Timer · Stop after current track | 单曲结束后停止 |
+| `sleep_timer_menu_remaining` | 睡眠定时 · 剩余 %1$s | Sleep Timer · %1$s left | 倒计时进行中 |
+| `sleep_timer_minutes` | `%1$d 分钟` | `%1$d min` | `plurals` |
+
+### 播放报错、运行态提示与 USB / 响度
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `playback_error_dff_unsupported` | 暂不支持 DFF/DSDIFF，请使用 DSF | DFF/DSDIFF is not supported. Please use DSF instead. | DSD 路由提示 |
+| `playback_error_with_song` | `「%1$s」%2$s` | `“%1$s”: %2$s` | 带曲目标题的报错前缀 |
+| `playback_msg_added_play_next` | 已加入下一首播放 | Added to Play Next | 队列操作提示 |
+| `playback_msg_already_playing` | 正在播放该歌曲 | Already playing this track | 重复点播提示 |
+| `playback_msg_mv_fallback` | MV 无法播放，已继续播放音乐 | Music video unavailable; continuing audio playback | MV 降级提示 |
+| `usb_output_shared_restored` | 已恢复 Android 共享输出 | Android shared output restored | USB 独占退出恢复 |
+| `loudness_error_dsf_only` | 响度扫描仅支持 DSF，不支持 DFF/DSDIFF | Loudness analysis supports DSF only; DFF/DSDIFF is not supported | 响度分析格式限制 |
+
+### 播放能力诊断与崩溃日志导出
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `diag_label_playback_backend` | 播放后端 | Playback Backend | 诊断标签 |
+| `diag_value_playback_backend` | Media3 单链路（ExoPlayer） | Media3 Single Pipeline (ExoPlayer) | 诊断值 |
+| `diag_value_dsf_route` | Media3（DsfExtractor + Exo FFmpeg + DSD 降采样） | Media3 (DsfExtractor + Exo FFmpeg + DSD Downsampling) | DSF 播放链路 |
+| `diag_crash_log_subject` | Mica Music 闪退日志 | Mica Music Crash Log | 分享主题 |
+| `diag_crash_log_chooser` | 导出闪退日志 | Export Crash Log | 分享选择器标题 |
+
+

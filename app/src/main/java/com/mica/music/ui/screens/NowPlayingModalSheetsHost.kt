@@ -132,9 +132,9 @@ internal fun NowPlayingModalSheetsHost(
         val sleepTimerActive = sleepTimer.isActive
         val sleepTimerMenuLabel = if (sleepTimerActive) {
             sleepTimer.displayTick
-            sleepTimer.menuLabel()
+            sleepTimer.menuLabel(context)
         } else {
-            "睡眠定时"
+            context.getString(com.mica.music.R.string.sleep_timer_menu_title)
         }
         SongActionMenuSheet(
             song = menuSong,
@@ -201,7 +201,7 @@ internal fun NowPlayingModalSheetsHost(
                 sleepTimer.start(minutes, extendToTrackEnd)
                 modalState.sleepTimerSheetOpen = false
                 scope.launch {
-                    val label = SleepTimerController.presetLabel(minutes)
+                    val label = SleepTimerController.presetLabel(context, minutes)
                     val message = if (extendToTrackEnd) {
                         "将在 $label 后等待当前曲结束并停止播放"
                     } else {
@@ -349,6 +349,6 @@ private fun performNowPlayingSongDelete(
             removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
             acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
         )
-        snackbarHostState.showSnackbar(result.message)
+        snackbarHostState.showSnackbar(result.message(context))
     }
 }

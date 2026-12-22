@@ -1,6 +1,9 @@
 package com.mica.music.media
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.media3.common.PlaybackException
+import com.mica.music.R
 import com.mica.music.data.DsdSupport
 import com.mica.music.data.Song
 import java.io.FileNotFoundException
@@ -37,7 +40,7 @@ sealed interface PlaybackRouteDecision {
 
     data class Unsupported(
         override val reason: String,
-        val userMessage: String,
+        @get:StringRes val userMessageRes: Int,
     ) : PlaybackRouteDecision
 }
 
@@ -54,7 +57,7 @@ object PlaybackRouter {
             } else {
                 PlaybackRouteDecision.Unsupported(
                     reason = "dsd-dff-unsupported",
-                    userMessage = "不支持 DFF/DSDIFF 格式，请使用 DSF",
+                    userMessageRes = R.string.playback_error_dff_unsupported,
                 )
             }
         } else if (AlacPlayback.isAlac(song)) {
@@ -70,8 +73,12 @@ object PlaybackRouter {
 
     fun isPlayable(song: Song): Boolean = decide(song) is PlaybackRouteDecision.Supported
 
-    fun unsupportedMessage(song: Song): String? =
-        (decide(song) as? PlaybackRouteDecision.Unsupported)?.userMessage
+    @StringRes
+    fun unsupportedMessageRes(song: Song): Int? =
+        (decide(song) as? PlaybackRouteDecision.Unsupported)?.userMessageRes
+
+    fun unsupportedMessage(context: Context, song: Song): String? =
+        unsupportedMessageRes(song)?.let(context::getString)
 
     private fun isDsfFile(song: Song): Boolean {
         val extension = song.fileName.substringAfterLast('.', "")

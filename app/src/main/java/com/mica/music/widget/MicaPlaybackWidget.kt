@@ -76,7 +76,11 @@ open class MicaPlaybackWidget protected constructor(
                 val size = LocalSize.current
                 val title = snapshot.title.ifBlank { context.getString(R.string.app_name) }
                 val artist = snapshot.artist.ifBlank {
-                    if (snapshot.mediaId.isBlank()) "鏆傛棤鎾斁璁板綍" else context.getString(R.string.app_name)
+                    if (snapshot.mediaId.isBlank()) {
+                        context.getString(R.string.widget_no_playback_history)
+                    } else {
+                        context.getString(R.string.app_name)
+                    }
                 }
                 val widthClass = widthClass(size.width)
                 val heightClass = heightClass(size.height)
@@ -863,7 +867,7 @@ open class MicaPlaybackWidget protected constructor(
                 maxLines = 1,
             )
             Spacer(GlanceModifier.height(if (compact) 2.dp else 4.dp))
-            val secondary = if (combineSecondary && album.isNotBlank()) "$artist 路 $album" else artist
+            val secondary = if (combineSecondary && album.isNotBlank()) "$artist · $album" else artist
             Text(
                 text = secondary,
                 style = secondaryStyle(if (compact) 11.sp else 13.sp),

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- External audio open & widget -->
+    <string name="external_audio_unreadable">Unable to read the selected audio file</string>
+    <string name="widget_no_playback_history">No playback history</string>
+
+    <!-- Song actions -->
+    <string name="song_share_album_line">\nAlbum: %1$s</string>
+    <string name="song_action_share_chooser">Share Song</string>
+    <string name="song_action_edit_tags_chooser">Edit Music Tags</string>
+    <string name="song_delete_file_and_lib_playlist_queued">Deleted from device; playlist references will be cleaned up shortly</string>
+    <string name="song_delete_file_only_playlist_queued">Deleted from device; playlist references will be cleaned up shortly (library updates on next scan)</string>
+    <string name="song_delete_lib_only_playlist_queued">Removed from library; playlist references will be cleaned up shortly (unable to delete file)</string>
+    <string name="song_delete_file_and_lib_playlist_failed">Deleted from device, but some playlist references could not be cleaned up</string>
+    <string name="song_delete_file_only_playlist_failed">Deleted from device, but some playlist references could not be cleaned up (library updates on next scan)</string>
+    <string name="song_delete_lib_only_playlist_failed">Removed from library, but some playlist references could not be cleaned up (unable to delete file)</string>
+    <string name="song_delete_file_and_lib">Deleted from device</string>
+    <string name="song_delete_file_only">Deleted from device (library updates on next scan)</string>
+    <string name="song_delete_lib_only">Removed from library (unable to delete file)</string>
+    <string name="song_delete_failed">Unable to delete file or remove from library</string>
+
+    <!-- External lyrics media session commands -->
+    <string name="external_lyrics_action_show">Show Floating Lyrics</string>
+    <string name="external_lyrics_action_hide">Hide Floating Lyrics</string>
+    <string name="external_lyrics_action_lock">Lock Floating Lyrics</string>
+    <string name="external_lyrics_action_unlock">Unlock Floating Lyrics</string>
+
+    <!-- Playback routing & error mapper -->
+    <string name="playback_error_dff_unsupported">DFF/DSDIFF is not supported. Please use DSF instead.</string>
+    <string name="playback_error_with_song">“%1$s”: %2$s</string>
+    <string name="playback_error_file_not_found_inline">File not found</string>
+    <string name="playback_error_file_not_found_snackbar">Audio file not found. Please rescan your library.</string>
+    <string name="playback_error_no_permission_inline">Permission denied</string>
+    <string name="playback_error_no_permission_snackbar">Cannot read file. Please re-grant folder access.</string>
+    <string name="playback_error_io_read_inline">Unable to read audio file</string>
+    <string name="playback_error_format_unsupported_inline">Unsupported or corrupted file</string>
+    <string name="playback_error_format_unsupported_snackbar">Unsupported format or corrupted file</string>
+    <string name="playback_error_codec_unsupported_inline">Audio codec not supported on this device</string>
+    <string name="playback_error_codec_unsupported_snackbar">Audio codec not supported on this device</string>
+    <string name="playback_error_decode_failed_inline">Audio decoding failed</string>
+    <string name="playback_error_audio_output_inline">Audio output error</string>
+    <string name="playback_error_audio_output_snackbar">Audio output error. Please check your headphones or audio device.</string>
+    <string name="playback_error_service_inline">Playback service error</string>
+    <string name="playback_error_service_snackbar">Playback service error. Please try again later.</string>
+    <string name="playback_error_generic_inline">Playback failed</string>
+    <string name="playback_error_remote_auth_inline">Remote login failed</string>
+    <string name="playback_error_remote_auth_snackbar">Remote library login failed. Please update your credentials in Settings.</string>
+    <string name="playback_error_remote_unavailable_inline">Remote source unavailable</string>
+    <string name="playback_error_remote_unavailable_snackbar">Unable to resolve remote track. Please check that the source is enabled.</string>
+    <string name="playback_error_remote_not_found_inline">Remote file not found</string>
+    <string name="playback_error_remote_not_found_snackbar">Not found on server. Please resync your library.</string>
+    <string name="playback_error_remote_server_inline">Remote server error</string>
+    <string name="playback_error_remote_server_snackbar">Remote server cannot provide audio right now. Please try again later.</string>
+    <string name="playback_error_remote_io_inline">Unable to read remote audio</string>
+    <string name="playback_error_remote_io_snackbar">Unable to read remote audio. Please check your network or source connection.</string>
+    <string name="playback_error_usb_exact_pcm_inline">USB Exact PCM does not support this format</string>
+    <string name="playback_error_usb_exact_pcm_snackbar">USB Exact PCM supports integer PCM 16/24/32 only. For DSD, switch to DoP or Native DSD, or disable USB Exclusive to use Android shared output.</string>
+    <string name="playback_error_usb_disconnected_inline">USB audio device disconnected</string>
+    <string name="playback_error_usb_disconnected_snackbar">USB audio device disconnected. Please reconnect and grant permission.</string>
+    <string name="playback_error_usb_output_inline">USB audio output error</string>
+    <string name="playback_error_usb_output_snackbar">USB audio output error. Please reconnect the device or try again.</string>
+    <string name="playback_error_network_inline">Network unavailable or timed out</string>
+    <string name="playback_error_network_snackbar">Network unavailable. Please check your connection.</string>
+
+    <!-- Playback runtime messages -->
+    <string name="playback_msg_service_connect_failed">Unable to connect to playback service. Please try again later.</string>
+    <string name="playback_msg_mv_fallback">Music video unavailable; continuing audio playback</string>
+    <string name="playback_msg_current_removed">Current track was removed from library</string>
+    <string name="playback_msg_service_not_ready">Playback service is not ready</string>
+    <string name="playback_msg_added_play_next">Added to Play Next</string>
+    <string name="playback_msg_already_playing">Already playing this track</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer_menu_title">Sleep Timer</string>
+    <string name="sleep_timer_menu_track_end">Sleep Timer · Stop after current track</string>
+    <string name="sleep_timer_menu_remaining">Sleep Timer · %1$s left</string>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+
+    <!-- USB output coordinator -->
+    <string name="usb_output_reconnect_for_shared">USB Exclusive disabled. Please unplug and reconnect your DAC to restore Android shared output.</string>
+    <string name="usb_output_exclusive_init_failed">Failed to initialize USB Exclusive output. Please try again.</string>
+    <string name="usb_output_session_release_failed">USB session release not confirmed. Please try again.</string>
+    <string name="usb_output_shared_init_failed">Failed to initialize shared audio output. Please try again.</string>
+    <string name="usb_output_shared_restored">Android shared output restored</string>
+
+    <!-- Loudness scan -->
+    <string name="loudness_error_song_changed">Track changed or library refreshed; loudness result not saved</string>
+    <string name="loudness_error_library_only">Loudness analysis is only supported for library tracks</string>
+    <string name="loudness_error_dsf_only">Loudness analysis supports DSF only; DFF/DSDIFF is not supported</string>
+    <string name="loudness_error_insufficient_audio">Not enough valid audio to calculate loudness</string>
+
+    <!-- Playback capability diagnostics -->
+    <string name="diag_unknown">Unknown</string>
+    <string name="diag_unavailable">Unavailable</string>
+    <string name="diag_extension_not_loaded">Extension not loaded</string>
+    <string name="diag_mime_undefined">MIME undefined</string>
+    <string name="diag_supported">Supported</string>
+    <string name="diag_unsupported">Unsupported</string>
+    <string name="diag_native_compiled">Compiled in native</string>
+    <string name="diag_native_not_compiled">Not compiled in native</string>
+    <string name="diag_loaded_version">Loaded · %1$s</string>
+    <string name="diag_not_loaded">Not loaded</string>
+    <string name="diag_ffmpeg_local_dsd">Local media3-ffmpeg-decoder-dsd (dsd_lsbf_planar)</string>
+    <string name="diag_ffmpeg_local_missing">Local module (libffmpegJNI not packaged or not loaded)</string>
+    <string name="diag_label_playback_backend">Playback Backend</string>
+    <string name="diag_value_playback_backend">Media3 Single Pipeline (ExoPlayer)</string>
+    <string name="diag_label_exo_ffmpeg">Exo FFmpeg Extension</string>
+    <string name="diag_label_exo_dsf_container">Exo · DSF Container</string>
+    <string name="diag_label_dsf_route">DSF Route</string>
+    <string name="diag_value_dsf_route">Media3 (DsfExtractor + Exo FFmpeg + DSD Downsampling)</string>
+    <string name="diag_label_dff_route">DFF Route</string>
+    <string name="diag_value_dff_route">Not supported</string>
+    <string name="diag_label_alac_route">ALAC Route</string>
+    <string name="diag_value_alac_route">Media3 FFmpeg Extension (alac)</string>
+    <string name="diag_label_exo_dsd_note">Exo DSD Note</string>
+    <string name="diag_value_exo_dsd_note">Requires custom libffmpegJNI (dsd_lsbf_planar) + FfmpegLibrary audio/dsd mapping</string>
+
+    <!-- Diagnostic log export -->
+    <string name="diag_crash_log_subject">Mica Music Crash Log</string>
+    <string name="diag_crash_log_text">Mica Music diagnostic log, including recent crash and track transition records.</string>
+    <string name="diag_crash_log_chooser">Export Crash Log</string>
+</resources>

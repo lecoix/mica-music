@@ -528,7 +528,7 @@ internal class DefaultUsbOutputCoordinator(
             UsbOutputEffect.BuildSharedPlayer -> buildSharedPlayerForState()
             UsbOutputEffect.ShowReconnectRequired -> Toast.makeText(
                 context,
-                "USB 独占已关闭，请重新插拔 DAC 以恢复 Android 共享输出",
+                context.getString(com.mica.music.R.string.usb_output_reconnect_for_shared),
                 Toast.LENGTH_LONG,
             ).show()
             is UsbOutputEffect.ShowError -> {
@@ -729,7 +729,9 @@ internal class DefaultUsbOutputCoordinator(
         ) return
         if (!built) {
             dispatch(UsbOutputEvent.ExclusiveOpenFailed(
-                current.generation, "EXCLUSIVE_STACK_BUILD_FAILED", "USB 独占输出初始化失败，请重试",
+                current.generation,
+                "EXCLUSIVE_STACK_BUILD_FAILED",
+                context.getString(com.mica.music.R.string.usb_output_exclusive_init_failed),
             ))
         }
     }
@@ -752,7 +754,12 @@ internal class DefaultUsbOutputCoordinator(
     private fun retirementFailed(generation: Long, error: Exception) {
         if (error is InterruptedException) Thread.currentThread().interrupt()
         DiagnosticLog.event("UsbOutputState", "retirement failed generation=$generation error=$error")
-        dispatch(UsbOutputEvent.RetirementFailed(generation, "USB 会话未确认释放，请重试"))
+        dispatch(
+            UsbOutputEvent.RetirementFailed(
+                generation,
+                context.getString(com.mica.music.R.string.usb_output_session_release_failed),
+            ),
+        )
     }
 
     private fun restoreFrozenPlaybackIntentForState() {
@@ -788,7 +795,7 @@ internal class DefaultUsbOutputCoordinator(
             dispatch(
                 UsbOutputEvent.SharedBuildFailed(
                     generation = currentGeneration,
-                    message = "共享音频输出初始化失败，请重试",
+                    message = context.getString(com.mica.music.R.string.usb_output_shared_init_failed),
                 ),
             )
         }
@@ -848,7 +855,11 @@ internal class DefaultUsbOutputCoordinator(
         }
         dispatch(UsbOutputEvent.AndroidSharedRouteReady)
         if (recoveredAfterReconnect) {
-            Toast.makeText(context, "Android 共享输出已恢复", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                context.getString(com.mica.music.R.string.usb_output_shared_restored),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
         sharedReturnProbeIdentity = null
     }

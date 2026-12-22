@@ -99,10 +99,10 @@ class SleepTimerController(
         return "%02d:%02d".format(minutes, seconds)
     }
 
-    fun menuLabel(): String = when {
-        isWaitingForTrackEnd -> "睡眠定时 · 当前曲结束后停止"
-        isActive -> "睡眠定时 · 剩余 ${formatRemaining()}"
-        else -> "睡眠定时"
+    fun menuLabel(context: android.content.Context): String = when {
+        isWaitingForTrackEnd -> context.getString(com.mica.music.R.string.sleep_timer_menu_track_end)
+        isActive -> context.getString(com.mica.music.R.string.sleep_timer_menu_remaining, formatRemaining())
+        else -> context.getString(com.mica.music.R.string.sleep_timer_menu_title)
     }
 
     private fun startTransitionCollector() {
@@ -298,8 +298,8 @@ class SleepTimerController(
 
         val stepCount: Int get() = PRESET_MINUTES.size
 
-        fun presetLabel(minutes: Int): String =
-            if (minutes == 1) "1 分钟" else "$minutes 分钟"
+        fun presetLabel(context: android.content.Context, minutes: Int): String =
+            context.resources.getQuantityString(com.mica.music.R.plurals.sleep_timer_minutes, minutes, minutes)
 
         fun minutesAtStep(stepIndex: Int): Int =
             PRESET_MINUTES[stepIndex.coerceIn(0, PRESET_MINUTES.lastIndex)]

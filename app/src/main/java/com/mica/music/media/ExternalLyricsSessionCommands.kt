@@ -2,6 +2,7 @@ package com.mica.music.media
 
 import android.content.Context
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import com.google.common.collect.ImmutableList
@@ -29,8 +30,13 @@ internal object ExternalLyricsSessionCommands {
     internal fun shouldExposeDesktopLock(mode: ExternalLyricsMode): Boolean =
         mode == ExternalLyricsMode.DESKTOP
 
-    internal fun desktopToggleButtonLabel(mode: ExternalLyricsMode): String =
-        if (mode == ExternalLyricsMode.DESKTOP) "关闭桌面歌词" else "开启桌面歌词"
+    @StringRes
+    internal fun desktopToggleButtonLabelRes(mode: ExternalLyricsMode): Int =
+        if (mode == ExternalLyricsMode.DESKTOP) {
+            R.string.external_lyrics_action_hide
+        } else {
+            R.string.external_lyrics_action_show
+        }
 
     internal fun desktopToggleButtonIcon(mode: ExternalLyricsMode): Int =
         if (mode == ExternalLyricsMode.DESKTOP) {
@@ -39,8 +45,9 @@ internal object ExternalLyricsSessionCommands {
             R.drawable.ic_desktop_lyrics_off
         }
 
-    internal fun desktopLockButtonLabel(locked: Boolean): String =
-        if (locked) "解锁桌面歌词" else "锁定桌面歌词"
+    @StringRes
+    internal fun desktopLockButtonLabelRes(locked: Boolean): Int =
+        if (locked) R.string.external_lyrics_action_unlock else R.string.external_lyrics_action_lock
 
     internal fun desktopLockButtonIcon(locked: Boolean): Int =
         if (locked) R.drawable.ic_desktop_unlock else R.drawable.ic_desktop_lock
@@ -57,7 +64,7 @@ internal object ExternalLyricsSessionCommands {
             .add(
                 CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setCustomIconResId(desktopToggleButtonIcon(mode))
-                    .setDisplayName(desktopToggleButtonLabel(mode))
+                    .setDisplayName(context.getString(desktopToggleButtonLabelRes(mode)))
                     .setSessionCommand(toggleDesktopLyrics)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
@@ -67,7 +74,7 @@ internal object ExternalLyricsSessionCommands {
             buttons.add(
                 CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                     .setCustomIconResId(desktopLockButtonIcon(locked))
-                    .setDisplayName(desktopLockButtonLabel(locked))
+                    .setDisplayName(context.getString(desktopLockButtonLabelRes(locked)))
                     .setSessionCommand(toggleDesktopLock)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),

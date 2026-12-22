@@ -12,7 +12,9 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.annotation.StringRes
 import androidx.core.net.toUri
+import com.mica.music.R
 import com.mica.music.data.DsdSupport
 import com.mica.music.data.Song
 import com.mica.music.util.DiagnosticLog
@@ -26,7 +28,7 @@ internal interface LyricoTagEditorHost {
 }
 
 fun shareSong(context: Context, song: Song): Boolean {
-    val shareText = buildSongShareText(song)
+    val shareText = buildSongShareText(context, song)
     val uri = song.mediaUri.toUri()
     val mime = resolveShareMimeType(context, song, uri)
 
@@ -50,10 +52,10 @@ fun shareSong(context: Context, song: Song): Boolean {
     return launchShareChooser(context, textIntent)
 }
 
-private fun buildSongShareText(song: Song): String = buildString {
+private fun buildSongShareText(context: Context, song: Song): String = buildString {
     append(song.title)
     if (song.artist.isNotBlank()) append(" — ").append(song.artist)
-    if (song.album.isNotBlank()) append("\n专辑：").append(song.album)
+    if (song.album.isNotBlank()) append(context.getString(R.string.song_share_album_line, song.album))
     append("\n")
     append(song.metadata.formatLabel)
     if (song.metadata.sampleRateLabel.isNotBlank()) append(" · ").append(song.metadata.sampleRateLabel)
@@ -83,7 +85,7 @@ private fun resolveShareMimeType(context: Context, song: Song, uri: Uri): String
 
 private fun launchShareChooser(context: Context, intent: Intent): Boolean =
     runCatching {
-        val chooser = Intent.createChooser(intent, "分享歌曲")
+        val chooser = Intent.createChooser(intent, context.getString(R.string.song_action_share_chooser))
         if (context !is Activity) {
             chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -127,7 +129,7 @@ fun openSongInTagEditor(context: Context, song: Song): Boolean {
         val fallbackActivity = intent.resolveActivity(context.packageManager)
         if (fallbackActivity != null) {
             return runCatching {
-                val chooser = Intent.createChooser(intent, "编辑音乐标签")
+                val chooser = Intent.createChooser(intent, context.getString(R.string.song_action_edit_tags_chooser))
                 context.startActivity(chooser.withActivityLaunchFlags(context))
                 true
             }.getOrElse { error ->
@@ -151,22 +153,28 @@ data class DeleteSongResult(
     val queueChanged: Boolean,
     val playlistCleanupQueued: Boolean = false,
 ) {
-    val message: String
+    @get:StringRes
+    val messageRes: Int
         get() = when {
             !playlistCleanupSucceeded && playlistCleanupQueued && fileDeleted && libraryRemoved ->
-                "已从设备删除，歌单引用将在稍后自动清理"
+                R.string.song_delete_file_and_lib_playlist_queued
             !playlistCleanupSucceeded && playlistCleanupQueued && fileDeleted ->
-                "已从设备删除，歌单引用将在稍后自动清理（曲库将在下次扫描更新）"
+                R.string.song_delete_file_only_playlist_queued
             !playlistCleanupSucceeded && playlistCleanupQueued && libraryRemoved ->
-                "已从曲库移除，歌单引用将在稍后自动清理（无法删除文件）"
-            !playlistCleanupSucceeded && fileDeleted && libraryRemoved -> "已从设备删除，但部分歌单引用清理失败"
-            !playlistCleanupSucceeded && fileDeleted -> "已从设备删除，但部分歌单引用清理失败（曲库将在下次扫描更新）"
-            !playlistCleanupSucceeded && libraryRemoved -> "已从曲库移除，但部分歌单引用清理失败（无法删除文件）"
-            fileDeleted && libraryRemoved -> "已从设备删除"
-            fileDeleted -> "已从设备删除（曲库将在下次扫描更新）"
-            libraryRemoved -> "已从曲库移除（无法删除文件）"
-            else -> "无法删除文件或从曲库移除"
+                R.string.song_delete_lib_only_playlist_queued
+            !playlistCleanupSucceeded && fileDeleted && libraryRemoved ->
+                R.string.song_delete_file_and_lib_playlist_failed
+            !playlistCleanupSucceeded && fileDeleted ->
+                R.string.song_delete_file_only_playlist_failed
+            !playlistCleanupSucceeded && libraryRemoved ->
+                R.string.song_delete_lib_only_playlist_failed
+            fileDeleted && libraryRemoved -> R.string.song_delete_file_and_lib
+            fileDeleted -> R.string.song_delete_file_only
+            libraryRemoved -> R.string.song_delete_lib_only
+            else -> R.string.song_delete_failed
         }
+
+    fun message(context: Context): String = context.getString(messageRes)
 }
 
 suspend fun deleteSongEverywhere(

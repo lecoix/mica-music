@@ -248,7 +248,7 @@ internal class ServicePlaybackEngineCoordinator(
                     request.id,
                     PlaybackFailure(
                         PlaybackFailureKind.EXTRACTOR_UNSUPPORTED,
-                        route.userMessage,
+                        context.getString(route.userMessageRes),
                     ),
                     allowAutomaticSkip = false,
                 )
@@ -275,7 +275,7 @@ internal class ServicePlaybackEngineCoordinator(
                     request.id,
                     PlaybackFailure(
                         PlaybackFailureKind.EXTRACTOR_UNSUPPORTED,
-                        route.userMessage,
+                        context.getString(route.userMessageRes),
                     ),
                     allowAutomaticSkip = false,
                 )
@@ -318,7 +318,7 @@ internal class ServicePlaybackEngineCoordinator(
                     request.id,
                     PlaybackFailure(
                         PlaybackFailureKind.EXTRACTOR_UNSUPPORTED,
-                        route.userMessage,
+                        context.getString(route.userMessageRes),
                     ),
                     allowAutomaticSkip = false,
                 )

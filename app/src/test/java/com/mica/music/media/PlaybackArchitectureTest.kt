@@ -43,8 +43,8 @@ class PlaybackArchitectureTest {
         val dffRoute = PlaybackRouter.decide(dff)
         assertTrue(dffRoute is PlaybackRouteDecision.Unsupported)
         assertEquals(
-            "不支持 DFF/DSDIFF 格式，请使用 DSF",
-            PlaybackRouter.unsupportedMessage(dff),
+            com.mica.music.R.string.playback_error_dff_unsupported,
+            PlaybackRouter.unsupportedMessageRes(dff),
         )
         assertFalse(PlaybackRouter.isPlayable(dff))
         assertTrue(PlaybackRouter.isPlayable(dsf))

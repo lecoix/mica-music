@@ -155,13 +155,13 @@ object DiagnosticLog {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Mica Music 闪退日志")
-            putExtra(Intent.EXTRA_TEXT, "Mica Music 诊断日志，包含最近的闪退与切歌记录。")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(com.mica.music.R.string.diag_crash_log_subject))
+            putExtra(Intent.EXTRA_TEXT, context.getString(com.mica.music.R.string.diag_crash_log_text))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = ClipData.newUri(context.contentResolver, report.name, uri)
         }
         return runCatching {
-            val chooser = Intent.createChooser(intent, "导出闪退日志")
+            val chooser = Intent.createChooser(intent, context.getString(com.mica.music.R.string.diag_crash_log_chooser))
             if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
             true

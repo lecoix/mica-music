@@ -148,9 +148,10 @@ internal object LoudnessScanManager {
         song: Song,
         library: MusicLibrary,
     ): Result<LoudnessAnalysis> = withContext(Dispatchers.IO) {
-        analyzeSong(context.applicationContext, song).mapCatching { analysis ->
+        val appContext = context.applicationContext
+        analyzeSong(appContext, song).mapCatching { analysis ->
             check(library.commitLoudnessAnalysis(song.id, analysis, notifyQueueMetadata = true)) {
-                "歌曲已变更或曲库已刷新，响度结果未写入"
+                appContext.getString(com.mica.music.R.string.loudness_error_song_changed)
             }
             analysis
         }
@@ -161,7 +162,9 @@ internal object LoudnessScanManager {
         song: Song,
     ): Result<LoudnessAnalysis> = decodeMutex.withLock {
         runCatching {
-            check(song.source == SongSource.LIBRARY) { "仅曲库歌曲支持响度分析" }
+            check(song.source == SongSource.LIBRARY) {
+                context.getString(com.mica.music.R.string.loudness_error_library_only)
+            }
             val startedNanos = System.nanoTime()
             val uri = Uri.parse(song.mediaUri)
             val isDsd = DsdSupport.isDsdSong(song)
@@ -169,7 +172,9 @@ internal object LoudnessScanManager {
             val pcmConsumer = LoudnessPcmConsumer(context, dsd = isDsd)
             val decoder = when {
                 isDsd -> {
-                    check(hasDsfHeader(context, uri)) { "仅 DSF 支持响度分析；DFF/DSDIFF 暂不支持" }
+                    check(hasDsfHeader(context, uri)) {
+                        context.getString(com.mica.music.R.string.loudness_error_dsf_only)
+                    }
                     OfflineMicaExtractorPcmDecoder.decode(context, uri, DsfExtractor(), pcmConsumer)
                 }
                 extension == "ape" || song.metadata.playbackMimeType.contains("ape", ignoreCase = true) ->
@@ -179,7 +184,7 @@ internal object LoudnessScanManager {
             val analysis = pcmConsumer
                 .finish(song.sizeBytes, song.dateModifiedMs)
                 ?.takeIf(LoudnessAnalysis::isValid)
-                ?: error("有效音频不足，无法计算响度")
+                ?: error(context.getString(com.mica.music.R.string.loudness_error_insufficient_audio))
             DiagnosticLog.event(
                 "LoudnessScan",
                 "song=${song.id.takeLast(12)} decoder=${decoder.decoderName} " +

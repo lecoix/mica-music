@@ -98,7 +98,7 @@ class SongActionsTest {
         assertFalse(persistExclusion!!)
         assertTrue(result.playlistCleanupSucceeded)
         assertTrue(result.queueChanged)
-        assertEquals("已从设备删除", result.message)
+        assertEquals(com.mica.music.R.string.song_delete_file_and_lib, result.messageRes)
         assertEquals(listOf(next), liveQueue)
     }
 
@@ -213,7 +213,7 @@ class SongActionsTest {
 
         assertFalse(result.fileDeleted)
         assertTrue(result.queueChanged)
-        assertEquals("已从曲库移除（无法删除文件）", result.message)
+        assertEquals(com.mica.music.R.string.song_delete_lib_only, result.messageRes)
         assertEquals("target", removedFromLibrary)
         assertEquals("target", removedFromPlaylists)
         assertEquals(listOf(other), liveQueue)
@@ -242,7 +242,7 @@ class SongActionsTest {
         assertFalse(result.playlistCleanupQueued)
         assertTrue(result.queueChanged)
         assertTrue(liveQueue.isEmpty())
-        assertEquals("已从设备删除，但部分歌单引用清理失败", result.message)
+        assertEquals(com.mica.music.R.string.song_delete_file_and_lib_playlist_failed, result.messageRes)
     }
 
     @Test
@@ -277,7 +277,7 @@ class SongActionsTest {
         assertTrue(liveQueue.isEmpty())
         assertEquals("target", queuedSongId)
         assertEquals(true, queuedFileDeleted)
-        assertEquals("已从设备删除，歌单引用将在稍后自动清理", result.message)
+        assertEquals(com.mica.music.R.string.song_delete_file_and_lib_playlist_queued, result.messageRes)
     }
 
     @Test
@@ -342,7 +342,7 @@ class SongActionsTest {
         assertTrue(immediateFailed.playlistCleanupQueued)
         assertEquals(listOf("evt-atomic-ok"), acknowledgedIds)
         assertEquals(0, fallbackEnqueueCalls)
-        assertEquals("已从设备删除，歌单引用将在稍后自动清理", immediateFailed.message)
+        assertEquals(com.mica.music.R.string.song_delete_file_and_lib_playlist_queued, immediateFailed.messageRes)
     }
 
     @Test
@@ -365,7 +365,7 @@ class SongActionsTest {
         assertFalse(result.libraryRemoved)
         assertTrue(result.playlistCleanupSucceeded)
         assertFalse(result.queueChanged)
-        assertEquals("无法删除文件或从曲库移除", result.message)
+        assertEquals(com.mica.music.R.string.song_delete_failed, result.messageRes)
         assertEquals(0, playlistRemovalCalls)
         assertEquals(0, queueRemovalCalls)
     }

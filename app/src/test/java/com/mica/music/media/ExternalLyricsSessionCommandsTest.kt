@@ -27,16 +27,16 @@ class ExternalLyricsSessionCommandsTest {
     @Test
     fun desktopToggleButtonTracksMode() {
         assertEquals(
-            "开启桌面歌词",
-            ExternalLyricsSessionCommands.desktopToggleButtonLabel(ExternalLyricsMode.OFF),
+            com.mica.music.R.string.external_lyrics_action_show,
+            ExternalLyricsSessionCommands.desktopToggleButtonLabelRes(ExternalLyricsMode.OFF),
         )
         assertEquals(
-            "开启桌面歌词",
-            ExternalLyricsSessionCommands.desktopToggleButtonLabel(ExternalLyricsMode.STATUS_BAR),
+            com.mica.music.R.string.external_lyrics_action_show,
+            ExternalLyricsSessionCommands.desktopToggleButtonLabelRes(ExternalLyricsMode.STATUS_BAR),
         )
         assertEquals(
-            "关闭桌面歌词",
-            ExternalLyricsSessionCommands.desktopToggleButtonLabel(ExternalLyricsMode.DESKTOP),
+            com.mica.music.R.string.external_lyrics_action_hide,
+            ExternalLyricsSessionCommands.desktopToggleButtonLabelRes(ExternalLyricsMode.DESKTOP),
         )
         assertEquals(
             com.mica.music.R.drawable.ic_desktop_lyrics_off,
@@ -63,8 +63,14 @@ class ExternalLyricsSessionCommandsTest {
 
     @Test
     fun lockButtonLabelTracksLockState() {
-        assertEquals("锁定桌面歌词", ExternalLyricsSessionCommands.desktopLockButtonLabel(false))
-        assertEquals("解锁桌面歌词", ExternalLyricsSessionCommands.desktopLockButtonLabel(true))
+        assertEquals(
+            com.mica.music.R.string.external_lyrics_action_lock,
+            ExternalLyricsSessionCommands.desktopLockButtonLabelRes(false),
+        )
+        assertEquals(
+            com.mica.music.R.string.external_lyrics_action_unlock,
+            ExternalLyricsSessionCommands.desktopLockButtonLabelRes(true),
+        )
         assertEquals(
             com.mica.music.R.drawable.ic_desktop_lock,
             ExternalLyricsSessionCommands.desktopLockButtonIcon(false),

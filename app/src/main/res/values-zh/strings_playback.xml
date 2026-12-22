@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- External audio open & widget -->
+    <string name="external_audio_unreadable">无法读取所选音乐文件</string>
+    <string name="widget_no_playback_history">暂无播放记录</string>
+
+    <!-- Song actions -->
+    <string name="song_share_album_line">\n专辑：%1$s</string>
+    <string name="song_action_share_chooser">分享歌曲</string>
+    <string name="song_action_edit_tags_chooser">编辑音乐标签</string>
+    <string name="song_delete_file_and_lib_playlist_queued">已从设备删除，歌单引用将在稍后自动清理</string>
+    <string name="song_delete_file_only_playlist_queued">已从设备删除，歌单引用将在稍后自动清理（曲库将在下次扫描更新）</string>
+    <string name="song_delete_lib_only_playlist_queued">已从曲库移除，歌单引用将在稍后自动清理（无法删除文件）</string>
+    <string name="song_delete_file_and_lib_playlist_failed">已从设备删除，但部分歌单引用清理失败</string>
+    <string name="song_delete_file_only_playlist_failed">已从设备删除，但部分歌单引用清理失败（曲库将在下次扫描更新）</string>
+    <string name="song_delete_lib_only_playlist_failed">已从曲库移除，但部分歌单引用清理失败（无法删除文件）</string>
+    <string name="song_delete_file_and_lib">已从设备删除</string>
+    <string name="song_delete_file_only">已从设备删除（曲库将在下次扫描更新）</string>
+    <string name="song_delete_lib_only">已从曲库移除（无法删除文件）</string>
+    <string name="song_delete_failed">无法删除文件或从曲库移除</string>
+
+    <!-- External lyrics media session commands -->
+    <string name="external_lyrics_action_show">开启桌面歌词</string>
+    <string name="external_lyrics_action_hide">关闭桌面歌词</string>
+    <string name="external_lyrics_action_lock">锁定桌面歌词</string>
+    <string name="external_lyrics_action_unlock">解锁桌面歌词</string>
+
+    <!-- Playback routing & error mapper -->
+    <string name="playback_error_dff_unsupported">不支持 DFF/DSDIFF 格式，请使用 DSF</string>
+    <string name="playback_error_with_song">「%1$s」%2$s</string>
+    <string name="playback_error_file_not_found_inline">文件不存在</string>
+    <string name="playback_error_file_not_found_snackbar">找不到音频文件，请重新扫描曲库</string>
+    <string name="playback_error_no_permission_inline">无权读取音频文件</string>
+    <string name="playback_error_no_permission_snackbar">无法读取，请重新授权音乐目录</string>
+    <string name="playback_error_io_read_inline">无法读取音频文件</string>
+    <string name="playback_error_format_unsupported_inline">文件格式不受支持或已损坏</string>
+    <string name="playback_error_format_unsupported_snackbar">格式不受支持或文件已损坏</string>
+    <string name="playback_error_codec_unsupported_inline">当前设备不支持此音频编码</string>
+    <string name="playback_error_codec_unsupported_snackbar">当前设备不支持此音频编码</string>
+    <string name="playback_error_decode_failed_inline">音频解码失败</string>
+    <string name="playback_error_audio_output_inline">音频输出异常</string>
+    <string name="playback_error_audio_output_snackbar">音频输出异常，请检查耳机或音频设备</string>
+    <string name="playback_error_service_inline">播放服务异常</string>
+    <string name="playback_error_service_snackbar">播放服务异常，请稍后重试</string>
+    <string name="playback_error_generic_inline">播放失败</string>
+    <string name="playback_error_remote_auth_inline">远程登录失败</string>
+    <string name="playback_error_remote_auth_snackbar">远程曲库登录失败，请到设置更新登录信息</string>
+    <string name="playback_error_remote_unavailable_inline">远程来源不可用</string>
+    <string name="playback_error_remote_unavailable_snackbar">无法解析该远程歌曲，请检查来源是否已启用</string>
+    <string name="playback_error_remote_not_found_inline">远程文件不存在</string>
+    <string name="playback_error_remote_not_found_snackbar">在服务器上找不到，请重新同步曲库</string>
+    <string name="playback_error_remote_server_inline">远程服务器返回错误</string>
+    <string name="playback_error_remote_server_snackbar">远程服务器暂时无法提供音频，请稍后重试</string>
+    <string name="playback_error_remote_io_inline">无法读取远程音频</string>
+    <string name="playback_error_remote_io_snackbar">无法读取远程音频，请检查网络或来源连接</string>
+    <string name="playback_error_usb_exact_pcm_inline">USB Exact PCM 不支持当前音频格式</string>
+    <string name="playback_error_usb_exact_pcm_snackbar">USB Exact PCM 仅支持整数 PCM16/24/32；DSD 请切换到 DoP、Native DSD，或关闭 USB 独占使用 Android 共享输出</string>
+    <string name="playback_error_usb_disconnected_inline">USB 音频设备已断开</string>
+    <string name="playback_error_usb_disconnected_snackbar">USB 音频设备已断开，请重新连接并授权</string>
+    <string name="playback_error_usb_output_inline">USB 音频输出异常</string>
+    <string name="playback_error_usb_output_snackbar">USB 音频输出异常，请重新连接设备或重试</string>
+    <string name="playback_error_network_inline">网络不可用或连接超时</string>
+    <string name="playback_error_network_snackbar">网络不可用，请检查连接</string>
+
+    <!-- Playback runtime messages -->
+    <string name="playback_msg_service_connect_failed">无法连接播放服务，请稍后重试</string>
+    <string name="playback_msg_mv_fallback">MV 无法播放，已继续播放音乐</string>
+    <string name="playback_msg_current_removed">当前歌曲已从库中移除</string>
+    <string name="playback_msg_service_not_ready">播放服务未就绪</string>
+    <string name="playback_msg_added_play_next">已加入下一首播放</string>
+    <string name="playback_msg_already_playing">正在播放该歌曲</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer_menu_title">睡眠定时</string>
+    <string name="sleep_timer_menu_track_end">睡眠定时 · 当前曲结束后停止</string>
+    <string name="sleep_timer_menu_remaining">睡眠定时 · 剩余 %1$s</string>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+
+    <!-- USB output coordinator -->
+    <string name="usb_output_reconnect_for_shared">USB 独占已关闭，请重新插拔 DAC 以恢复 Android 共享输出</string>
+    <string name="usb_output_exclusive_init_failed">USB 独占输出初始化失败，请重试</string>
+    <string name="usb_output_session_release_failed">USB 会话未确认释放，请重试</string>
+    <string name="usb_output_shared_init_failed">共享音频输出初始化失败，请重试</string>
+    <string name="usb_output_shared_restored">Android 共享输出已恢复</string>
+
+    <!-- Loudness scan -->
+    <string name="loudness_error_song_changed">歌曲已变更或曲库已刷新，响度结果未写入</string>
+    <string name="loudness_error_library_only">仅曲库歌曲支持响度分析</string>
+    <string name="loudness_error_dsf_only">仅 DSF 支持响度分析；DFF/DSDIFF 暂不支持</string>
+    <string name="loudness_error_insufficient_audio">有效音频不足，无法计算响度</string>
+
+    <!-- Playback capability diagnostics -->
+    <string name="diag_unknown">未知</string>
+    <string name="diag_unavailable">不可用</string>
+    <string name="diag_extension_not_loaded">扩展未加载</string>
+    <string name="diag_mime_undefined">MIME 未定义</string>
+    <string name="diag_supported">支持</string>
+    <string name="diag_unsupported">不支持</string>
+    <string name="diag_native_compiled">已编入 native</string>
+    <string name="diag_native_not_compiled">未编入 native</string>
+    <string name="diag_loaded_version">已加载 · %1$s</string>
+    <string name="diag_not_loaded">未加载</string>
+    <string name="diag_ffmpeg_local_dsd">本地 media3-ffmpeg-decoder-dsd（dsd_lsbf_planar）</string>
+    <string name="diag_ffmpeg_local_missing">本地模块（libffmpegJNI 未装入 APK 或未加载）</string>
+    <string name="diag_label_playback_backend">播放后端</string>
+    <string name="diag_value_playback_backend">Media3 单链路（ExoPlayer）</string>
+    <string name="diag_label_exo_ffmpeg">Exo FFmpeg 扩展</string>
+    <string name="diag_label_exo_dsf_container">Exo · DSF 容器</string>
+    <string name="diag_label_dsf_route">DSF 路由</string>
+    <string name="diag_value_dsf_route">Media3（DsfExtractor + Exo FFmpeg + DSD 降采样）</string>
+    <string name="diag_label_dff_route">DFF 路由</string>
+    <string name="diag_value_dff_route">不支持播放</string>
+    <string name="diag_label_alac_route">ALAC 路由</string>
+    <string name="diag_value_alac_route">Media3 FFmpeg 扩展（alac）</string>
+    <string name="diag_label_exo_dsd_note">Exo DSD 说明</string>
+    <string name="diag_value_exo_dsd_note">需自编 libffmpegJNI（dsd_lsbf_planar）+ FfmpegLibrary audio/dsd 映射</string>
+
+    <!-- Diagnostic log export -->
+    <string name="diag_crash_log_subject">Mica Music 闪退日志</string>
+    <string name="diag_crash_log_text">Mica Music 诊断日志，包含最近的闪退与切歌记录。</string>
+    <string name="diag_crash_log_chooser">导出闪退日志</string>
+</resources>

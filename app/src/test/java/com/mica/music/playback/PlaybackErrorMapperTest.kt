@@ -1,6 +1,8 @@
 package com.mica.music.playback
 
 import androidx.media3.common.PlaybackException
+import com.mica.music.R
+import com.mica.music.util.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,7 +20,7 @@ class PlaybackErrorMapperTest {
             songTitle = "Test Song",
         )
 
-        assertEquals("播放失败", presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_generic_inline), presentation.inlineMessage)
         assertNull(presentation.snackbarMessage)
     }
 
@@ -33,9 +35,13 @@ class PlaybackErrorMapperTest {
             songTitle = "Test Song",
         )
 
-        assertEquals("无权读取音频文件", presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_no_permission_inline), presentation.inlineMessage)
         assertEquals(
-            "「Test Song」无法读取，请重新授权音乐目录",
+            UiText.res(
+                R.string.playback_error_with_song,
+                "Test Song",
+                UiText.res(R.string.playback_error_no_permission_snackbar),
+            ),
             presentation.snackbarMessage,
         )
     }
@@ -51,7 +57,7 @@ class PlaybackErrorMapperTest {
             songTitle = "Test Song",
         )
 
-        assertEquals("音频解码失败", presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_decode_failed_inline), presentation.inlineMessage)
         assertNull(presentation.snackbarMessage)
     }
     @Test
@@ -65,8 +71,8 @@ class PlaybackErrorMapperTest {
             songTitle = "Test Song",
         )
 
-        assertEquals("USB 音频设备已断开", presentation.inlineMessage)
-        assertEquals("USB 音频设备已断开，请重新连接并授权", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_usb_disconnected_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_usb_disconnected_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -80,8 +86,8 @@ class PlaybackErrorMapperTest {
             songTitle = "Test Song",
         )
 
-        assertEquals("USB 音频输出异常", presentation.inlineMessage)
-        assertEquals("USB 音频输出异常，请重新连接设备或重试", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_usb_output_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_usb_output_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -95,9 +101,9 @@ class PlaybackErrorMapperTest {
             songTitle = "DSD64",
         )
 
-        assertEquals("USB Exact PCM 不支持当前音频格式", presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_usb_exact_pcm_inline), presentation.inlineMessage)
         assertEquals(
-            "USB Exact PCM 仅支持整数 PCM16/24/32；DSD 请切换到 DoP、Native DSD，或关闭 USB 独占使用 Android 共享输出",
+            UiText.res(R.string.playback_error_usb_exact_pcm_snackbar),
             presentation.snackbarMessage,
         )
     }
@@ -114,8 +120,8 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("远程登录失败", presentation.inlineMessage)
-        assertEquals("远程曲库登录失败，请到设置更新登录信息", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_auth_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_auth_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -130,8 +136,8 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("远程登录失败", presentation.inlineMessage)
-        assertEquals("远程曲库登录失败，请到设置更新登录信息", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_auth_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_auth_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -145,8 +151,8 @@ class PlaybackErrorMapperTest {
             songTitle = "AIZO",
         )
 
-        assertEquals("远程来源不可用", presentation.inlineMessage)
-        assertEquals("无法解析该远程歌曲，请检查来源是否已启用", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_unavailable_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_unavailable_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -161,8 +167,15 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("远程文件不存在", presentation.inlineMessage)
-        assertEquals("「AIZO」在服务器上找不到，请重新同步曲库", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_not_found_inline), presentation.inlineMessage)
+        assertEquals(
+            UiText.res(
+                R.string.playback_error_with_song,
+                "AIZO",
+                UiText.res(R.string.playback_error_remote_not_found_snackbar),
+            ),
+            presentation.snackbarMessage,
+        )
     }
 
     @Test
@@ -177,8 +190,8 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("远程服务器返回错误", presentation.inlineMessage)
-        assertEquals("远程服务器暂时无法提供音频，请稍后重试", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_server_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_server_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -193,8 +206,8 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("无法读取远程音频", presentation.inlineMessage)
-        assertEquals("无法读取远程音频，请检查网络或来源连接", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_io_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_remote_io_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -209,8 +222,8 @@ class PlaybackErrorMapperTest {
             isRemote = true,
         )
 
-        assertEquals("网络不可用或连接超时", presentation.inlineMessage)
-        assertEquals("网络不可用，请检查连接", presentation.snackbarMessage)
+        assertEquals(UiText.res(R.string.playback_error_network_inline), presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_network_snackbar), presentation.snackbarMessage)
     }
 
     @Test
@@ -224,7 +237,7 @@ class PlaybackErrorMapperTest {
             songTitle = "Local Song",
         )
 
-        assertEquals("无法读取音频文件", presentation.inlineMessage)
+        assertEquals(UiText.res(R.string.playback_error_io_read_inline), presentation.inlineMessage)
         assertNull(presentation.snackbarMessage)
     }
 

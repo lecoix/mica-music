@@ -443,7 +443,7 @@ override fun onConfigurationChanged(newConfig: Configuration) {
                     )
                     android.widget.Toast.makeText(
                         this@MicaMainActivity,
-                        "无法读取所选音乐文件",
+                        getString(R.string.external_audio_unreadable),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 },

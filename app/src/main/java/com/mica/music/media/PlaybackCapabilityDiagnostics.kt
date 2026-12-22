@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import com.mica.music.R
 import com.mica.music.media.dsf.DsfFormat
 import com.mica.music.diagnostics.PlaybackCapabilityLine
 import com.mica.music.diagnostics.PlaybackCapabilityReport
@@ -20,8 +21,8 @@ object PlaybackCapabilityDiagnostics {
 
     fun report(context: Context): PlaybackCapabilityReport {
         val lines = mutableListOf<PlaybackCapabilityLine>()
-        lines += exoFfmpegLines()
-        lines += routingLines()
+        lines += exoFfmpegLines(context)
+        lines += routingLines(context)
         return PlaybackCapabilityReport(lines)
     }
 
@@ -30,65 +31,110 @@ object PlaybackCapabilityDiagnostics {
         DiagnosticLog.event("PlaybackCapability", report.asLogText())
     }
 
-    private fun exoFfmpegLines(): List<PlaybackCapabilityLine> {
+    private fun exoFfmpegLines(context: Context): List<PlaybackCapabilityLine> {
         val available = runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false)
         val version = if (available) {
-            runCatching { FfmpegLibrary.getVersion() }.getOrNull() ?: "未知"
+            runCatching { FfmpegLibrary.getVersion() }.getOrNull()
+                ?: context.getString(R.string.diag_unknown)
         } else {
-            "不可用"
+            context.getString(R.string.diag_unavailable)
         }
-        val dsdNative = nativeDecoderSupport("dsd_lsbf_planar")
-        val dsdMime = formatSupport(DsfFormat.MIME_DSF)
+        val dsdNativeSupported = hasNativeDecoder("dsd_lsbf_planar")
+        val dsdNative = nativeDecoderSupport(context, "dsd_lsbf_planar", available, dsdNativeSupported)
+        val dsdMimeSupported = supportsFormat(DsfFormat.MIME_DSF, available)
+        val dsdMime = formatSupport(context, DsfFormat.MIME_DSF)
         val coordinates = when {
-            dsdNative == "已编入 native" && dsdMime == "支持" ->
-                "本地 media3-ffmpeg-decoder-dsd（dsd_lsbf_planar）"
+            available && dsdNativeSupported && dsdMimeSupported ->
+                context.getString(R.string.diag_ffmpeg_local_dsd)
             available -> EXO_FFMPEG_COORDINATES
-            else -> "本地模块（libffmpegJNI 未装入 APK 或未加载）"
+            else -> context.getString(R.string.diag_ffmpeg_local_missing)
         }
         return listOf(
-            PlaybackCapabilityLine("播放后端", "Media3 单链路（ExoPlayer）"),
-            PlaybackCapabilityLine("Exo FFmpeg 扩展", coordinates),
-            PlaybackCapabilityLine("libffmpegJNI", if (available) "已加载 · $version" else "未加载"),
+            PlaybackCapabilityLine(
+                context.getString(R.string.diag_label_playback_backend),
+                context.getString(R.string.diag_value_playback_backend),
+            ),
+            PlaybackCapabilityLine(context.getString(R.string.diag_label_exo_ffmpeg), coordinates),
+            PlaybackCapabilityLine(
+                "libffmpegJNI",
+                if (available) {
+                    context.getString(R.string.diag_loaded_version, version)
+                } else {
+                    context.getString(R.string.diag_not_loaded)
+                },
+            ),
             PlaybackCapabilityLine("Exo · native dsd_lsbf_planar", dsdNative),
             PlaybackCapabilityLine("Exo · DSD (audio/dsd)", dsdMime),
-            PlaybackCapabilityLine("Exo · ALAC", formatSupport(MimeTypes.AUDIO_ALAC)),
-            PlaybackCapabilityLine("Exo · FLAC", formatSupport(MimeTypes.AUDIO_FLAC)),
-            PlaybackCapabilityLine("Exo · DSF 容器", formatSupport(DsfFormat.MIME_CONTAINER_DSF)),
+            PlaybackCapabilityLine("Exo · ALAC", formatSupport(context, MimeTypes.AUDIO_ALAC)),
+            PlaybackCapabilityLine("Exo · FLAC", formatSupport(context, MimeTypes.AUDIO_FLAC)),
+            PlaybackCapabilityLine(
+                context.getString(R.string.diag_label_exo_dsf_container),
+                formatSupport(context, DsfFormat.MIME_CONTAINER_DSF),
+            ),
         )
     }
 
-    private fun nativeDecoderSupport(codecName: String): String {
-        if (!runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false)) {
-            return "扩展未加载"
+    private fun hasNativeDecoder(codecName: String): Boolean = runCatching {
+        val method = FfmpegLibrary::class.java.getDeclaredMethod(
+            "ffmpegHasDecoder",
+            String::class.java,
+        )
+        method.isAccessible = true
+        method.invoke(null, codecName) as Boolean
+    }.getOrDefault(false)
+
+    private fun nativeDecoderSupport(
+        context: Context,
+        codecName: String,
+        available: Boolean = runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false),
+        hasDecoder: Boolean = hasNativeDecoder(codecName),
+    ): String {
+        if (!available) {
+            return context.getString(R.string.diag_extension_not_loaded)
         }
-        val hasDecoder = runCatching {
-            val method = FfmpegLibrary::class.java.getDeclaredMethod(
-                "ffmpegHasDecoder",
-                String::class.java,
-            )
-            method.isAccessible = true
-            method.invoke(null, codecName) as Boolean
-        }.getOrDefault(false)
-        return if (hasDecoder) "已编入 native" else "未编入 native"
+        return if (hasDecoder) {
+            context.getString(R.string.diag_native_compiled)
+        } else {
+            context.getString(R.string.diag_native_not_compiled)
+        }
     }
 
-    private fun routingLines(): List<PlaybackCapabilityLine> = listOf(
-        PlaybackCapabilityLine("DSF 路由", "Media3（DsfExtractor + Exo FFmpeg + DSD 降采样）"),
-        PlaybackCapabilityLine("DFF 路由", "不支持播放"),
-        PlaybackCapabilityLine("ALAC 路由", "Media3 FFmpeg 扩展（alac）"),
+    private fun routingLines(context: Context): List<PlaybackCapabilityLine> = listOf(
         PlaybackCapabilityLine(
-            "Exo DSD 说明",
-            "需自编 libffmpegJNI（dsd_lsbf_planar）+ FfmpegLibrary audio/dsd 映射",
+            context.getString(R.string.diag_label_dsf_route),
+            context.getString(R.string.diag_value_dsf_route),
+        ),
+        PlaybackCapabilityLine(
+            context.getString(R.string.diag_label_dff_route),
+            context.getString(R.string.diag_value_dff_route),
+        ),
+        PlaybackCapabilityLine(
+            context.getString(R.string.diag_label_alac_route),
+            context.getString(R.string.diag_value_alac_route),
+        ),
+        PlaybackCapabilityLine(
+            context.getString(R.string.diag_label_exo_dsd_note),
+            context.getString(R.string.diag_value_exo_dsd_note),
         ),
     )
 
-    private fun formatSupport(mimeType: String?): String {
-        if (mimeType.isNullOrBlank()) return "MIME 未定义"
-        if (!runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false)) {
-            return "扩展未加载"
+    private fun supportsFormat(mimeType: String?, available: Boolean): Boolean {
+        if (mimeType.isNullOrBlank() || !available) return false
+        return runCatching { FfmpegLibrary.supportsFormat(mimeType) }.getOrDefault(false)
+    }
+
+    private fun formatSupport(context: Context, mimeType: String?): String {
+        if (mimeType.isNullOrBlank()) return context.getString(R.string.diag_mime_undefined)
+        val available = runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false)
+        if (!available) {
+            return context.getString(R.string.diag_extension_not_loaded)
         }
         val supported = runCatching { FfmpegLibrary.supportsFormat(mimeType) }.getOrDefault(false)
-        return if (supported) "支持" else "不支持"
+        return if (supported) {
+            context.getString(R.string.diag_supported)
+        } else {
+            context.getString(R.string.diag_unsupported)
+        }
     }
 }
 internal class MediaPlaybackCapabilityReportProvider(

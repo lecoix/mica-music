@@ -151,7 +151,7 @@ class HomeScreenController(
             enqueuePlaylistCleanupFollowup = library::enqueueManualDeletePlaylistCleanup,
             removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
             acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
-        ).message
+        ).message(context)
 
     suspend fun deletePlaylist(
         playlistId: String,

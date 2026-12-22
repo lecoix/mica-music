@@ -539,7 +539,7 @@ internal class PlaybackRuntime(
         listenerFactory = ::createPlayerListener,
         onConnected = ::onConnected,
         onDisconnected = ::onControllerDisconnected,
-        onFailure = { postUserMessage("无法连接播放服务，请稍后重试") },
+        onFailure = { postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_connect_failed)) },
         onPlaybackBoundary = ::onConfirmedPlaybackBoundary,
         onPlaybackStackRebuilt = ::onPlaybackStackRebuilt,
     )
@@ -620,7 +620,7 @@ internal class PlaybackRuntime(
                     ?.let {
                         notifiedMusicVideoFallbackKey = it
                         playbackError = null
-                        postUserMessage("MV 无法播放，已继续播放音乐")
+                        postUserMessage(context.getString(com.mica.music.R.string.playback_msg_mv_fallback))
                     }
                 if (isQueueMirrorAligned(c)) {
                     syncQueueIndexFromPlayer(c)
@@ -652,7 +652,9 @@ internal class PlaybackRuntime(
                     timelineCoordinator.markPositionDiscontinuity()
                     setPositionMsClamped(0)
                 }
-                val unsupportedMessage = mediaItem?.let(SongMediaItemCodec::decode)?.let(PlaybackRouter::unsupportedMessage)
+                val unsupportedMessage = mediaItem?.let(SongMediaItemCodec::decode)?.let {
+                    PlaybackRouter.unsupportedMessage(context, it)
+                }
                 if (unsupportedMessage != null) {
                     if (playbackError != unsupportedMessage) postUserMessage(unsupportedMessage)
                     playbackError = unsupportedMessage
@@ -687,7 +689,10 @@ internal class PlaybackRuntime(
                 playbackStatistics.observePlayback(c.currentMediaItem?.mediaId, false)
                 playbackStatistics.clearRequestAndPending()
                 val song = failedSong
-                val presentation = song?.let(PlaybackRouter::unsupportedMessage)?.let { PlaybackErrorPresentation(it, it) }
+                val presentation = song?.let(PlaybackRouter::unsupportedMessageRes)?.let {
+                    val text = com.mica.music.util.UiText.res(it)
+                    PlaybackErrorPresentation(text, text)
+                }
                     ?: PlaybackErrorMapper.toPresentation(error, song?.title, song?.isRemote == true)
                 DiagnosticLog.event(
                     "Player",
@@ -696,8 +701,8 @@ internal class PlaybackRuntime(
                 )
                 clearPendingMediaSelection()
                 isBuffering = false
-                playbackError = presentation.inlineMessage
-                playbackErrorUserMessageId = presentation.snackbarMessage?.let(::postUserMessage)?.id
+                playbackError = presentation.inlineMessage.asString(context)
+                playbackErrorUserMessageId = presentation.snackbarMessage?.asString(context)?.let(::postUserMessage)?.id
                 syncIndexFromPlayer(c)
                 publishPlaybackStates()
             }
@@ -1417,7 +1422,7 @@ internal class PlaybackRuntime(
         if (c.isPlaying && !foundOldSong) {
             c.setMediaItems(newQueue.map { it.toMediaItem(appCtx) }, currentIndex, initialPositionMs)
             c.play()
-            postUserMessage("当前歌曲已从库中移除")
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_current_removed))
         } else if (c.mediaItemCount == 0) {
             c.setMediaItems(newQueue.map { it.toMediaItem(appCtx) }, currentIndex, initialPositionMs)
         } else syncExoQueuePreservingPlayback()
@@ -1498,7 +1503,7 @@ internal class PlaybackRuntime(
         val c = controller
         if (c == null) {
             connectIfNeeded()
-            postUserMessage("播放服务未就绪")
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready))
             return
         }
         playbackError = null
@@ -1540,11 +1545,11 @@ internal class PlaybackRuntime(
         if (songQueue.isEmpty()) {
             setQueue(listOf(song))
             playSong(0)
-            postUserMessage("已加入下一首播放")
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_added_play_next))
             return
         }
         if (songQueue.getOrNull(currentIndex)?.id == song.id) {
-            postUserMessage("正在播放该歌曲")
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_already_playing))
             return
         }
         invalidateQueueIntent()
@@ -1555,7 +1560,7 @@ internal class PlaybackRuntime(
         if (active == null) pendingQueue = PendingQueue(updatedList)
         else syncQueueToService(active, updatedIndex, active.currentPosition.coerceAtLeast(0L), true)
         publishPlaybackStates()
-        postUserMessage("已加入下一首播放")
+        postUserMessage(context.getString(com.mica.music.R.string.playback_msg_added_play_next))
     }
 
     fun moveInQueue(fromIndex: Int, toIndex: Int) {
@@ -1622,7 +1627,7 @@ internal class PlaybackRuntime(
         invalidateQueueIntent(invalidateOrderCommand = false)
         val c = controller ?: run {
             connectIfNeeded()
-            postUserMessage("播放服务未就绪")
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready))
             return
         }
         var safe = index.coerceIn(0, songQueue.lastIndex)
@@ -1630,7 +1635,7 @@ internal class PlaybackRuntime(
         playbackError = null
         val song = songQueue[safe]
         queueCoordinator.replaceOrder(playbackOrderState.moveTo(song.id))
-        PlaybackRouter.unsupportedMessage(song)?.let { message ->
+        PlaybackRouter.unsupportedMessage(context, song)?.let { message ->
             playbackError = message
             postUserMessage(message)
         }
