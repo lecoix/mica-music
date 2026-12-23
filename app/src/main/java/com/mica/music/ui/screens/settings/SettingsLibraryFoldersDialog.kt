@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.mica.music.R
 import com.mica.music.data.LibraryFolderAddOutcome
 import com.mica.music.data.LibraryFolderEntry
 import com.mica.music.data.LibraryFolderSet
@@ -61,17 +63,17 @@ internal fun LibraryFoldersDialog(
             newlyGrantedUris = newlyGrantedUris + uriString
         }
         statusMessage = when (result.outcome) {
-            LibraryFolderAddOutcome.ADDED -> "已添加「$label」"
-            LibraryFolderAddOutcome.ALREADY_PRESENT -> "「$label」已在列表中"
+            LibraryFolderAddOutcome.ADDED -> context.getString(R.string.settings_folders_added, label)
+            LibraryFolderAddOutcome.ALREADY_PRESENT -> context.getString(R.string.settings_folders_already_present, label)
             LibraryFolderAddOutcome.COVERED_BY_EXISTING -> {
                 if (uriString !in initialUris) {
                     LibraryFolderStore.releaseTreeAccess(context, uri)
                 }
-                val parent = result.coveringParentLabel ?: "已有目录"
-                "「$label」已包含在「$parent」中，无需重复添加"
+                val parent = result.coveringParentLabel ?: context.getString(R.string.settings_folders_existing_fallback)
+                context.getString(R.string.settings_folders_covered, label, parent)
             }
             LibraryFolderAddOutcome.REPLACED_SUBFOLDERS ->
-                "已添加「$label」，并自动合并其子目录"
+                context.getString(R.string.settings_folders_replaced_subfolders, label)
         }
     }
 
@@ -93,7 +95,7 @@ internal fun LibraryFoldersDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "曲库文件夹",
+                text = stringResource(R.string.settings_library_folders),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -106,19 +108,19 @@ internal fun LibraryFoldersDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "支持同时授权多个目录，直接读取目录内音频与歌词，不受系统媒体库漏扫影响。",
+                    text = stringResource(R.string.settings_folders_dialog_desc),
                     style = MicaTheme.typography.bodySm,
                     color = MicaTheme.colors.textSecondary,
                 )
 
                 Text(
-                    text = "已授权目录（${pendingFolders.size}）",
+                    text = stringResource(R.string.settings_folders_authorized_count, pendingFolders.size),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
                 if (pendingFolders.isEmpty()) {
                     Text(
-                        text = "暂无目录 · 确认后将清空文件夹授权",
+                        text = stringResource(R.string.settings_folders_none_desc),
                         style = MicaTheme.typography.bodySm,
                         color = MicaTheme.colors.textSecondary,
                     )
@@ -126,7 +128,7 @@ internal fun LibraryFoldersDialog(
                     pendingFolders.forEach { folder ->
                         DirectoryActionRow(
                             path = folder.label,
-                            action = "移除",
+                            action = stringResource(R.string.settings_action_remove),
                             destructive = true,
                             enabled = !isScanning,
                             onClick = {
@@ -150,7 +152,7 @@ internal fun LibraryFoldersDialog(
                     onClick = { addFolderLauncher.launch(null) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("+ 添加文件夹")
+                    Text(stringResource(R.string.settings_folders_add_button))
                 }
             }
         },
@@ -166,11 +168,13 @@ internal fun LibraryFoldersDialog(
                 },
             ) {
                 Text(
-                    when {
-                        pendingFolders.isEmpty() -> "清空目录"
-                        hasChanged -> "保存并扫描"
-                        else -> "重新扫描"
-                    },
+                    stringResource(
+                        when {
+                            pendingFolders.isEmpty() -> R.string.settings_folders_clear_button
+                            hasChanged -> R.string.settings_folders_save_rescan_button
+                            else -> R.string.settings_folders_rescan_button
+                        },
+                    ),
                 )
             }
         },
@@ -181,7 +185,7 @@ internal fun LibraryFoldersDialog(
                     onDismiss()
                 },
             ) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

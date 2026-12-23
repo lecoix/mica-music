@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.scanner.ExcludedScanDirectories
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
@@ -47,7 +49,7 @@ internal fun ExcludedDirectoriesDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "排除目录",
+                text = stringResource(R.string.settings_library_excluded),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -60,13 +62,13 @@ internal fun ExcludedDirectoriesDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "已排除",
+                    text = stringResource(R.string.settings_excluded_section_excluded),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
                 if (pendingDirectories.isEmpty()) {
                     Text(
-                        text = "暂无",
+                        text = stringResource(R.string.settings_excluded_none),
                         style = MicaTheme.typography.bodySm,
                         color = MicaTheme.colors.textSecondary,
                     )
@@ -74,7 +76,7 @@ internal fun ExcludedDirectoriesDialog(
                     pendingDirectories.forEach { directory ->
                         DirectoryActionRow(
                             path = directory,
-                            action = "移除",
+                            action = stringResource(R.string.settings_action_remove),
                             destructive = true,
                             enabled = !isScanning,
                             onClick = {
@@ -85,13 +87,13 @@ internal fun ExcludedDirectoriesDialog(
                 }
 
                 Text(
-                    text = "可添加",
+                    text = stringResource(R.string.settings_excluded_section_available),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
                 if (availableDirectories.isEmpty()) {
                     Text(
-                        text = "没有可添加的已扫描目录",
+                        text = stringResource(R.string.settings_excluded_no_candidates),
                         style = MicaTheme.typography.bodySm,
                         color = MicaTheme.colors.textSecondary,
                     )
@@ -99,7 +101,7 @@ internal fun ExcludedDirectoriesDialog(
                     availableDirectories.forEach { directory ->
                         DirectoryActionRow(
                             path = directory,
-                            action = "添加",
+                            action = stringResource(R.string.settings_action_add),
                             enabled = !isScanning,
                             onClick = {
                                 pendingDirectories = ExcludedScanDirectories.normalizeAll(
@@ -116,12 +118,12 @@ internal fun ExcludedDirectoriesDialog(
                 enabled = !isScanning,
                 onClick = { onConfirm(pendingDirectories) },
             ) {
-                Text("完成")
+                Text(stringResource(R.string.action_done))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

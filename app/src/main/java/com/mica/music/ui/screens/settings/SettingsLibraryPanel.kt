@@ -1,6 +1,8 @@
 package com.mica.music.ui.screens.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.ArtistSplitConfig
 import com.mica.music.data.MusicLibrary
 import com.mica.music.ui.components.SettingsActionRow
@@ -26,71 +28,71 @@ internal fun LibraryScanSettingsPanel(
     onRemoteLibrarySidebarEnabledChange: (Boolean) -> Unit,
     onOpenRemoteMusic: () -> Unit,
 ) {
-    SettingsSectionTitle("曲库来源")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_library_source))
 
     SettingsToggleRow(
-        title = "在侧栏显示远程曲库",
+        title = stringResource(R.string.settings_library_remote_sidebar),
         modifier = settingsSearchAnchor("library.remote-sidebar"),
-        subtitle = "关闭后仍可在此管理来源",
+        subtitle = stringResource(R.string.settings_library_remote_sidebar_desc),
         checked = remoteLibrarySidebarEnabled,
         onCheckedChange = onRemoteLibrarySidebarEnabledChange,
     )
 
     SettingsActionRow(
-        title = "远程曲库",
+        title = stringResource(R.string.settings_detail_remote),
         modifier = settingsSearchAnchor("library.remote"),
-        subtitle = "Navidrome / OpenSubsonic、WebDAV、SMB",
+        subtitle = "Navidrome / OpenSubsonic, WebDAV, SMB",
         onClick = onOpenRemoteMusic,
         enabled = !library.isUserVisibleScanning,
     )
 
-    SettingsSectionTitle("本地曲库与扫描")
+    SettingsSectionTitle(stringResource(R.string.settings_library_section_local))
 
     SettingsActionRow(
-        title = "曲库文件夹",
+        title = stringResource(R.string.settings_library_folders),
         modifier = settingsSearchAnchor("library.folder"),
         subtitle = library.scanLibraryFolderLabel?.let { label ->
             if (library.libraryFolderLabel != null && library.libraryFolderLabel != label) {
-                "待切换：$label · 当前：${library.libraryFolderLabel}"
+                stringResource(R.string.settings_library_folders_pending, label, library.libraryFolderLabel!!)
             } else {
-                "当前：$label · 支持添加多个目录"
+                stringResource(R.string.settings_library_folders_current, label)
             }
-        } ?: "支持多选目录直扫 · 可发现系统尚未收录的新歌",
+        } ?: stringResource(R.string.settings_library_folders_empty),
         onClick = onChooseLibraryFolder,
         enabled = !library.isUserVisibleScanning,
     )
 
     SettingsActionRow(
-        title = "重新扫描曲库",
+        title = stringResource(R.string.settings_library_rescan),
         modifier = settingsSearchAnchor("library.rescan"),
         subtitle = when {
-            library.isUserVisibleScanning -> library.scanProgressLabel ?: "扫描中…"
+            library.isUserVisibleScanning -> library.scanProgressLabel ?: stringResource(R.string.settings_library_scanning)
             library.hasLibraryFolder() && !library.hasAudioReadPermission() ->
-                "将扫描「${library.scanLibraryFolderLabel}」"
+                stringResource(R.string.settings_library_will_scan, library.scanLibraryFolderLabel.orEmpty())
             !library.hasAudioReadPermission() && !library.hasLibraryFolder() ->
-                "需要授予读取音频权限，或先选择曲库文件夹"
-            library.lastScanAtMs == null -> "尚未扫描"
-            else -> "共 ${library.songs.size} 首 · ${library.totalSizeMb} MB"
+                stringResource(R.string.settings_library_need_permission)
+            library.lastScanAtMs == null -> stringResource(R.string.settings_library_never_scanned)
+            else -> stringResource(R.string.settings_library_scan_stats, library.songs.size, library.totalSizeMb)
         },
         onClick = onRescan,
         enabled = !library.isUserVisibleScanning,
     )
 
     SettingsActionRow(
-        title = "扫描系统音乐库",
+        title = stringResource(R.string.settings_library_scan_system),
         modifier = settingsSearchAnchor("library.scan-all"),
-        subtitle = "读取系统媒体库已收录音乐 · 新下载漏扫时请改用上方曲库文件夹",
+        subtitle = stringResource(R.string.settings_library_scan_system_desc),
         onClick = onScanAllMusic,
         enabled = !library.isUserVisibleScanning,
     )
 
     SettingsActionRow(
-        title = "排除目录",
+        title = stringResource(R.string.settings_library_excluded),
         modifier = settingsSearchAnchor("library.excluded-directories"),
         subtitle = if (excludedDirectories.isEmpty()) {
-            "未排除目录 · 从已扫描文件夹中选择"
+            stringResource(R.string.settings_library_excluded_empty)
         } else {
-            "已排除 ${excludedDirectories.size} 个目录 · 更改后自动重扫"
+            stringResource(R.string.settings_library_excluded_count, excludedDirectories.size)
         },
         onClick = onEditExcludedDirectories,
         enabled = !library.isUserVisibleScanning &&
@@ -98,31 +100,34 @@ internal fun LibraryScanSettingsPanel(
     )
 
     SettingsChoiceRow(
-        title = "最短曲目时长",
+        title = stringResource(R.string.settings_library_min_duration),
         modifier = settingsSearchAnchor("library.min-duration"),
-        subtitle = "过滤铃声、提示音等短音频",
+        subtitle = stringResource(R.string.settings_library_min_duration_desc),
         choices = DurationChoices,
         selectedValue = minDurationSec,
         onSelect = onMinDurationSelected,
     )
 
-    SettingsSectionTitle("扫描行为")
+    SettingsSectionTitle(stringResource(R.string.settings_library_section_scan_behavior))
 
     SettingsToggleRow(
-        title = "深度分析音质与封面",
+        title = stringResource(R.string.settings_library_deep_probe),
         modifier = settingsSearchAnchor("library.deep-probe"),
-        subtitle = "获取更多音频与封面信息，但扫描更慢、更耗电",
+        subtitle = stringResource(R.string.settings_library_deep_probe_desc),
         checked = deepProbe,
         onCheckedChange = onDeepProbeChange,
     )
 
-    SettingsSectionTitle("艺术家")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_artists))
 
     SettingsActionRow(
-        title = "艺术家分割",
+        title = stringResource(R.string.settings_library_artist_split),
         modifier = settingsSearchAnchor("library.artist-split"),
-        subtitle = "已启用 ${artistSplitConfig.enabledSeparators.size} 项 · " +
-            "白名单 ${artistSplitConfig.whitelist.size} 位",
+        subtitle = stringResource(
+            R.string.settings_library_artist_split_desc,
+            artistSplitConfig.enabledSeparators.size,
+            artistSplitConfig.whitelist.size,
+        ),
         onClick = onEditArtistSplit,
     )
 }

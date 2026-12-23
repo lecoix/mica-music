@@ -1,5 +1,6 @@
 package com.mica.music.ui.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,18 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.afalphy.sylvakru.UsbDacQuirks
+import com.mica.music.R
 import com.mica.music.data.preferences.UsbHybridOutputMode
-import com.mica.music.data.preferences.UsbHybridVolumeControlMode
 import com.mica.music.data.preferences.UsbHybridPreferences
-import com.mica.music.usb.UsbHybridDiagnosticsPort
-import com.mica.music.usb.UsbPlaybackSnapshot
-import com.mica.music.usb.UsbRuntimeUiProjection
+import com.mica.music.data.preferences.UsbHybridVolumeControlMode
 import com.mica.music.ui.components.SettingsActionRow
 import com.mica.music.ui.components.SettingsChoiceRow
 import com.mica.music.ui.components.SettingsSectionTitle
@@ -45,6 +45,9 @@ import com.mica.music.ui.components.SettingsTipRow
 import com.mica.music.ui.components.SettingsToggleRow
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
+import com.mica.music.usb.UsbHybridDiagnosticsPort
+import com.mica.music.usb.UsbPlaybackSnapshot
+import com.mica.music.usb.UsbRuntimeUiProjection
 import com.mica.music.util.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,13 +74,13 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
         onDispose(unregister)
     }
 
-    SettingsSectionTitle("DAC 与当前输出")
+    SettingsSectionTitle(stringResource(R.string.settings_usb_section_dac))
     UsbHybridStatusSummary(facts)
 
-    SettingsSectionTitle("输出模式")
+    SettingsSectionTitle(stringResource(R.string.settings_usb_section_mode))
     SettingsChoiceRow(
-        title = "USB 输出策略",
-        subtitle = outputModeSubtitle(outputMode),
+        title = stringResource(R.string.settings_usb_strategy),
+        subtitle = stringResource(outputModeSubtitleRes(outputMode)),
         choices = UsbHybridOutputChoices,
         selectedValue = outputMode.ordinal,
         onSelect = { ordinal ->
@@ -92,22 +95,24 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
             }
         },
     )
-    SettingsTipRow("同时只会自动选择一个 USB Audio 输出设备；检测到多个 DAC 时会拒绝猜测，请只保留目标设备。")
-    SettingsTipRow("DoP 与 Native DSD 必须显式选择，任一模式失败都会停止，不自动切换到其他输出。")
+    SettingsTipRow(stringResource(R.string.settings_usb_tip_single_dac))
+    SettingsTipRow(stringResource(R.string.settings_usb_tip_explicit_dsd))
     if (outputMode != UsbHybridOutputMode.SharedPcm) {
-        SettingsTipRow("USB 独占禁用软件音量、ReplayGain、EQ、变速和重采样；请使用 DAC 硬件音量。")
+        SettingsTipRow(stringResource(R.string.settings_usb_tip_bypass))
     }
 
     if (outputMode != UsbHybridOutputMode.SharedPcm) {
-        SettingsSectionTitle("音量")
+        SettingsSectionTitle(stringResource(R.string.settings_usb_section_volume))
         SettingsChoiceRow(
-            title = "音量控制",
-            subtitle = when (volumeControlMode) {
-                UsbHybridVolumeControlMode.Auto -> "优先使用可验证的 DAC 硬件音量；PCM 不可用时回退数字音量"
-                UsbHybridVolumeControlMode.Dac -> "使用 DAC 硬件音量；DSD 要求可读回验证"
-                UsbHybridVolumeControlMode.Digital -> "仅 PCM 使用数字音量；DSD 不做数字衰减"
-                UsbHybridVolumeControlMode.Raw -> "原始数字电平，满幅直通；应用音量不改变 USB 信号"
-            },
+            title = stringResource(R.string.settings_usb_volume_control),
+            subtitle = stringResource(
+                when (volumeControlMode) {
+                    UsbHybridVolumeControlMode.Auto -> R.string.settings_usb_vol_auto_desc
+                    UsbHybridVolumeControlMode.Dac -> R.string.settings_usb_vol_dac_desc
+                    UsbHybridVolumeControlMode.Digital -> R.string.settings_usb_vol_digital_desc
+                    UsbHybridVolumeControlMode.Raw -> R.string.settings_usb_vol_raw_desc
+                },
+            ),
             choices = UsbHybridVolumeControlChoices,
             selectedValue = volumeControlMode.ordinal,
             onSelect = { ordinal ->
@@ -117,8 +122,8 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
             },
         )
         SettingsChoiceRow(
-            title = "DSD 增益补偿",
-            subtitle = "仅在 DAC 硬件音量控制 DSD 时应用；范围 -12 到 +6 dB",
+            title = stringResource(R.string.settings_usb_dsd_gain),
+            subtitle = stringResource(R.string.settings_usb_dsd_gain_desc),
             choices = UsbHybridDsdGainChoices,
             selectedValue = dsdGainCompensationDb,
             onSelect = { value ->
@@ -128,8 +133,8 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
             },
         )
         SettingsToggleRow(
-            title = "平滑接管硬件音量",
-            subtitle = "首次接管时优先从 DAC 当前已验证音量开始，降低突变风险",
+            title = stringResource(R.string.settings_usb_smooth_handoff),
+            subtitle = stringResource(R.string.settings_usb_smooth_handoff_desc),
             checked = volumeSmoothHandoff,
             onCheckedChange = { enabled ->
                 volumeSmoothHandoff = enabled
@@ -138,36 +143,36 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
             },
         )
         if (volumeControlMode == UsbHybridVolumeControlMode.Raw) {
-            SettingsTipRow("原始数字电平不会跟随应用音量；请用 DAC 自身音量控制，避免高音量误操作。")
+            SettingsTipRow(stringResource(R.string.settings_usb_tip_raw_volume))
         }
     }
-    SettingsSectionTitle("独占事实")
+    SettingsSectionTitle(stringResource(R.string.settings_usb_section_facts))
     UsbMetricRow(
-        "PERMISSION" to UsbHybridSettingsPresentation.permissionLabel(facts.permission),
-        "CLAIMED" to UsbHybridSettingsPresentation.yesNo(facts.claimed),
-        "EXCLUSIVE" to UsbHybridSettingsPresentation.yesNo(facts.exclusive),
+        "PERMISSION" to UsbHybridSettingsPresentation.permissionLabel(facts.permission).asString(),
+        "CLAIMED" to UsbHybridSettingsPresentation.yesNo(facts.claimed).asString(),
+        "EXCLUSIVE" to UsbHybridSettingsPresentation.yesNo(facts.exclusive).asString(),
     )
     UsbMetricRow(
-        "TRANSPORT EXACT" to UsbHybridSettingsPresentation.yesNo(facts.transportExact),
-        "SIGNAL EXACT" to UsbHybridSettingsPresentation.yesNo(facts.signalExact),
+        "TRANSPORT EXACT" to UsbHybridSettingsPresentation.yesNo(facts.transportExact).asString(),
+        "SIGNAL EXACT" to UsbHybridSettingsPresentation.yesNo(facts.signalExact).asString(),
     )
-    SettingsTipRow("“独占”只说明 usbfs 已 claim；只有 signal exact 为“是”时才表示没有 DSP、SRC 或位深缩减。")
+    SettingsTipRow(stringResource(R.string.settings_usb_tip_signal_exact))
 
-    SettingsSectionTitle("传输状态")
+    SettingsSectionTitle(stringResource(R.string.settings_usb_section_transport))
     UsbHybridTransportSummary(facts)
     facts.failure?.let { failure ->
         UsbHybridFailureRow("${failure.code} · ${failure.message}")
     }
 
-    SettingsSectionTitle("操作与诊断")
+    SettingsSectionTitle(stringResource(R.string.settings_usb_section_actions))
     if (outputMode != UsbHybridOutputMode.SharedPcm) {
         SettingsActionRow(
-            title = "授权并重试",
-            subtitle = "重新读取 DAC 并建立连接",
+            title = stringResource(R.string.settings_usb_action_retry),
+            subtitle = stringResource(R.string.settings_usb_action_retry_desc),
             onClick = { UsbHybridPreferences.requestRetry(context) },
         )
         SettingsActionRow(
-            title = "关闭 USB 独占",
+            title = stringResource(R.string.settings_usb_pref_mode_off),
             onClick = {
                 outputMode = UsbHybridOutputMode.SharedPcm
                 UsbHybridPreferences.setOutputMode(context, outputMode)
@@ -175,8 +180,8 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
         )
     }
     SettingsActionRow(
-        title = "导出 USB 诊断",
-        subtitle = "包含设备、协商、传输与最近错误；不含序列号",
+        title = stringResource(R.string.settings_usb_action_export),
+        subtitle = stringResource(R.string.settings_usb_action_export_desc),
         onClick = {
             scope.launch {
                 val section = withContext(Dispatchers.IO) {
@@ -187,23 +192,23 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
         },
     )
     SettingsActionRow(
-        title = "导入 DAC quirk 配置",
-        subtitle = "导入兼容 JSON；重连后验证",
+        title = stringResource(R.string.settings_usb_action_import_quirk),
+        subtitle = stringResource(R.string.settings_usb_action_import_quirk_desc),
         onClick = {
             quirkImportMessage = null
             showQuirkImport = true
         },
     )
-    SettingsTipRow("测试 quirk 保存在应用本地 files 目录；验证通过后应合入内置兼容表随版本发布。")
+    SettingsTipRow(stringResource(R.string.settings_usb_tip_quirk_storage))
 
     if (showQuirkImport) {
         AlertDialog(
             onDismissRequest = { showQuirkImport = false },
             shape = RectangleShape,
-            title = { Text("导入 DAC quirk 配置") },
+            title = { Text(stringResource(R.string.settings_usb_action_import_quirk)) },
             text = {
                 Column {
-                    Text("粘贴参考项目兼容的 quirk JSON。导入只写本应用本地 override；不会自动开始播放或切换输出模式。")
+                    Text(stringResource(R.string.settings_usb_quirk_dialog_body))
                     OutlinedTextField(
                         value = quirkJson,
                         onValueChange = {
@@ -226,7 +231,7 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showQuirkImport = false }) { Text("取消") }
+                TextButton(onClick = { showQuirkImport = false }) { Text(stringResource(R.string.action_cancel)) }
             },
             confirmButton = {
                 TextButton(
@@ -234,12 +239,12 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
                     onClick = {
                         val error = UsbDacQuirks.importOverride(context, quirkJson)
                         if (error == null) {
-                            quirkImportMessage = "导入成功。请拔插 DAC 或使用“授权并重试”重新建立 USB 会话后验证。"
+                            quirkImportMessage = context.getString(R.string.settings_usb_quirk_import_success)
                         } else {
                             quirkImportMessage = error
                         }
                     },
-                ) { Text("导入") }
+                ) { Text(stringResource(R.string.settings_usb_action_import)) }
             },
         )
     }
@@ -248,16 +253,12 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
         AlertDialog(
             onDismissRequest = { showNativeConfirmation = false },
             shape = RectangleShape,
-            title = { Text("实验性 Native DSD") },
+            title = { Text(stringResource(R.string.settings_usb_native_dialog_title)) },
             text = {
-                Text(
-                    "Native DSD 仅在描述符或当前设备 profile 能明确证明 framing 时启用；" +
-                        "未知设备不会猜测 Native framing，导入测试 quirk 也不会自动把 signalExact 提升为是；" +
-                        "失败会停止，不会回退到 DoP 或 PCM。",
-                )
+                Text(stringResource(R.string.settings_usb_native_dialog_body))
             },
             dismissButton = {
-                TextButton(onClick = { showNativeConfirmation = false }) { Text("取消") }
+                TextButton(onClick = { showNativeConfirmation = false }) { Text(stringResource(R.string.action_cancel)) }
             },
             confirmButton = {
                 TextButton(
@@ -267,7 +268,7 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
                         UsbHybridPreferences.setOutputMode(context, outputMode)
                         showNativeConfirmation = false
                     },
-                ) { Text("理解并启用") }
+                ) { Text(stringResource(R.string.settings_usb_native_dialog_confirm)) }
             },
         )
     }
@@ -275,7 +276,7 @@ internal fun UsbHybridSettingsPanel(usbDiagnosticsPort: UsbHybridDiagnosticsPort
 
 @Composable
 private fun UsbHybridStatusSummary(facts: UsbPlaybackSnapshot) {
-    val status = UsbHybridSettingsPresentation.statusLabel(facts)
+    val status = UsbHybridSettingsPresentation.statusLabel(facts).asString()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -308,13 +309,14 @@ private fun UsbHybridStatusSummary(facts: UsbPlaybackSnapshot) {
             )
         }
         Text(
-            text = facts.identity?.let { "USB DAC · ${UsbHybridSettingsPresentation.targetLabel(facts)}" } ?: "USB DAC · 未建立目标",
+            text = facts.identity?.let { "USB DAC · ${UsbHybridSettingsPresentation.targetLabel(facts)}" }
+                ?: stringResource(R.string.settings_usb_dac_no_target),
             style = MicaTheme.typography.bodyLg,
             color = MicaTheme.colors.textPrimary,
             modifier = Modifier.padding(top = HifiSpacing.md),
         )
         UsbMetricRow(
-            "FORMAT" to UsbHybridSettingsPresentation.formatLabel(facts),
+            "FORMAT" to UsbHybridSettingsPresentation.formatLabel(facts).asString(),
             "RATE" to UsbHybridSettingsPresentation.rateLabel(facts),
             "DEPTH" to UsbHybridSettingsPresentation.depthLabel(facts),
             outerPadding = false,
@@ -347,7 +349,7 @@ private fun UsbHybridTransportSummary(facts: UsbPlaybackSnapshot) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = UsbHybridSettingsPresentation.transportHealthLabel(facts),
+                text = UsbHybridSettingsPresentation.transportHealthLabel(facts).asString(),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textSecondary,
             )
@@ -360,7 +362,7 @@ private fun UsbHybridTransportSummary(facts: UsbPlaybackSnapshot) {
             "ISO TOTAL" to (telemetry?.totalIsoPackets?.toString() ?: "--"),
             "ISO ERRORS" to (telemetry?.isoErrorCount?.toString() ?: "--"),
         )
-        SettingsTipRow("这里只显示 transport 实际上报的数据；没有精确水位时保持“--”，不估算或伪造。")
+        SettingsTipRow(stringResource(R.string.settings_usb_tip_telemetry))
     }
 }
 
@@ -412,7 +414,7 @@ private fun UsbHybridFailureRow(message: String) {
             .padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.md),
     ) {
         Text(
-            text = "最近失败",
+            text = stringResource(R.string.settings_usb_recent_failure),
             style = MicaTheme.typography.monoSm,
             color = MicaTheme.colors.textTertiary,
         )
@@ -425,26 +427,29 @@ private fun UsbHybridFailureRow(message: String) {
     }
 }
 
-private fun outputModeSubtitle(mode: UsbHybridOutputMode): String = when (mode) {
-    UsbHybridOutputMode.SharedPcm -> "关闭 USB 独占；使用 Android 系统共享音频输出。"
-    UsbHybridOutputMode.ExactPcm -> "支持整数 PCM16 / PCM24 / PCM32；只允许无损扩宽到更高 USB 位深，float、缩位深、SRC 或 DSP 会明确拒绝。"
-    UsbHybridOutputMode.Dop -> "DSF 使用显式 DoP carrier；普通歌曲仍走 USB Exact PCM。"
-    UsbHybridOutputMode.NativeDsdExperimental ->
-        "Native DSD 使用设备专属的已审核 profile；未知 framing 会明确拒绝。"
+@StringRes
+private fun outputModeSubtitleRes(mode: UsbHybridOutputMode): Int = when (mode) {
+    UsbHybridOutputMode.SharedPcm -> R.string.settings_usb_mode_shared_desc
+    UsbHybridOutputMode.ExactPcm -> R.string.settings_usb_mode_exact_pcm_desc
+    UsbHybridOutputMode.Dop -> R.string.settings_usb_mode_dop_desc
+    UsbHybridOutputMode.NativeDsdExperimental -> R.string.settings_usb_mode_native_dsd_desc
 }
 
-private val UsbHybridOutputChoices = listOf(
-    UsbHybridOutputMode.SharedPcm.ordinal to "关闭 USB 独占",
-    UsbHybridOutputMode.ExactPcm.ordinal to "USB Exact PCM",
-    UsbHybridOutputMode.Dop.ordinal to "USB DoP",
-    UsbHybridOutputMode.NativeDsdExperimental.ordinal to "USB Native DSD（实验）",
-)
-private val UsbHybridVolumeControlChoices = listOf(
-    UsbHybridVolumeControlMode.Auto.ordinal to "自动",
-    UsbHybridVolumeControlMode.Dac.ordinal to "DAC 硬件音量",
-    UsbHybridVolumeControlMode.Digital.ordinal to "数字音量",
-    UsbHybridVolumeControlMode.Raw.ordinal to "原始数字电平",
-)
+private val UsbHybridOutputChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        UsbHybridOutputMode.SharedPcm.ordinal to stringResource(R.string.settings_usb_pref_mode_off),
+        UsbHybridOutputMode.ExactPcm.ordinal to "USB Exact PCM",
+        UsbHybridOutputMode.Dop.ordinal to "USB DoP",
+        UsbHybridOutputMode.NativeDsdExperimental.ordinal to stringResource(R.string.settings_usb_mode_native_dsd),
+    )
+
+private val UsbHybridVolumeControlChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        UsbHybridVolumeControlMode.Auto.ordinal to stringResource(R.string.settings_usb_vol_auto),
+        UsbHybridVolumeControlMode.Dac.ordinal to stringResource(R.string.settings_usb_vol_dac),
+        UsbHybridVolumeControlMode.Digital.ordinal to stringResource(R.string.settings_usb_vol_digital),
+        UsbHybridVolumeControlMode.Raw.ordinal to stringResource(R.string.settings_usb_vol_raw),
+    )
 
 private val UsbHybridDsdGainChoices = (-12..6).map { value ->
     value to if (value > 0) "+${value} dB" else "${value} dB"

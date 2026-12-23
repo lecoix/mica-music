@@ -1,38 +1,42 @@
 package com.mica.music.ui.screens.settings
 
+import com.mica.music.R
 import com.mica.music.data.preferences.UsbHybridOutputMode
 import com.mica.music.usb.UsbPermissionStatus
 import com.mica.music.usb.UsbPlaybackMode
 import com.mica.music.usb.UsbPlaybackSnapshot
+import com.mica.music.util.UiText
 
 object UsbHybridSettingsPresentation {
-    fun entrySummary(facts: UsbPlaybackSnapshot, selectedMode: UsbHybridOutputMode): String = when {
+    fun entrySummary(facts: UsbPlaybackSnapshot, selectedMode: UsbHybridOutputMode): UiText = when {
         facts.activeMode != null ->
-            "ACTIVE · ${modeLabel(facts.activeMode)} · ${formatLabel(facts)}"
+            UiText.res(R.string.settings_usb_active_mode_format, modeLabel(facts.activeMode), formatLabel(facts))
         facts.failure != null ->
-            "${preferenceModeLabel(selectedMode)} · ${facts.failure.code}"
+            UiText.res(R.string.settings_usb_pair_dot, preferenceModeLabel(selectedMode), facts.failure.code)
         facts.permission == UsbPermissionStatus.REQUESTED ->
-            "${preferenceModeLabel(selectedMode)} · 等待 USB 权限"
-        selectedMode == UsbHybridOutputMode.SharedPcm -> "USB 独占已关闭 · Android 共享输出"
-        else -> "${preferenceModeLabel(selectedMode)} · 未激活"
+            UiText.res(R.string.settings_usb_waiting_permission_entry, preferenceModeLabel(selectedMode))
+        selectedMode == UsbHybridOutputMode.SharedPcm ->
+            UiText.res(R.string.settings_usb_shared_entry)
+        else ->
+            UiText.res(R.string.settings_usb_inactive_entry, preferenceModeLabel(selectedMode))
     }
 
-    fun statusLabel(facts: UsbPlaybackSnapshot): String = when {
-        facts.activeMode != null -> "ACTIVE · ${modeLabel(facts.activeMode)}"
-        facts.failure != null -> "已停止 · ${facts.failure.code}"
-        facts.permission == UsbPermissionStatus.REQUESTED -> "等待 USB 权限"
-        facts.requestedMode == UsbPlaybackMode.SHARED_PCM -> "Android 共享输出"
-        facts.permission == UsbPermissionStatus.GRANTED -> "已授权 · 未激活"
-        facts.permission == UsbPermissionStatus.DENIED -> "USB 权限已拒绝"
-        else -> "等待授权并重试"
+    fun statusLabel(facts: UsbPlaybackSnapshot): UiText = when {
+        facts.activeMode != null -> UiText.res(R.string.settings_usb_active_mode, modeLabel(facts.activeMode))
+        facts.failure != null -> UiText.res(R.string.settings_usb_stopped_code, facts.failure.code)
+        facts.permission == UsbPermissionStatus.REQUESTED -> UiText.res(R.string.settings_usb_status_waiting_permission)
+        facts.requestedMode == UsbPlaybackMode.SHARED_PCM -> UiText.res(R.string.settings_usb_status_shared)
+        facts.permission == UsbPermissionStatus.GRANTED -> UiText.res(R.string.settings_usb_status_granted_inactive)
+        facts.permission == UsbPermissionStatus.DENIED -> UiText.res(R.string.settings_usb_status_denied)
+        else -> UiText.res(R.string.settings_usb_status_wait_retry)
     }
 
-    fun formatLabel(facts: UsbPlaybackSnapshot): String = facts.streamFormat ?: when (facts.activeMode) {
-        UsbPlaybackMode.USB_EXACT_PCM -> "PCM"
-        UsbPlaybackMode.USB_DOP -> "DSD · DoP"
-        UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL -> "DSD · Native"
-        UsbPlaybackMode.SHARED_PCM -> "USB 独占已关闭"
-        null -> "--"
+    fun formatLabel(facts: UsbPlaybackSnapshot): UiText = facts.streamFormat?.let { UiText.dynamic(it) } ?: when (facts.activeMode) {
+        UsbPlaybackMode.USB_EXACT_PCM -> UiText.dynamic("PCM")
+        UsbPlaybackMode.USB_DOP -> UiText.dynamic("DSD · DoP")
+        UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL -> UiText.dynamic("DSD · Native")
+        UsbPlaybackMode.SHARED_PCM -> UiText.res(R.string.settings_usb_mode_off)
+        null -> UiText.dynamic("--")
     }
 
     fun rateLabel(facts: UsbPlaybackSnapshot): String {
@@ -55,56 +59,68 @@ object UsbHybridSettingsPresentation {
         "0x%04x:0x%04x".format(it.vendorId and 0xffff, it.productId and 0xffff)
     } ?: "--"
 
-    fun permissionLabel(state: UsbPermissionStatus): String = when (state) {
-        UsbPermissionStatus.NOT_REQUIRED -> "无需授权"
-        UsbPermissionStatus.REQUESTED -> "等待授权"
-        UsbPermissionStatus.GRANTED -> "已授权"
-        UsbPermissionStatus.DENIED -> "已拒绝"
+    fun permissionLabel(state: UsbPermissionStatus): UiText = when (state) {
+        UsbPermissionStatus.NOT_REQUIRED -> UiText.res(R.string.settings_usb_perm_not_required)
+        UsbPermissionStatus.REQUESTED -> UiText.res(R.string.settings_usb_perm_requested)
+        UsbPermissionStatus.GRANTED -> UiText.res(R.string.settings_usb_perm_granted)
+        UsbPermissionStatus.DENIED -> UiText.res(R.string.settings_usb_perm_denied)
     }
 
-    fun yesNo(value: Boolean): String = if (value) "是" else "否"
+    fun yesNo(value: Boolean): UiText =
+        UiText.res(if (value) R.string.settings_usb_yes else R.string.settings_usb_no)
 
-    fun transportHealthLabel(facts: UsbPlaybackSnapshot): String = when {
-        facts.activeMode == null -> "待机"
-        facts.telemetry?.isoErrorCount?.let { it > 0L } == true -> "ISO 错误"
-        facts.telemetry?.pendingOutputUrbs?.let { it > 0L } == true -> "稳定"
-        else -> "活动"
+    fun transportHealthLabel(facts: UsbPlaybackSnapshot): UiText = when {
+        facts.activeMode == null -> UiText.res(R.string.settings_usb_health_standby)
+        facts.telemetry?.isoErrorCount?.let { it > 0L } == true -> UiText.res(R.string.settings_usb_health_iso_error)
+        facts.telemetry?.pendingOutputUrbs?.let { it > 0L } == true -> UiText.res(R.string.settings_usb_health_stable)
+        else -> UiText.res(R.string.settings_usb_health_active)
     }
 
-    fun lines(facts: UsbPlaybackSnapshot): List<String> = buildList {
-        add("请求：${modeLabel(facts.requestedMode)}")
-        add("状态：${facts.activeMode?.let { "ACTIVE · ${modeLabel(it)}" } ?: "未激活"}")
-        add("权限：${permissionLabel(facts.permission)}")
-        add("已 claim：${yesNo(facts.claimed)}")
-        add("独占：${yesNo(facts.exclusive)}")
-        add("传输保持：${yesNo(facts.transportExact)}")
-        add("信号保持：${yesNo(facts.signalExact)}")
+    fun lines(facts: UsbPlaybackSnapshot): List<UiText> = buildList {
+        add(UiText.res(R.string.settings_usb_line_requested, modeLabel(facts.requestedMode)))
+        add(
+            UiText.res(
+                R.string.settings_usb_line_status,
+                facts.activeMode?.let { UiText.res(R.string.settings_usb_active_mode, modeLabel(it)) }
+                    ?: UiText.res(R.string.settings_usb_inactive),
+            ),
+        )
+        add(UiText.res(R.string.settings_usb_line_permission, permissionLabel(facts.permission)))
+        add(UiText.res(R.string.settings_usb_line_claimed, yesNo(facts.claimed)))
+        add(UiText.res(R.string.settings_usb_line_exclusive, yesNo(facts.exclusive)))
+        add(UiText.res(R.string.settings_usb_line_transport_exact, yesNo(facts.transportExact)))
+        add(UiText.res(R.string.settings_usb_line_signal_exact, yesNo(facts.signalExact)))
         if (facts.sampleRate != null && facts.channels != null) {
             add(
-                "实际格式：${facts.streamFormat ?: "unknown"} · ${facts.sampleRate} Hz · " +
-                    "${facts.channels} ch · USB ${facts.usbBitResolution ?: "?"} bit",
+                UiText.res(
+                    R.string.settings_usb_line_actual_format,
+                    facts.streamFormat ?: "unknown",
+                    facts.sampleRate,
+                    facts.channels,
+                    facts.usbBitResolution?.toString() ?: "?",
+                ),
             )
         }
-        add("epoch/session：${facts.requestEpoch}/${facts.sessionId ?: "-"}")
-        facts.failure?.let { add("失败：${it.code} · ${it.message}") }
+        add(UiText.res(R.string.settings_usb_line_epoch_session, facts.requestEpoch, facts.sessionId?.toString() ?: "-"))
+        facts.failure?.let { add(UiText.res(R.string.settings_usb_line_failure, it.code, it.message)) }
         if (facts.requestedMode == UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL ||
             facts.activeMode == UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL
         ) {
-            add("Native DSD：实验；framing 尚未重新资格化，使用硬件音量")
+            add(UiText.res(R.string.settings_usb_line_native_dsd_note))
         }
     }
 
-    fun modeLabel(mode: UsbPlaybackMode): String = when (mode) {
-        UsbPlaybackMode.SHARED_PCM -> "USB 独占已关闭"
-        UsbPlaybackMode.USB_EXACT_PCM -> "USB Exact PCM"
-        UsbPlaybackMode.USB_DOP -> "USB DoP"
-        UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL -> "USB Native DSD（实验）"
+    fun modeLabel(mode: UsbPlaybackMode): UiText = when (mode) {
+        UsbPlaybackMode.SHARED_PCM -> UiText.res(R.string.settings_usb_mode_off)
+        UsbPlaybackMode.USB_EXACT_PCM -> UiText.dynamic("USB Exact PCM")
+        UsbPlaybackMode.USB_DOP -> UiText.dynamic("USB DoP")
+        UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL -> UiText.res(R.string.settings_usb_mode_native_dsd)
     }
 
-    fun preferenceModeLabel(mode: UsbHybridOutputMode): String = when (mode) {
-        UsbHybridOutputMode.SharedPcm -> "关闭 USB 独占"
-        UsbHybridOutputMode.ExactPcm -> "USB Exact PCM"
-        UsbHybridOutputMode.Dop -> "USB DoP"
-        UsbHybridOutputMode.NativeDsdExperimental -> "USB Native DSD（实验）"
+    fun preferenceModeLabel(mode: UsbHybridOutputMode): UiText = when (mode) {
+        UsbHybridOutputMode.SharedPcm -> UiText.res(R.string.settings_usb_pref_mode_off)
+        UsbHybridOutputMode.ExactPcm -> UiText.dynamic("USB Exact PCM")
+        UsbHybridOutputMode.Dop -> UiText.dynamic("USB DoP")
+        UsbHybridOutputMode.NativeDsdExperimental -> UiText.res(R.string.settings_usb_mode_native_dsd)
     }
 }

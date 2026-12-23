@@ -1,16 +1,16 @@
 package com.mica.music.media.usbhybrid
 
+import com.mica.music.R
+import com.mica.music.data.preferences.UsbHybridOutputMode
 import com.mica.music.ui.screens.settings.UsbHybridSettingsPresentation
-import com.mica.music.usb.UsbFailureSnapshot
 import com.mica.music.usb.UsbPermissionStatus
 import com.mica.music.usb.UsbPlaybackMode
 import com.mica.music.usb.UsbPlaybackSnapshot
-import com.mica.music.usb.UsbTelemetrySnapshot
-
+import com.mica.music.util.UiText
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.mica.music.data.preferences.UsbHybridOutputMode
 
 class UsbHybridSettingsPresentationTest {
     @Test
@@ -23,8 +23,18 @@ class UsbHybridSettingsPresentationTest {
             ),
         )
 
-        assertTrue(lines.any { it.contains("未激活") })
-        assertFalse(lines.any { it.contains("ACTIVE") })
+        assertTrue(
+            lines.contains(
+                UiText.res(R.string.settings_usb_line_status, UiText.res(R.string.settings_usb_inactive)),
+            ),
+        )
+        assertFalse(
+            lines.any {
+                it is UiText.StringResource &&
+                    it.resId == R.string.settings_usb_line_status &&
+                    (it.args.firstOrNull() as? UiText.StringResource)?.resId == R.string.settings_usb_active_mode
+            },
+        )
     }
 
     @Test
@@ -47,9 +57,9 @@ class UsbHybridSettingsPresentationTest {
             ),
         )
 
-        assertTrue(lines.any { it == "独占：是" })
-        assertTrue(lines.any { it == "传输保持：是" })
-        assertTrue(lines.any { it == "信号保持：否" })
+        assertTrue(lines.contains(UiText.res(R.string.settings_usb_line_exclusive, UiText.res(R.string.settings_usb_yes))))
+        assertTrue(lines.contains(UiText.res(R.string.settings_usb_line_transport_exact, UiText.res(R.string.settings_usb_yes))))
+        assertTrue(lines.contains(UiText.res(R.string.settings_usb_line_signal_exact, UiText.res(R.string.settings_usb_no))))
     }
 
     @Test
@@ -58,8 +68,12 @@ class UsbHybridSettingsPresentationTest {
             UsbPlaybackSnapshot(requestedMode = UsbPlaybackMode.USB_NATIVE_DSD_EXPERIMENTAL),
         )
 
-        assertTrue(lines.any { it.contains("实验") })
-        assertTrue(lines.any { it.contains("尚未重新资格化") })
+        assertTrue(
+            lines.contains(
+                UiText.res(R.string.settings_usb_line_requested, UiText.res(R.string.settings_usb_mode_native_dsd)),
+            ),
+        )
+        assertTrue(lines.contains(UiText.res(R.string.settings_usb_line_native_dsd_note)))
     }
 
     @Test
@@ -69,8 +83,10 @@ class UsbHybridSettingsPresentationTest {
             selectedMode = UsbHybridOutputMode.ExactPcm,
         )
 
-        assertTrue(summary.contains("未激活"))
-        assertFalse(summary.contains("ACTIVE"))
+        assertEquals(
+            UiText.res(R.string.settings_usb_inactive_entry, UiText.dynamic("USB Exact PCM")),
+            summary,
+        )
     }
 
     @Test
@@ -84,19 +100,24 @@ class UsbHybridSettingsPresentationTest {
             channels = 2,
         )
 
-        assertTrue(
-            UsbHybridSettingsPresentation.entrySummary(facts, UsbHybridOutputMode.Dop)
-                .contains("ACTIVE · USB DoP · DoP DSD64"),
+        assertEquals(
+            UiText.res(
+                R.string.settings_usb_active_mode_format,
+                UiText.dynamic("USB DoP"),
+                UiText.dynamic("DoP DSD64"),
+            ),
+            UsbHybridSettingsPresentation.entrySummary(facts, UsbHybridOutputMode.Dop),
         )
-        assertTrue(UsbHybridSettingsPresentation.rateLabel(facts) == "DSD64")
+        assertEquals("DSD64", UsbHybridSettingsPresentation.rateLabel(facts))
     }
 
     @Test
     fun transportHealthDoesNotInventTelemetry() {
-        assertTrue(
+        assertEquals(
+            UiText.res(R.string.settings_usb_health_active),
             UsbHybridSettingsPresentation.transportHealthLabel(
                 UsbPlaybackSnapshot(activeMode = UsbPlaybackMode.USB_EXACT_PCM),
-            ) == "活动",
+            ),
         )
     }
 }

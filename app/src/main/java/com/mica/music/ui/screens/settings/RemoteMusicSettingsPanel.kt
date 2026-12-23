@@ -1,5 +1,7 @@
 package com.mica.music.ui.screens.settings
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mica.music.MicaApp
+import com.mica.music.R
 import com.mica.music.data.preferences.RemoteAutoSyncPreferences
 import com.mica.music.data.remote.RemoteAutoSyncScheduler
 import com.mica.music.data.remote.RemoteSourceInstance
@@ -70,7 +74,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
         loading = statuses.isEmpty()
         try {
             statuses = runCatchingNonCancellation { manager.statuses() }
-                .onFailure { transientMessage = it.remoteSettingsMessage("读取远程曲库失败") }
+                .onFailure { transientMessage = it.remoteSettingsMessage(context, R.string.settings_remote_load_failed) }
                 .getOrDefault(statuses)
         } finally {
             loading = false
@@ -96,7 +100,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                             "RemoteMusic",
                             "source-action failed sourceId=$sourceId type=${failure.javaClass.name} message=${failure.message.orEmpty()}",
                         )
-                        transientMessage = failure.remoteSettingsMessage("操作失败")
+                        transientMessage = failure.remoteSettingsMessage(context, R.string.settings_remote_action_failed)
                     }
             } finally {
                 busySourceId = null
@@ -104,15 +108,17 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
         }
     }
 
-    SettingsSectionTitle("远程曲库")
-    SettingsTipRow("远程来源与本地曲库分开同步；播放时只保存稳定曲目 ID，认证地址不会写入队列或曲库数据库。")
+    SettingsSectionTitle(stringResource(R.string.settings_detail_remote))
+    SettingsTipRow(stringResource(R.string.settings_remote_tip))
     SettingsToggleRow(
-        title = "自动同步",
-        subtitle = if (automaticSyncEnabled) {
-            "Navidrome / Emby / WebDAV 约每 6 小时检查一次；SMB 按目录浏览"
-        } else {
-            "不影响远端播放和手动同步"
-        },
+        title = stringResource(R.string.settings_remote_auto_sync),
+        subtitle = stringResource(
+            if (automaticSyncEnabled) {
+                R.string.settings_remote_auto_sync_on_desc
+            } else {
+                R.string.settings_remote_auto_sync_off_desc
+            },
+        ),
         checked = automaticSyncEnabled,
         onCheckedChange = { enabled ->
             automaticSyncEnabled = enabled
@@ -121,34 +127,34 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
     )
 
     SettingsActionRow(
-        title = "添加 Navidrome / OpenSubsonic",
-        subtitle = "默认请求原始音频，不主动转码",
+        title = stringResource(R.string.settings_remote_add_navidrome),
+        subtitle = stringResource(R.string.settings_remote_add_navidrome_desc),
         onClick = { addSourceType = RemoteSourceType.NAVIDROME },
         enabled = busySourceId == null,
     )
     SettingsActionRow(
-        title = "添加 Emby",
-        subtitle = "API Key 登录、最多同步 10000 首，原音直链播放",
+        title = stringResource(R.string.settings_remote_add_emby),
+        subtitle = stringResource(R.string.settings_remote_add_emby_desc),
         onClick = { addSourceType = RemoteSourceType.EMBY },
         enabled = busySourceId == null,
     )
     SettingsActionRow(
-        title = "添加 WebDAV",
-        subtitle = "递归枚举目录",
+        title = stringResource(R.string.settings_remote_add_webdav),
+        subtitle = stringResource(R.string.settings_remote_add_webdav_desc),
         onClick = { addSourceType = RemoteSourceType.WEBDAV },
         enabled = busySourceId == null,
     )
     SettingsActionRow(
-        title = "添加 SMB",
-        subtitle = "按目录浏览，不扫描整库；SMB2 / SMB3",
+        title = stringResource(R.string.settings_remote_add_smb),
+        subtitle = stringResource(R.string.settings_remote_add_smb_desc),
         onClick = { addSourceType = RemoteSourceType.SMB },
         enabled = busySourceId == null,
     )
 
     if (loading && statuses.isEmpty()) {
-        SettingsTipRow("正在读取远程来源…")
+        SettingsTipRow(stringResource(R.string.settings_remote_loading))
     } else if (statuses.isEmpty()) {
-        SettingsTipRow("尚未配置远程曲库。")
+        SettingsTipRow(stringResource(R.string.settings_remote_empty))
     } else {
         statuses.forEach { status ->
             val source = status.instance
@@ -159,42 +165,51 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             SettingsSectionTitle(source.displayName)
             SettingsActionRow(
                 title = source.displayName,
-                subtitle = buildSourceSubtitle(status),
+                subtitle = buildSourceSubtitle(context, status),
                 onClick = { editSource = source },
                 enabled = !busy,
             )
             SettingsToggleRow(
-                title = "启用",
-                subtitle = if (source.enabled) null else "保留上次同步的曲库快照",
+                title = stringResource(R.string.settings_remote_enable),
+                subtitle = if (source.enabled) null else stringResource(R.string.settings_remote_disabled_desc),
                 checked = source.enabled,
                 onCheckedChange = { enabled ->
                     runSourceAction(
                         sourceId = source.id,
-                        successMessage = if (enabled) "已启用 ${source.displayName}" else "已停用 ${source.displayName}",
+                        successMessage = context.getString(
+                            if (enabled) R.string.settings_remote_enabled_msg else R.string.settings_remote_disabled_msg,
+                            source.displayName,
+                        ),
                     ) {
                         manager.setEnabled(source.id, enabled)
                     }
                 },
             )
             SettingsActionRow(
-                title = "测试连接",
-                subtitle = if (actionBusy) "正在执行…" else connectionTestSubtitle(source.type),
+                title = stringResource(R.string.settings_remote_test_connection),
+                subtitle = if (actionBusy) {
+                    stringResource(R.string.settings_remote_running)
+                } else {
+                    stringResource(connectionTestSubtitleRes(source.type))
+                },
                 onClick = {
-                    runSourceAction(source.id, "${source.displayName} 连接正常") {
+                    runSourceAction(source.id, context.getString(R.string.settings_remote_connection_ok, source.displayName)) {
                         manager.testConnection(source.id)
                     }
                 },
                 enabled = source.enabled && !busy,
             )
             if (source.type == RemoteSourceType.SMB) SettingsActionRow(
-                title = "浏览文件夹", subtitle = "只读取当前层，不扫描整库",
-                onClick = { onBrowseSmb(source.id) }, enabled = source.enabled && !busy,
+                title = stringResource(R.string.settings_remote_browse_folders),
+                subtitle = stringResource(R.string.settings_remote_browse_folders_desc),
+                onClick = { onBrowseSmb(source.id) },
+                enabled = source.enabled && !busy,
             )
             if (source.type != RemoteSourceType.SMB) SettingsActionRow(
-                title = "同步曲库",
+                title = stringResource(R.string.settings_remote_sync_library),
                 subtitle = when {
-                    syncing -> syncStatus?.phase?.takeIf(String::isNotBlank) ?: "正在同步…"
-                    actionBusy -> "正在同步…"
+                    syncing -> syncStatus?.phase?.takeIf(String::isNotBlank) ?: stringResource(R.string.settings_remote_syncing)
+                    actionBusy -> stringResource(R.string.settings_remote_syncing)
                     syncStatus?.lastMessage != null -> syncStatus.lastMessage
                     else -> null
                 },
@@ -202,29 +217,35 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                     scope.launch {
                         runCatchingNonCancellation { manager.startManualSync(source.id) }
                             .onFailure { failure ->
-                                transientMessage = failure.remoteSettingsMessage("同步失败")
+                                transientMessage = failure.remoteSettingsMessage(context, R.string.settings_remote_sync_failed)
                             }
                     }
                 },
                 enabled = source.enabled && !busy,
             )
             if (source.type != RemoteSourceType.SMB && syncing) SettingsActionRow(
-                title = "停止同步",
-                subtitle = "立即中止当前扫描；已入库的歌曲会保留",
+                title = stringResource(R.string.settings_remote_stop_sync),
+                subtitle = stringResource(R.string.settings_remote_stop_sync_desc),
                 onClick = {
                     scope.launch { manager.cancelSync(source.id) }
                 },
                 enabled = !actionBusy,
             )
             SettingsActionRow(
-                title = "更新登录信息",
-                subtitle = if (source.type == RemoteSourceType.EMBY) "API Key 不会回显" else "密码不会回显",
+                title = stringResource(R.string.settings_remote_update_credentials),
+                subtitle = stringResource(
+                    if (source.type == RemoteSourceType.EMBY) {
+                        R.string.settings_remote_api_key_hidden
+                    } else {
+                        R.string.settings_remote_password_hidden
+                    },
+                ),
                 onClick = { credentialSource = source },
                 enabled = !busy,
             )
             SettingsActionRow(
-                title = "删除来源",
-                subtitle = "移除来源、已同步曲目与加密登录信息",
+                title = stringResource(R.string.settings_remote_delete_source),
+                subtitle = stringResource(R.string.settings_remote_delete_source_desc),
                 onClick = { deleteSource = source },
                 enabled = !actionBusy,
             )
@@ -238,12 +259,14 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
     addSourceType?.let { sourceType ->
         RemoteSourceDialog(
             sourceType = sourceType,
-            title = when (sourceType) {
-                RemoteSourceType.NAVIDROME -> "添加 Navidrome"
-                RemoteSourceType.WEBDAV -> "添加 WebDAV"
-                RemoteSourceType.SMB -> "添加 SMB"
-                RemoteSourceType.EMBY -> "添加 Emby"
-            },
+            title = stringResource(
+                when (sourceType) {
+                    RemoteSourceType.NAVIDROME -> R.string.settings_remote_dialog_add_navidrome
+                    RemoteSourceType.WEBDAV -> R.string.settings_remote_add_webdav
+                    RemoteSourceType.SMB -> R.string.settings_remote_add_smb
+                    RemoteSourceType.EMBY -> R.string.settings_remote_add_emby
+                },
+            ),
             initialName = when (sourceType) {
                 RemoteSourceType.NAVIDROME -> "Navidrome"
                 RemoteSourceType.WEBDAV -> "WebDAV"
@@ -252,7 +275,7 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             },
             initialEndpoint = "",
             includeCredentials = true,
-            confirmLabel = "添加",
+            confirmLabel = stringResource(R.string.settings_action_add),
             onDismiss = { addSourceType = null },
             onConfirm = { name, endpoint, username, password ->
                 if (busySourceId != null) return@RemoteSourceDialog
@@ -268,11 +291,18 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
                             }
                         }.onSuccess {
                             addSourceType = null
-                            transientMessage = if (it.type == RemoteSourceType.SMB) "已添加 ${it.displayName}，请到远程音乐 → 浏览 SMB 文件夹" else "已添加 ${it.displayName}"
+                            transientMessage = context.getString(
+                                if (it.type == RemoteSourceType.SMB) {
+                                    R.string.settings_remote_added_smb_msg
+                                } else {
+                                    R.string.settings_remote_added_msg
+                                },
+                                it.displayName,
+                            )
                             refreshRevision++
                             if (it.type == RemoteSourceType.SMB) onBrowseSmb(it.id)
                         }.onFailure {
-                            transientMessage = it.remoteSettingsMessage("添加失败")
+                            transientMessage = it.remoteSettingsMessage(context, R.string.settings_remote_add_failed)
                         }
                     } finally {
                         busySourceId = null
@@ -285,14 +315,14 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
     editSource?.let { source ->
         RemoteSourceDialog(
             sourceType = source.type,
-            title = "编辑来源",
+            title = stringResource(R.string.settings_remote_dialog_edit),
             initialName = source.displayName,
             initialEndpoint = source.endpoint,
             includeCredentials = false,
-            confirmLabel = "保存",
+            confirmLabel = stringResource(R.string.action_save),
             onDismiss = { editSource = null },
             onConfirm = { name, endpoint, _, _ ->
-                runSourceAction(source.id, "已保存 ${source.displayName}") {
+                runSourceAction(source.id, context.getString(R.string.settings_remote_saved_msg, source.displayName)) {
                     manager.updateSourceConfig(
                         sourceInstanceId = source.id,
                         displayName = name,
@@ -309,10 +339,16 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
         AlertDialog(
             onDismissRequest = { deleteSource = null },
             shape = RectangleShape,
-            title = { Text("删除远程来源", style = MicaTheme.typography.titleMd, color = MicaTheme.colors.textPrimary) },
+            title = {
+                Text(
+                    stringResource(R.string.settings_remote_dialog_delete_title),
+                    style = MicaTheme.typography.titleMd,
+                    color = MicaTheme.colors.textPrimary,
+                )
+            },
             text = {
                 Text(
-                    "将删除“${source.displayName}”及其已同步远端曲目和加密登录信息。队列或歌单中已保存的该来源歌曲 ID 不会被改写，但之后将无法解析播放，除非重新添加对应来源。",
+                    stringResource(R.string.settings_remote_dialog_delete_body, source.displayName),
                     style = MicaTheme.typography.bodyMd,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -320,14 +356,16 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        runSourceAction(source.id, "已删除 ${source.displayName}") {
+                        runSourceAction(source.id, context.getString(R.string.settings_remote_deleted_msg, source.displayName)) {
                             manager.deleteSource(source.id)
                             deleteSource = null
                         }
                     },
-                ) { Text("删除") }
+                ) { Text(stringResource(R.string.action_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleteSource = null }) { Text("取消") } },
+            dismissButton = {
+                TextButton(onClick = { deleteSource = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
         )
     }
     credentialSource?.let { source ->
@@ -337,7 +375,10 @@ internal fun RemoteMusicSettingsPanel(onBrowseSmb: (String) -> Unit = {}) {
             emby = source.type == RemoteSourceType.EMBY,
             onDismiss = { credentialSource = null },
             onConfirm = { username, password ->
-                runSourceAction(source.id, "${source.displayName} 登录信息已更新") {
+                runSourceAction(
+                    source.id,
+                    context.getString(R.string.settings_remote_credentials_updated, source.displayName),
+                ) {
                     when (source.type) {
                         RemoteSourceType.NAVIDROME -> manager.rotateNavidromeCredentials(source.id, username, password)
                         RemoteSourceType.WEBDAV -> manager.rotateWebDavCredentials(source.id, username, password)
@@ -385,7 +426,7 @@ private fun RemoteSourceDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("名称") },
+                    label = { Text(stringResource(R.string.settings_remote_field_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -393,51 +434,67 @@ private fun RemoteSourceDialog(
                     enabled = includeCredentials || sourceType != RemoteSourceType.SMB,
                     value = endpoint,
                     onValueChange = { endpoint = it },
-                    label = { Text("服务器地址") },
+                    label = { Text(stringResource(R.string.settings_remote_field_server)) },
                     placeholder = {
                         Text(
-                            when (sourceType) {
-                                RemoteSourceType.SMB -> "smb://nas.local/Music 或 smb://192.168.1.2/share/folder"
-                                RemoteSourceType.WEBDAV -> "https://server/dav/Music（建议填具体音乐子目录）"
-                                else -> "https://music.example 或 http://192.168.1.2:4533"
-                            },
+                            stringResource(
+                                when (sourceType) {
+                                    RemoteSourceType.SMB -> R.string.settings_remote_placeholder_smb
+                                    RemoteSourceType.WEBDAV -> R.string.settings_remote_placeholder_webdav
+                                    else -> R.string.settings_remote_placeholder_http
+                                },
+                            ),
                         )
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (includeCredentials && sourceType == RemoteSourceType.SMB) {
-                    SettingsToggleRow(title = "匿名访问", checked = anonymous, onCheckedChange = { anonymous = it })
+                    SettingsToggleRow(
+                        title = stringResource(R.string.settings_remote_anonymous),
+                        checked = anonymous,
+                        onCheckedChange = { anonymous = it },
+                    )
                 }
                 if (includeCredentials && !anonymous) {
                     if (sourceType != RemoteSourceType.EMBY) OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text("用户名") },
+                        label = { Text(stringResource(R.string.settings_remote_field_username)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text(if (sourceType == RemoteSourceType.EMBY) "API Key" else "密码") },
+                        label = {
+                            Text(
+                                if (sourceType == RemoteSourceType.EMBY) {
+                                    "API Key"
+                                } else {
+                                    stringResource(R.string.settings_remote_field_password)
+                                },
+                            )
+                        },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Text(
-                    text = if (sourceType == RemoteSourceType.SMB) {
-                        "SMB 地址为 smb://主机/共享[/目录]；支持匿名或 DOMAIN\\user 登录。更换地址请添加新连接，旧歌单会保留原来源。"
-                    } else {
-                        "地址必须包含 http:// 或 https://，且不能在 URL 中嵌入用户名、密码或 token。"
-                    },
+                    text = stringResource(
+                        if (sourceType == RemoteSourceType.SMB) {
+                            R.string.settings_remote_hint_smb
+                        } else {
+                            R.string.settings_remote_hint_http
+                        },
+                    ),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textTertiary,
                 )
                 if (sourceType != RemoteSourceType.SMB && endpoint.trim().startsWith("http://", ignoreCase = true)) {
                     Text(
-                        text = "HTTP 不加密：登录参数和音频可能被同一网络中的设备看到或篡改。仅在可信局域网中使用；公网连接建议使用 HTTPS。",
+                        text = stringResource(R.string.settings_remote_http_warning),
                         style = MicaTheme.typography.caption,
                         color = MicaTheme.colors.textTertiary,
                     )
@@ -450,7 +507,7 @@ private fun RemoteSourceDialog(
                 onClick = { onConfirm(name, endpoint, if (anonymous) "" else username, if (anonymous) "" else password) },
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -468,10 +525,20 @@ private fun RemoteCredentialDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RectangleShape,
-        title = { Text("更新登录信息", style = MicaTheme.typography.titleMd, color = MicaTheme.colors.textPrimary) },
+        title = {
+            Text(
+                stringResource(R.string.settings_remote_update_credentials),
+                style = MicaTheme.typography.titleMd,
+                color = MicaTheme.colors.textPrimary,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(HifiSpacing.md)) {
-                if (smb) SettingsToggleRow(title = "匿名访问", checked = anonymous, onCheckedChange = { anonymous = it })
+                if (smb) SettingsToggleRow(
+                    title = stringResource(R.string.settings_remote_anonymous),
+                    checked = anonymous,
+                    onCheckedChange = { anonymous = it },
+                )
                 Text(
                     text = sourceName,
                     style = MicaTheme.typography.caption,
@@ -481,7 +548,7 @@ private fun RemoteCredentialDialog(
                     enabled = !anonymous,
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("用户名") },
+                    label = { Text(stringResource(R.string.settings_remote_field_username)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -489,7 +556,17 @@ private fun RemoteCredentialDialog(
                     enabled = !anonymous,
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(if (emby) "新 API Key" else "新密码") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (emby) {
+                                    R.string.settings_remote_field_new_api_key
+                                } else {
+                                    R.string.settings_remote_field_new_password
+                                },
+                            ),
+                        )
+                    },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -501,20 +578,21 @@ private fun RemoteCredentialDialog(
                 enabled = (smb && anonymous) || (emby && password.isNotBlank()) ||
                     (username.isNotBlank() && (smb || password.isNotBlank())),
                 onClick = { onConfirm(if (anonymous) "" else username, if (anonymous) "" else password) },
-            ) { Text("保存") }
+            ) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
-private fun connectionTestSubtitle(type: RemoteSourceType): String = when (type) {
-    RemoteSourceType.NAVIDROME -> "发送一次 Subsonic ping，不修改曲库"
-    RemoteSourceType.WEBDAV -> "发送一次 PROPFIND Depth 0，不修改曲库"
-    RemoteSourceType.SMB -> "检查共享与目录访问权限，不枚举文件"
-    RemoteSourceType.EMBY -> "使用 API Key 读取一条 Audio，验证曲库权限"
+@StringRes
+private fun connectionTestSubtitleRes(type: RemoteSourceType): Int = when (type) {
+    RemoteSourceType.NAVIDROME -> R.string.settings_remote_test_navidrome
+    RemoteSourceType.WEBDAV -> R.string.settings_remote_test_webdav
+    RemoteSourceType.SMB -> R.string.settings_remote_test_smb
+    RemoteSourceType.EMBY -> R.string.settings_remote_test_emby
 }
 
-private fun buildSourceSubtitle(status: RemoteSourceStatus): String {
+private fun buildSourceSubtitle(context: Context, status: RemoteSourceStatus): String {
     val source = status.instance
     val typeLabel = when (source.type) {
         RemoteSourceType.NAVIDROME -> "Navidrome / OpenSubsonic"
@@ -523,13 +601,19 @@ private fun buildSourceSubtitle(status: RemoteSourceStatus): String {
         RemoteSourceType.EMBY -> "Emby"
     }
     val syncLabel = if (status.authorizationRequired) {
-        "请更新登录信息以重新授权"
+        context.getString(R.string.settings_remote_reauth_required)
     } else if (status.lastSyncAtMs > 0L) {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(status.lastSyncAtMs))
     } else {
-        "尚未同步"
+        context.getString(R.string.settings_remote_never_synced)
     }
-    return "$typeLabel · ${status.trackCount} 首 · $syncLabel\n${source.endpoint}"
+    return context.getString(
+        R.string.settings_remote_source_subtitle,
+        typeLabel,
+        status.trackCount,
+        syncLabel,
+        source.endpoint,
+    )
 }
 
 internal inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
@@ -541,9 +625,9 @@ internal inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
         Result.failure(t)
     }
 
-private fun Throwable.remoteSettingsMessage(prefix: String): String {
+private fun Throwable.remoteSettingsMessage(context: Context, @StringRes prefixRes: Int): String {
     val detail = message?.takeIf(String::isNotBlank) ?: javaClass.simpleName
-    return "$prefix：$detail"
+    return context.getString(R.string.settings_remote_error_format, context.getString(prefixRes), detail)
 }
 
 private const val NEW_SOURCE_BUSY_ID = "__new_remote_source__"

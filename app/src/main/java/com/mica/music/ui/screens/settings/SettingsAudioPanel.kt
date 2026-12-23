@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.ReplayGainMode
@@ -49,11 +51,11 @@ internal fun AudioSettingsPanel(
         onDispose(unregister)
     }
 
-    SettingsSectionTitle("音频标准化")
+    SettingsSectionTitle(stringResource(R.string.settings_audio_section_normalization))
     SettingsChoiceRow(
         title = "ReplayGain",
         modifier = settingsSearchAnchor("audio.replaygain"),
-        subtitle = "优先文件标签；缺失时使用 Mica 响度分析",
+        subtitle = stringResource(R.string.settings_audio_replaygain_desc),
         choices = ReplayGainChoices,
         selectedValue = replayGainMode.ordinal,
         onSelect = { ordinal ->
@@ -62,17 +64,40 @@ internal fun AudioSettingsPanel(
         },
     )
     SettingsActionRow(
-        title = if (loudnessScan.running) "正在扫描曲库响度" else "扫描曲库响度",
+        title = stringResource(
+            if (loudnessScan.running) {
+                R.string.settings_audio_loudness_scanning
+            } else {
+                R.string.settings_audio_loudness_scan
+            },
+        ),
         modifier = settingsSearchAnchor("audio.loudness-scan"),
         subtitle = when {
-            loudnessScan.running -> buildString {
-                append(loudnessScan.progressLabel)
-                if (loudnessScan.currentTitle.isNotBlank()) append(" · ${loudnessScan.currentTitle}")
-                append(" · 成功 ${loudnessScan.succeeded} · 跳过 ${loudnessScan.skipped} · 失败 ${loudnessScan.failed}")
+            loudnessScan.running -> if (loudnessScan.currentTitle.isNotBlank()) {
+                stringResource(
+                    R.string.settings_audio_loudness_running_stats_with_title,
+                    loudnessScan.progressLabel,
+                    loudnessScan.currentTitle,
+                    loudnessScan.succeeded,
+                    loudnessScan.skipped,
+                    loudnessScan.failed,
+                )
+            } else {
+                stringResource(
+                    R.string.settings_audio_loudness_running_stats,
+                    loudnessScan.progressLabel,
+                    loudnessScan.succeeded,
+                    loudnessScan.skipped,
+                    loudnessScan.failed,
+                )
             }
-            loudnessScan.total > 0 ->
-                "上次：成功 ${loudnessScan.succeeded} · 跳过 ${loudnessScan.skipped} · 失败 ${loudnessScan.failed}；文件未变的结果会复用"
-            else -> "分析整套曲库；文件未变且已有结果的歌曲会跳过，PCM 不落盘"
+            loudnessScan.total > 0 -> stringResource(
+                R.string.settings_audio_loudness_last_stats,
+                loudnessScan.succeeded,
+                loudnessScan.skipped,
+                loudnessScan.failed,
+            )
+            else -> stringResource(R.string.settings_audio_loudness_idle_desc)
         },
         onClick = {
             if (!loudnessScan.running) {
@@ -81,11 +106,11 @@ internal fun AudioSettingsPanel(
         },
     )
 
-    SettingsSectionTitle("声道处理")
+    SettingsSectionTitle(stringResource(R.string.settings_audio_section_channel))
     SettingsSliderRow(
-        title = "左右声道平衡",
+        title = stringResource(R.string.settings_audio_channel_balance),
         modifier = settingsSearchAnchor("audio.channel-balance"),
-        subtitle = "仅 Shared PCM 生效",
+        subtitle = stringResource(R.string.settings_audio_channel_balance_desc),
         value = channelBalancePercent,
         valueRange = ChannelBalancePreferences.MIN_PERCENT..ChannelBalancePreferences.MAX_PERCENT,
         suffix = "%",
@@ -95,33 +120,33 @@ internal fun AudioSettingsPanel(
         },
     )
     SettingsNavigationRow(
-        title = "音效实验室",
+        title = stringResource(R.string.sound_fx_title),
         modifier = settingsSearchAnchor("audio.sound-fx"),
-        subtitle = "立体声宽度、音色、混响与 360° 环绕",
+        subtitle = stringResource(R.string.settings_audio_sound_fx_desc),
         onClick = onOpenSoundFx,
     )
 
-    SettingsSectionTitle("播放行为")
+    SettingsSectionTitle(stringResource(R.string.settings_audio_section_playback))
     SettingsToggleRow(
-        title = "启动时自动播放",
+        title = stringResource(R.string.settings_audio_auto_play_launch),
         modifier = settingsSearchAnchor("audio.auto-play-on-launch"),
-        subtitle = "打开应用后从上次队列继续播放；回到前台不会再触发",
+        subtitle = stringResource(R.string.settings_audio_auto_play_launch_desc),
         checked = uiSettings.autoPlayOnLaunch,
         onCheckedChange = uiSettings::updateAutoPlayOnLaunch,
     )
     SettingsToggleRow(
-        title = "独占音频焦点",
+        title = stringResource(R.string.settings_audio_focus),
         modifier = settingsSearchAnchor("audio.focus"),
-        subtitle = "开启时播放会让其他应用暂停；关闭后允许与其他应用一起播放",
+        subtitle = stringResource(R.string.settings_audio_focus_desc),
         checked = uiSettings.audioFocusEnabled,
         onCheckedChange = { uiSettings.updateAudioFocusEnabled(it) },
     )
 
-    SettingsSectionTitle("USB 输出")
+    SettingsSectionTitle(stringResource(R.string.settings_audio_section_usb))
     SettingsNavigationRow(
-        title = "USB 独占输出",
+        title = stringResource(R.string.settings_detail_usb),
         modifier = settingsSearchAnchor("audio.usb-exclusive"),
-        subtitle = UsbHybridSettingsPresentation.entrySummary(usbFacts, usbMode),
+        subtitle = UsbHybridSettingsPresentation.entrySummary(usbFacts, usbMode).asString(),
         onClick = onOpenUsbExclusive,
     )
 }

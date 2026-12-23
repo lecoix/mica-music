@@ -424,6 +424,56 @@
 | `settings_color_filled_title` / `settings_ext_lyrics_unfilled_title` | 已填充歌词颜色 / 未填充歌词颜色 | Filled Lyrics Color / Unfilled Lyrics Color | 逐字填充配色 |
 | `settings_ext_lyrics_shadow` / `glow` | 外部歌词阴影强度 / 外部歌词发光强度 | External Lyrics Shadow / External Lyrics Glow | 外部歌词文字特效 |
 
+## 批 7b 新增术语（音频 / USB 独占 / 曲库 / 远程曲库 / 诊断与高级设置）
+
+### 音频与响度（`SettingsAudioPanel`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_audio_section_normalization` | 音量标准化 | Audio Normalization | ReplayGain 与响度扫描分组 |
+| `settings_audio_loudness_scan` / `scanning` | 扫描曲库响度 / 正在扫描曲库响度 | Scan Library Loudness / Scanning Library Loudness | 全曲库响度分析动作 |
+| `settings_audio_channel_balance` | 左右声道平衡 | Left / Right Channel Balance | 仅共享 PCM 生效 |
+| `settings_audio_auto_play_launch` | 启动时自动播放 | Auto-Play on Launch | 冷启动恢复队列播放 |
+| `settings_audio_focus` | 独占音频焦点 | Exclusive Audio Focus | 开关与其他应用同时播放 |
+
+### USB 独占与音量控制（`SettingsUsbHybridPanel` / `UsbHybridSettingsPresentation`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_usb_section_dac` / `mode` / `strategy` | DAC 与当前输出 / 输出模式 / USB 输出策略 | DAC & Current Output / Output Mode / USB Output Policy | USB 独占核心分区 |
+| `settings_usb_mode_off` / `native_dsd` | 关闭 USB 独占 / USB Native DSD（实验） | USB Exclusive Off / USB Native DSD (Experimental) | 输出模式标签 |
+| `settings_usb_vol_auto` / `dac` / `digital` / `raw` | 自动 / DAC 硬件音量 / 数字音量 / 原始数字电平 | Auto / DAC Hardware Volume / Digital Volume / Raw Digital Level | USB 独占音量控制策略 |
+| `settings_usb_dsd_gain` | DSD 增益补偿 | DSD Gain Compensation | -12 到 +6 dB 硬件音量补偿 |
+| `settings_usb_smooth_handoff` | 硬件音量平滑接管 | Smooth Hardware Volume Handoff | 首次接管减少音量跳变 |
+| `settings_usb_section_facts` / `transport` | 独占事实 / 传输状态 | Exclusive Facts / Transport Status | usbfs/signalExact 与实时遥测 |
+| `settings_usb_action_retry` / `export` / `import_quirk` | 授权并重试 / 导出 USB 诊断 / 导入 DAC 兼容配置 | Authorize & Retry / Export USB Diagnostics / Import DAC Quirk Config | 维护与诊断动作 |
+
+### 曲库、文件夹、排除目录与艺人拆分（`SettingsLibraryPanel` 及 3 个弹窗）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_library_remote_sidebar` | 在侧边栏显示远程曲库 | Show Remote Library in Drawer | 侧边栏入口开关 |
+| `settings_library_folders` / `rescan` / `scan_system` | 曲库文件夹 / 重新扫描曲库 / 扫描系统媒体库 | Library Folders / Rescan Library / Scan System Music Library | SAF 多文件夹直扫与 MediaStore |
+| `settings_library_excluded` | 排除文件夹 | Excluded Folders | 忽略扫描的目录列表 |
+| `settings_library_min_duration` | 最小曲目时长 | Minimum Track Duration | 过滤铃声与短提示音 |
+| `settings_library_deep_probe` | 深度音频与封面分析 | Deep Audio & Cover Analysis | 高精度探测开关 |
+| `settings_library_artist_split` | 艺人拆分 | Artist Splitting | 分隔符与白名单规则 |
+
+### 远程曲库（`RemoteMusicSettingsPanel`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_remote_auto_sync` | 自动同步 | Auto Sync | Navidrome/Emby/WebDAV 定时同步 |
+| `settings_remote_test_connection` / `browse_folders` / `sync_library` / `stop_sync` | 测试连接 / 浏览文件夹 / 同步曲库 / 停止同步 | Test Connection / Browse Folders / Sync Library / Stop Sync | 远程音源操作 |
+| `settings_remote_update_credentials` / `delete_source` | 更新凭据 / 删除音源 | Update Credentials / Delete Source | 加密凭据与音源清理 |
+| `settings_remote_anonymous` | 匿名访问 | Anonymous Access | SMB/WebDAV 匿名模式 |
+
+### 诊断与高级设置（`SettingsAdvancedPanel`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_diag_offload` | 硬件音频卸载（Offload） | Hardware Audio Offload | 系统 DSP 省电播放 |
+| `settings_diag_detailed_master` | 启用详细诊断日志 | Enable Detailed Diagnostics | 分域日志总开关 |
+| `settings_diag_domain_playback` / `audio` / `usb` / `ui` | 播放与媒体会话 / 音频链路 / USB 与设备 / 界面与渲染 | Playback & Media Session / Audio Pipeline / USB & Devices / UI & Rendering | 诊断日志域 |
+| `settings_diag_spatial_audio` | 系统空间音频 | System Spatial Audio | Spatializer 与头部追踪诊断 |
+| `settings_diag_app_settings` | 系统权限与应用信息 | System Permissions & App Info | 跳转系统应用设置页 |
+
+
 
 
 

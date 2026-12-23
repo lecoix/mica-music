@@ -1,5 +1,5 @@
 # Auto-generated hardcoded Chinese literal baseline (path=count)
-# Total files: 41, Total literals: 890
+# Total files: 32, Total literals: 619
 com/mica/music/ExternalAudioOpen.kt=2
 com/mica/music/data/AppFontImporter.kt=7
 com/mica/music/data/AppHiResBadgeImporter.kt=5
@@ -30,14 +30,5 @@ com/mica/music/data/scanner/MediaStoreScanner.kt=5
 com/mica/music/data/scanner/MetadataProbe.kt=31
 com/mica/music/data/scanner/VideoCoverMatcher.kt=1
 com/mica/music/data/update/AppUpdate.kt=1
-com/mica/music/ui/screens/settings/ArtistSplitSettingsDialog.kt=7
-com/mica/music/ui/screens/settings/RemoteMusicSettingsPanel.kt=80
-com/mica/music/ui/screens/settings/SettingsAdvancedPanel.kt=25
-com/mica/music/ui/screens/settings/SettingsAudioPanel.kt=19
-com/mica/music/ui/screens/settings/SettingsExcludedDirectoriesDialog.kt=9
-com/mica/music/ui/screens/settings/SettingsLibraryFoldersDialog.kt=15
-com/mica/music/ui/screens/settings/SettingsLibraryPanel.kt=29
 com/mica/music/ui/screens/settings/SettingsSearchIndex.kt=444
-com/mica/music/ui/screens/settings/SettingsUsbHybridPanel.kt=53
-com/mica/music/ui/screens/settings/UsbHybridSettingsPresentation.kt=34
 com/mica/music/util/AudioEnvironmentDiagnostics.kt=3

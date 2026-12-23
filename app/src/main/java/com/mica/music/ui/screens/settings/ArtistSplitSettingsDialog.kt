@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.ArtistSeparator
 import com.mica.music.data.ArtistSplitConfig
 import com.mica.music.ui.theme.HifiSpacing
@@ -46,7 +47,7 @@ internal fun ArtistSplitSettingsDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "艺术家分割",
+                text = stringResource(R.string.settings_library_artist_split),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -59,7 +60,7 @@ internal fun ArtistSplitSettingsDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "分隔符",
+                    text = stringResource(R.string.settings_artist_split_separators),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
@@ -82,20 +83,20 @@ internal fun ArtistSplitSettingsDialog(
                     }
                 }
                 Text(
-                    text = "白名单（每行一个完整艺术家字段，忽略大小写）",
+                    text = stringResource(R.string.settings_artist_split_whitelist_label),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
                 OutlinedTextField(
                     value = whitelistText,
                     onValueChange = { whitelistText = it },
-                    placeholder = { Text("例如：AC/DC") },
+                    placeholder = { Text(stringResource(R.string.settings_artist_split_whitelist_placeholder)) },
                     minLines = 3,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "设置立即作用于分组、搜索、排序和显示；不会修改音频文件。",
+                    text = stringResource(R.string.settings_artist_split_hint),
                     style = MicaTheme.typography.caption,
                     color = MicaTheme.colors.textTertiary,
                 )
@@ -116,12 +117,12 @@ internal fun ArtistSplitSettingsDialog(
                     )
                 },
             ) {
-                Text("保存")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
