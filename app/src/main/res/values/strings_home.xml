@@ -158,6 +158,6 @@
     <string name="smb_add_to_playlist_title">Add to Playlist</string>
     <string name="smb_new_playlist_name_label">New playlist name</string>
     <string name="smb_add_folder_dialog_title">Add Current Folder to Library</string>
-    <string name="smb_add_folder_dialog_desc">Mica reads track tags in this folder only. Turn on “Include subfolders” to scan them too. Mica won’t scan other folders on the share or automatically fetch lyrics or online artwork. If the scan is incomplete, your library stays unchanged.</string>
+    <string name="smb_add_folder_dialog_desc">Mica reads track tags in this folder only. Turn on “Include subfolders” to scan them too. Mica skips other folders on the share and does not automatically fetch lyrics or online artwork. If the scan is incomplete, your library stays unchanged.</string>
     <string name="smb_include_subfolders">Include subfolders</string>
 </resources>

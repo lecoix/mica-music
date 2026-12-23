@@ -363,7 +363,7 @@
     <string name="settings_usb_strategy">USB Output Policy</string>
     <string name="settings_usb_tip_single_dac">Only one USB Audio output device is auto-selected at a time; when multiple DACs are detected, Mica will not guess—keep only the target device connected.</string>
     <string name="settings_usb_tip_explicit_dsd">DoP and Native DSD must be selected explicitly. If any mode fails, playback stops instead of falling back to another output.</string>
-    <string name="settings_usb_tip_bypass">USB Exclusive bypasses ReplayGain, EQ, speed adjustments and resampling. PCM can use digital volume. For DSD, use your DAC’s volume control.</string>
+    <string name="settings_usb_tip_bypass">USB Exclusive bypasses ReplayGain, EQ, speed adjustments and resampling. PCM can use digital volume. For DSD, use the volume control on your DAC.</string>
     <string name="settings_usb_section_volume">Volume</string>
     <string name="settings_usb_volume_control">Volume Control</string>
     <string name="settings_usb_vol_auto">Auto</string>
@@ -489,8 +489,8 @@
     <string name="settings_remote_stop_sync">Stop Sync</string>
     <string name="settings_remote_stop_sync_desc">Stops the current scan immediately; tracks already added are kept</string>
     <string name="settings_remote_update_credentials">Update Credentials</string>
-    <string name="settings_remote_api_key_hidden">Your saved API key won’t be shown.</string>
-    <string name="settings_remote_password_hidden">Your saved password won’t be shown.</string>
+    <string name="settings_remote_api_key_hidden">Your saved API key stays hidden.</string>
+    <string name="settings_remote_password_hidden">Your saved password stays hidden.</string>
     <string name="settings_remote_delete_source">Delete Source</string>
     <string name="settings_remote_delete_source_desc">Removes the source, synced tracks, and encrypted credentials</string>
     <string name="settings_remote_dialog_add_navidrome">Add Navidrome</string>

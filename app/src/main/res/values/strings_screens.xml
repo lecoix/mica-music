@@ -88,7 +88,7 @@
     <string name="letter_lyrics_sheet_number">Sheet %1$d</string>
     <string name="lyrics_empty">No lyrics</string>
     <string name="cd_enter_cover_flow_immersive">Enter Cover Flow immersive mode</string>
-    <string name="sleep_timer_set_extend_toast">Timer set for %1$s. When time’s up, Mica will let the track finish before pausing.</string>
+    <string name="sleep_timer_set_extend_toast">Timer set for %1$s. When the timer ends, Mica will let the track finish before pausing.</string>
     <string name="sleep_timer_set_toast">Playback will stop in %1$s.</string>
     <string name="sleep_timer_ended_toast">Playback paused</string>
 
@@ -207,7 +207,7 @@
     <string name="tutorial_menu_result">More playback tools right in the cover menu</string>
     <string name="tutorial_folders_title">Swipe sideways to change folder depth</string>
     <string name="tutorial_folders_instruction">In Hierarchical view, swipe left or right on the folder overview to switch levels.</string>
-    <string name="tutorial_folders_detail">This works when there’s more than one folder level.</string>
+    <string name="tutorial_folders_detail">This works when folders have more than one level.</string>
     <string name="tutorial_folders_result">Explore folder levels in Hierarchical view</string>
     <string name="tutorial_sort_title">Reorder tracks, then lock</string>
     <string name="tutorial_sort_instruction">Choose “Custom”, then drag handles to reorder tracks.</string>

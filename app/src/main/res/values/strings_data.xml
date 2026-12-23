@@ -273,7 +273,7 @@
     <string name="remote_sync_complete_dir_limit_incomplete">%1$s imported %2$s. Folder limit reached. Missing metadata for %3$d. Set the URL to a music subfolder.</string>
     <string name="remote_sync_complete_incomplete">%1$s imported %2$s. Missing metadata for %3$d. Sync again later.</string>
     <string name="remote_sync_complete_dir_limit">%1$s synced %2$s. Scan limit reached. Set the URL to a music subfolder.</string>
-    <string name="remote_sync_interrupted">Imported %1$s. Couldn’t finish fetching metadata. %2$s</string>
+    <string name="remote_sync_interrupted">Imported %1$s. Metadata retrieval was interrupted. %2$s</string>
     <string name="remote_sync_failed">Sync failed: %1$s</string>
     <string name="smb_error_auth">Sign-in failed. Check credentials or anonymous access permissions.</string>
     <string name="smb_error_stale">Connection settings changed. Please refresh.</string>

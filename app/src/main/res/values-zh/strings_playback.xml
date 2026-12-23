@@ -61,7 +61,7 @@
     <string name="playback_error_usb_output_inline">USB 音频输出异常</string>
     <string name="playback_error_usb_output_snackbar">USB 音频输出异常，请重新连接设备或重试</string>
     <string name="playback_error_network_inline">网络不可用或连接超时</string>
-    <string name="playback_error_network_snackbar">网络不可用，请检查连接</string>
+    <string name="playback_error_network_snackbar">无网络，请检查连接</string>
 
     <!-- Playback runtime messages -->
     <string name="playback_msg_service_connect_failed">无法连接播放服务，请稍后重试</string>

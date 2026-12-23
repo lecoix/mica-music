@@ -315,7 +315,7 @@
 | `letter_lyrics_sheet_number` | `第 %1$d 页` | `Sheet %1$d` | 信纸页码标签 |
 | `cd_enter_cover_flow_immersive` | 进入 Cover Flow 沉浸模式 | Enter Cover Flow immersive mode | 横屏封面流入口无障碍标签 |
 | `sleep_timer_set_toast` | `%1$s后将停止播放` | `Playback will stop in %1$s.` | 睡眠定时生效提示 |
-| `sleep_timer_set_extend_toast` | `%1$s后播完当前曲停止播放` | `Timer set for %1$s. When time’s up, Mica will let the track finish before pausing.` | 延长到当前曲结束提示 |
+| `sleep_timer_set_extend_toast` | `%1$s后播完当前曲停止播放` | `Timer set for %1$s. When the timer ends, Mica will let the track finish before pausing.` | 延长到当前曲结束提示 |
 | `sleep_timer_ended_toast` | 播放已暂停 | Playback paused | 睡眠定时状态反馈 |
 | `custom_player_restore` | 恢复 | Restore | 自定义播放页布局恢复默认 |
 | `custom_player_cover_tap` / `swipe_skip` / `cover_shadow` | 点击封面 / 滑动切歌 / 封面阴影 | Tap Cover / Swipe to Skip / Cover Shadow | 自定义面板封面选项 |

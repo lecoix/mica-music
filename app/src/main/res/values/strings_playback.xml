@@ -12,8 +12,8 @@
     <string name="song_delete_file_and_lib_playlist_queued">Deleted from device; playlist references will be cleaned up shortly</string>
     <string name="song_delete_file_only_playlist_queued">Deleted from device; playlist references will be cleaned up shortly (library updates on next scan)</string>
     <string name="song_delete_lib_only_playlist_queued">Removed from library; playlist references will be cleaned up shortly (unable to delete file)</string>
-    <string name="song_delete_file_and_lib_playlist_failed">Track deleted. Some playlists couldn’t be updated.</string>
-    <string name="song_delete_file_only_playlist_failed">Track deleted. Some playlists couldn’t be updated. Your library will refresh on the next scan.</string>
+    <string name="song_delete_file_and_lib_playlist_failed">Track deleted. Some playlists could not be updated.</string>
+    <string name="song_delete_file_only_playlist_failed">Track deleted. Some playlists could not be updated. Your library will refresh on the next scan.</string>
     <string name="song_delete_lib_only_playlist_failed">Removed from library, but some playlist references could not be cleaned up (unable to delete file)</string>
     <string name="song_delete_file_and_lib">Deleted from device</string>
     <string name="song_delete_file_only">Deleted from device (library updates on next scan)</string>
@@ -90,7 +90,7 @@
     <!-- Loudness scan -->
     <string name="loudness_error_song_changed">Track changed or library refreshed; loudness result not saved</string>
     <string name="loudness_error_library_only">Loudness analysis is only supported for library tracks</string>
-    <string name="loudness_error_dsf_only">For DSD audio, loudness analysis supports DSF files only. DFF/DSDIFF isn’t supported.</string>
+    <string name="loudness_error_dsf_only">For DSD audio, loudness analysis supports DSF files only. DFF/DSDIFF is not supported.</string>
     <string name="loudness_error_insufficient_audio">Not enough valid audio to calculate loudness</string>
 
     <!-- Playback capability diagnostics -->
