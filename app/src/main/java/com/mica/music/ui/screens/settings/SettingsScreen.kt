@@ -43,9 +43,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.AppUiSettings
 import com.mica.music.usb.UsbHybridDiagnosticsPort
 import com.mica.music.audiofx.loudness.LoudnessScanPort
@@ -195,7 +197,10 @@ fun SettingsScreen(
                     val applied = uiSettings.applyPendingCustomWallpaper(crop, pendingPath)
                     Toast.makeText(
                         context,
-                        if (applied) "已应用自定义壁纸" else "壁纸应用失败",
+                        context.getString(
+                            if (applied) R.string.settings_wallpaper_applied
+                            else R.string.settings_wallpaper_apply_failed,
+                        ),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -233,7 +238,7 @@ fun SettingsScreen(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
@@ -246,7 +251,7 @@ fun SettingsScreen(
                         .focusRequester(settingsSearchFocusRequester),
                     placeholder = {
                         Text(
-                            text = "搜索设置项，例如 ReplayGain、字体、歌词",
+                            text = stringResource(R.string.settings_search_placeholder),
                             style = MicaTheme.typography.bodyMd,
                             color = MicaTheme.colors.textTertiary,
                         )
@@ -270,7 +275,7 @@ fun SettingsScreen(
                             IconButton(onClick = { settingsSearchQuery = "" }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "清除",
+                                    contentDescription = stringResource(R.string.cd_clear),
                                     tint = MicaTheme.colors.textSecondary,
                                 )
                             }
@@ -281,7 +286,7 @@ fun SettingsScreen(
                 )
             } else {
                 Text(
-                    text = detailPage?.title ?: settingsScreenTitle(selectedCategory),
+                    text = stringResource(detailPage?.titleRes ?: settingsScreenTitleRes(selectedCategory)),
                     style = MicaTheme.typography.bodyLg,
                     color = MicaTheme.colors.textPrimary,
                     modifier = Modifier.weight(1f),
@@ -293,7 +298,7 @@ fun SettingsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Search,
-                            contentDescription = "搜索设置",
+                            contentDescription = stringResource(R.string.settings_search_cd),
                             tint = MicaTheme.colors.textPrimary,
                         )
                     }
@@ -315,7 +320,11 @@ fun SettingsScreen(
                         !opensWholePage && !searchFocus.present
                     ) {
                         SettingsTipRow(
-                            "${searchEntry.title}：${searchEntry.availability ?: "当前条件下不可用"}",
+                            stringResource(
+                                R.string.settings_search_unavailable_format,
+                                searchEntry.title,
+                                searchEntry.availability ?: stringResource(R.string.settings_search_unavailable_fallback),
+                            ),
                         )
                     }
                     if (selectedCategory == null) {

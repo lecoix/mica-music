@@ -35,11 +35,13 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mica.music.R
 import com.mica.music.data.CustomWallpaperCrop
 import com.mica.music.ui.theme.CustomWallpaperImageState
 import com.mica.music.ui.theme.HifiSpacing
@@ -88,15 +90,15 @@ internal fun CustomWallpaperCropDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("取消", color = Color.White)
+                    Text(stringResource(R.string.action_cancel), color = Color.White)
                 }
                 Text(
-                    text = "调整壁纸裁切",
+                    text = stringResource(R.string.settings_wallpaper_crop_title),
                     style = MicaTheme.typography.bodyLg,
                     color = Color.White,
                 )
                 TextButton(onClick = { onConfirm(crop.clamped()) }) {
-                    Text("应用", color = MicaTheme.colors.accent)
+                    Text(stringResource(R.string.settings_action_apply), color = MicaTheme.colors.accent)
                 }
             }
 
@@ -119,6 +121,7 @@ internal fun CustomWallpaperCropDialog(
                         .align(Alignment.Center)
                         .clip(RectangleShape),
                 ) {
+                    val cropPreviewCd = stringResource(R.string.settings_wallpaper_crop_preview_cd)
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -142,7 +145,7 @@ internal fun CustomWallpaperCropDialog(
                                 }
                             }
                             .then(if (blurDp > 0) Modifier.blur(blurDp.dp) else Modifier)
-                            .semantics { contentDescription = "壁纸裁切预览，可拖动和双指缩放" },
+                            .semantics { contentDescription = cropPreviewCd },
                     ) {
                         clipRect(0f, 0f, size.width, size.height) {
                             image?.let { loadedImage ->
@@ -175,10 +178,10 @@ internal fun CustomWallpaperCropDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(onClick = { crop = CustomWallpaperCrop.Default }) {
-                    Text("重置", color = Color.White)
+                    Text(stringResource(R.string.action_reset), color = Color.White)
                 }
                 Text(
-                    text = "拖动移动，双指缩放",
+                    text = stringResource(R.string.settings_wallpaper_crop_hint),
                     style = MicaTheme.typography.caption,
                     color = Color.White.copy(alpha = 0.70f),
                 )

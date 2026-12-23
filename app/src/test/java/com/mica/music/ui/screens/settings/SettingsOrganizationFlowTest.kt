@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.mica.music.R
 import com.mica.music.audiofx.loudness.LoudnessScanPort
 import com.mica.music.audiofx.loudness.LoudnessScanState
 import com.mica.music.data.AppUiSettings
@@ -80,35 +81,40 @@ class SettingsOrganizationFlowTest {
     }
 
     private fun search(query: String, result: String) {
-        compose.onNodeWithContentDescription("搜索设置").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.settings_search_cd)).performClick()
         compose.onNode(hasSetTextAction()).performTextInput(query)
         compose.onNode(hasText(result) and !hasSetTextAction()).performScrollTo().performClick()
         compose.waitForIdle()
     }
 
-    private fun back() { compose.onNodeWithContentDescription("返回").performClick() }
+    private fun back() { compose.onNodeWithContentDescription(compose.activity.getString(R.string.action_back)).performClick() }
 
     @Test fun appearanceContainsTwoEntriesAndMiniLyricsPersistAfterReturning() {
+        val appearanceLabel = compose.activity.getString(R.string.settings_cat_appearance_title)
+        val wallpaperLabel = compose.activity.getString(R.string.settings_detail_wallpaper)
+        val customWallpaperLabel = compose.activity.getString(R.string.settings_wallpaper_custom_title)
+        val miniPlayerLabel = compose.activity.getString(R.string.settings_detail_mini_player)
+        val wordModeLabel = compose.activity.getString(R.string.settings_lyrics_mode_word)
         open()
-        compose.onNodeWithText("外观").performClick()
-        compose.onNodeWithText("壁纸").assertIsDisplayed()
+        compose.onNodeWithText(appearanceLabel).performClick()
+        compose.onNodeWithText(wallpaperLabel).assertIsDisplayed()
         compose.onNodeWithTag("settings:appearance.wallpaper-overlay").assertDoesNotExist()
         compose.onNodeWithTag("settings:appearance.mini-player-lyrics").assertDoesNotExist()
         compose.onRoot().captureRoboImage(
             "build/reports/settings-organization/appearance.png",
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
-        compose.onNodeWithText("壁纸").performClick()
-        compose.onNodeWithText("自定义壁纸").assertIsDisplayed()
+        compose.onNodeWithText(wallpaperLabel).performClick()
+        compose.onNodeWithText(customWallpaperLabel).assertIsDisplayed()
         back()
-        compose.onNodeWithText("迷你播放栏").performScrollTo().performClick()
-        compose.onNodeWithText("逐字").performClick()
+        compose.onNodeWithText(miniPlayerLabel).performScrollTo().performClick()
+        compose.onNodeWithText(wordModeLabel).performClick()
         compose.onRoot().captureRoboImage(
             "build/reports/settings-organization/mini-player.png",
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
         back()
-        compose.onNodeWithText("迷你播放栏").performScrollTo().performClick()
+        compose.onNodeWithText(miniPlayerLabel).performScrollTo().performClick()
         compose.runOnIdle {
             val restored = AppUiSettings(compose.activity)
             assertTrue(restored.miniPlayerLyricsEnabled)
@@ -135,13 +141,15 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun playbackInfoEntryOpensDetailsAndReturnsToParent() {
+        val playbackLabel = compose.activity.getString(R.string.settings_cat_playback_title)
+        val infoRowLabel = compose.activity.getString(R.string.settings_detail_player_info)
         open()
-        compose.onNodeWithText("播放页").performClick()
+        compose.onNodeWithText(playbackLabel).performClick()
         compose.onNodeWithTag("settings:playback.info-format").assertDoesNotExist()
-        compose.onNodeWithText("信息行").performScrollTo().performClick()
+        compose.onNodeWithText(infoRowLabel).performScrollTo().performClick()
         compose.onNodeWithTag("settings:playback.info-format").assertIsDisplayed()
         back()
-        compose.onNodeWithText("播放页").assertIsDisplayed()
+        compose.onNodeWithText(playbackLabel).assertIsDisplayed()
         compose.onNodeWithTag("settings:playback.info-format").assertDoesNotExist()
     }
 
@@ -154,32 +162,37 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun unfilledOverlayColorTogglePersistsAcrossSurfacesAndRestoresFollowingFill() {
+        val editUnfilledLabel = compose.activity.getString(R.string.settings_ext_lyrics_edit_unfilled)
+        val customUnfilledLabel = compose.activity.getString(R.string.settings_ext_lyrics_custom_unfilled)
+        val unfilledCurrentLabel = compose.activity.getString(R.string.settings_ext_lyrics_unfilled_current_desc, "#FFFF80B5", 42)
         settings.updateExternalLyricsMode(ExternalLyricsMode.DESKTOP)
         open()
         search("未填充", "外部歌词")
-        compose.onNodeWithText("编辑未填充歌词颜色").assertDoesNotExist()
-        compose.onNodeWithText("自定义未填充颜色").performScrollTo().performClick()
-        compose.onNodeWithText("编辑未填充歌词颜色").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(editUnfilledLabel).assertDoesNotExist()
+        compose.onNodeWithText(customUnfilledLabel).performScrollTo().performClick()
+        compose.onNodeWithText(editUnfilledLabel).performScrollTo().assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(settings.externalLyricsColors.first(), AppUiSettings(compose.activity).externalLyricsUnfilledColorArgb)
             settings.updateExternalLyricsUnfilledColorArgb(0xFFFF80B5.toInt())
             settings.updateExternalLyricsMode(ExternalLyricsMode.STATUS_BAR)
         }
-        compose.onNodeWithText("编辑未填充歌词颜色").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("当前 #FFFF80B5 · 透明度 42%").assertIsDisplayed()
-        compose.onNodeWithText("自定义未填充颜色").performScrollTo().performClick()
-        compose.onNodeWithText("编辑未填充歌词颜色").assertDoesNotExist()
+        compose.onNodeWithText(editUnfilledLabel).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(unfilledCurrentLabel).assertIsDisplayed()
+        compose.onNodeWithText(customUnfilledLabel).performScrollTo().performClick()
+        compose.onNodeWithText(editUnfilledLabel).assertDoesNotExist()
         compose.runOnIdle {
             assertNull(AppUiSettings(compose.activity).externalLyricsUnfilledColorArgb)
         }
     }
 
     @Test fun missingWallpaperShowsPrerequisiteWithoutChangingPreferences() {
+        val tipText = compose.activity.getString(R.string.settings_search_unavailable_format, "壁纸模糊度", "请先选择自定义壁纸")
+        val customWallpaperLabel = compose.activity.getString(R.string.settings_wallpaper_custom_title)
         open()
         search("壁纸模糊度", "壁纸模糊度")
-        compose.onNodeWithText("壁纸模糊度：请先选择自定义壁纸", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(tipText, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("settings:appearance.wallpaper-blur").assertDoesNotExist()
-        compose.onNodeWithText("自定义壁纸").assertIsDisplayed()
+        compose.onNodeWithText(customWallpaperLabel).assertIsDisplayed()
         compose.runOnIdle { assertNull(settings.customWallpaperPath) }
         back()
         compose.onNode(hasSetTextAction()).assertTextEquals("壁纸模糊度")
@@ -196,10 +209,14 @@ class SettingsOrganizationFlowTest {
         bitmap.eraseColor(android.graphics.Color.BLUE)
         image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
+        val appearanceLabel = compose.activity.getString(R.string.settings_cat_appearance_title)
+        val wallpaperLabel = compose.activity.getString(R.string.settings_detail_wallpaper)
+        val customWallpaperLabel = compose.activity.getString(R.string.settings_wallpaper_custom_title)
+        val applyLabel = compose.activity.getString(R.string.settings_action_apply)
         open()
-        compose.onNodeWithText("外观").performClick()
-        compose.onNodeWithText("壁纸").performClick()
-        compose.onNodeWithText("自定义壁纸").performClick()
+        compose.onNodeWithText(appearanceLabel).performClick()
+        compose.onNodeWithText(wallpaperLabel).performClick()
+        compose.onNodeWithText(customWallpaperLabel).performClick()
         compose.runOnUiThread {
             val request = shadowOf(compose.activity).nextStartedActivityForResult
             assertNotNull(request)
@@ -208,10 +225,10 @@ class SettingsOrganizationFlowTest {
             )
         }
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("应用").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(applyLabel).fetchSemanticsNodes().isNotEmpty()
         }
         compose.runOnIdle { assertNull(settings.customWallpaperPath) }
-        compose.onNodeWithText("应用").performClick()
+        compose.onNodeWithText(applyLabel).performClick()
         compose.waitUntil(10_000) { settings.customWallpaperPath != null }
         compose.runOnIdle {
             val restored = AppUiSettings(compose.activity)
@@ -223,14 +240,15 @@ class SettingsOrganizationFlowTest {
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
         back()
-        compose.onNodeWithText("壁纸").assertIsDisplayed()
+        compose.onNodeWithText(wallpaperLabel).assertIsDisplayed()
     }
 
     @Test fun hiddenThemeOptionDoesNotSwitchThemeAndBackReturnsToSearch() {
+        val mvUnavailablePrefix = compose.activity.getString(R.string.settings_search_unavailable_format, "音乐 MV", "")
         settings.updatePlayerCoverFlowMode(PlayerCoverFlowMode.PARTICLE_COVER)
         open()
         search("音乐 MV", "音乐 MV")
-        compose.onNodeWithText("音乐 MV：", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(mvUnavailablePrefix, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("settings:playback.music-video").assertDoesNotExist()
         compose.runOnIdle { assertEquals(PlayerCoverFlowMode.PARTICLE_COVER, settings.playerCoverFlowMode) }
         back()

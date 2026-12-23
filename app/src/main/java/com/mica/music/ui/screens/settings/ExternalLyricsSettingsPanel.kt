@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.ExternalLyricsColorMode
 import com.mica.music.data.ExternalLyricsMode
@@ -42,16 +44,20 @@ internal fun ExternalLyricsSettingsPanel(
     var showExternalLyricsColors by remember { mutableStateOf(false) }
     var showUnfilledColor by remember { mutableStateOf(false) }
 
-    SettingsSectionTitle("输出方式")
+    SettingsSectionTitle(stringResource(R.string.settings_ext_lyrics_section_output))
 
     SettingsChoiceRow(
-        title = "外部歌词输出",
+        title = stringResource(R.string.settings_ext_lyrics_output),
         choices = ExternalLyricsModeChoices,
         selectedValue = uiSettings.externalLyricsMode.ordinal,
         onSelect = { ordinal ->
             val mode = ExternalLyricsMode.entries[ordinal]
             if (mode != ExternalLyricsMode.OFF && !overlayControl.canDrawOverlays()) {
-                Toast.makeText(context, "请先允许悬浮窗权限", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.settings_ext_lyrics_overlay_permission_toast),
+                    Toast.LENGTH_SHORT,
+                ).show()
                 overlayControl.openPermissionSettings()
             } else {
                 uiSettings.updateExternalLyricsMode(mode)
@@ -62,7 +68,7 @@ internal fun ExternalLyricsSettingsPanel(
 
     if (uiSettings.externalLyricsMode == ExternalLyricsMode.DESKTOP) {
         SettingsSliderRow(
-            title = "桌面歌词：主歌词大小",
+            title = stringResource(R.string.settings_ext_lyrics_desktop_main_size),
             value = uiSettings.desktopLyricsOriginalFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
             suffix = " sp",
@@ -70,8 +76,8 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "桌面歌词：副歌词大小",
-            subtitle = "罗马音与译文",
+            title = stringResource(R.string.settings_ext_lyrics_desktop_sub_size),
+            subtitle = stringResource(R.string.settings_ext_lyrics_desktop_sub_desc),
             value = uiSettings.desktopLyricsTranslationFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
             suffix = " sp",
@@ -79,8 +85,8 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsChoiceRow(
-            title = "桌面歌词显示内容",
-            subtitle = "无译文时回退原文",
+            title = stringResource(R.string.settings_ext_lyrics_desktop_content),
+            subtitle = stringResource(R.string.settings_ext_lyrics_fallback_original),
             choices = ExternalLyricsBilingualDisplayChoices,
             selectedValue = uiSettings.desktopLyricsBilingualDisplayMode.ordinal,
             onSelect = { ordinal ->
@@ -91,15 +97,15 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsToggleRow(
-            title = "桌面歌词逐字",
-            subtitle = "无逐字时间轴时回退逐行",
+            title = stringResource(R.string.settings_ext_lyrics_desktop_word),
+            subtitle = stringResource(R.string.settings_ext_lyrics_fallback_line),
             checked = uiSettings.desktopLyricsWordByWordEnabled,
             onCheckedChange = { uiSettings.updateDesktopLyricsWordByWordEnabled(it) },
         )
 
         SettingsSliderRow(
-            title = "桌面歌词可用宽度",
-            subtitle = "100% 仍保留两侧边距",
+            title = stringResource(R.string.settings_ext_lyrics_desktop_width),
+            subtitle = stringResource(R.string.settings_ext_lyrics_width_desc),
             value = uiSettings.desktopLyricsWidthPercent,
             valueRange = MIN_EXTERNAL_LYRICS_WIDTH_PERCENT..MAX_EXTERNAL_LYRICS_WIDTH_PERCENT,
             suffix = "%",
@@ -112,7 +118,7 @@ internal fun ExternalLyricsSettingsPanel(
 
     if (uiSettings.externalLyricsMode == ExternalLyricsMode.STATUS_BAR) {
         SettingsSliderRow(
-            title = "状态栏歌词：原文大小",
+            title = stringResource(R.string.settings_ext_lyrics_status_main_size),
             value = uiSettings.statusBarLyricsOriginalFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
             suffix = " sp",
@@ -120,7 +126,7 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "状态栏歌词：译文大小",
+            title = stringResource(R.string.settings_ext_lyrics_status_sub_size),
             value = uiSettings.statusBarLyricsTranslationFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
             suffix = " sp",
@@ -128,15 +134,15 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsToggleRow(
-            title = "状态栏歌词分割双语",
-            subtitle = "关闭后合并为一行",
+            title = stringResource(R.string.settings_ext_lyrics_status_split),
+            subtitle = stringResource(R.string.settings_ext_lyrics_status_split_desc),
             checked = uiSettings.statusBarLyricsSplitEnabled,
             onCheckedChange = { uiSettings.updateStatusBarLyricsSplitEnabled(it) },
         )
 
         SettingsChoiceRow(
-            title = "状态栏歌词显示内容",
-            subtitle = "无译文时回退原文",
+            title = stringResource(R.string.settings_ext_lyrics_status_content),
+            subtitle = stringResource(R.string.settings_ext_lyrics_fallback_original),
             choices = ExternalLyricsBilingualDisplayChoices,
             selectedValue = uiSettings.statusBarLyricsBilingualDisplayMode.ordinal,
             onSelect = { ordinal ->
@@ -147,15 +153,15 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsToggleRow(
-            title = "状态栏歌词逐字",
-            subtitle = "无逐字时间轴时回退逐行",
+            title = stringResource(R.string.settings_ext_lyrics_status_word),
+            subtitle = stringResource(R.string.settings_ext_lyrics_fallback_line),
             checked = uiSettings.statusBarLyricsWordByWordEnabled,
             onCheckedChange = { uiSettings.updateStatusBarLyricsWordByWordEnabled(it) },
         )
 
         SettingsSliderRow(
-            title = "状态栏歌词上下位置",
-            subtitle = "相对屏幕顶部",
+            title = stringResource(R.string.settings_ext_lyrics_status_vertical),
+            subtitle = stringResource(R.string.settings_ext_lyrics_status_vertical_desc),
             value = uiSettings.statusBarLyricsTopOffsetDp,
             valueRange = MIN_STATUS_BAR_LYRICS_TOP_OFFSET_DP..MAX_STATUS_BAR_LYRICS_TOP_OFFSET_DP,
             suffix = " dp",
@@ -166,8 +172,8 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "状态栏歌词左右微调",
-            subtitle = "负值向左，正值向右",
+            title = stringResource(R.string.settings_ext_lyrics_status_horizontal),
+            subtitle = stringResource(R.string.settings_ext_lyrics_status_horizontal_desc),
             value = uiSettings.statusBarLyricsHorizontalOffsetDp,
             valueRange = MIN_STATUS_BAR_LYRICS_HORIZONTAL_OFFSET_DP..MAX_STATUS_BAR_LYRICS_HORIZONTAL_OFFSET_DP,
             suffix = " dp",
@@ -178,8 +184,8 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "状态栏歌词可用宽度",
-            subtitle = "100% 仍保留两侧边距",
+            title = stringResource(R.string.settings_ext_lyrics_status_width),
+            subtitle = stringResource(R.string.settings_ext_lyrics_width_desc),
             value = uiSettings.statusBarLyricsWidthPercent,
             valueRange = MIN_EXTERNAL_LYRICS_WIDTH_PERCENT..MAX_EXTERNAL_LYRICS_WIDTH_PERCENT,
             suffix = "%",
@@ -187,7 +193,7 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsChoiceRow(
-            title = "状态栏歌词文字对齐",
+            title = stringResource(R.string.settings_ext_lyrics_status_align),
             choices = StatusBarLyricsTextAlignmentChoices,
             selectedValue = uiSettings.statusBarLyricsTextAlignment.ordinal,
             onSelect = { ordinal ->
@@ -199,11 +205,11 @@ internal fun ExternalLyricsSettingsPanel(
     }
 
     if (uiSettings.externalLyricsMode != ExternalLyricsMode.OFF) {
-        SettingsSectionTitle("通用样式")
+        SettingsSectionTitle(stringResource(R.string.settings_ext_lyrics_section_style))
 
         SettingsChoiceRow(
-            title = "外部歌词显示规则",
-            subtitle = "可在 Mica 前台时自动隐藏",
+            title = stringResource(R.string.settings_ext_lyrics_visibility),
+            subtitle = stringResource(R.string.settings_ext_lyrics_visibility_desc),
             choices = ExternalLyricsVisibilityChoices,
             selectedValue = uiSettings.externalLyricsVisibilityMode.ordinal,
             onSelect = { ordinal ->
@@ -214,8 +220,8 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsChoiceRow(
-            title = "已填充歌词颜色",
-            subtitle = "支持单色或最多四色渐变",
+            title = stringResource(R.string.settings_color_filled_title),
+            subtitle = stringResource(R.string.settings_ext_lyrics_filled_color_desc),
             choices = ExternalLyricsColorModeChoices,
             selectedValue = uiSettings.externalLyricsColorMode.ordinal,
             onSelect = { ordinal ->
@@ -225,14 +231,14 @@ internal fun ExternalLyricsSettingsPanel(
 
         if (uiSettings.externalLyricsColorMode == ExternalLyricsColorMode.GRADIENT) {
             SettingsDropdownRow(
-                title = "渐变颜色数量",
+                title = stringResource(R.string.settings_ext_lyrics_gradient_count),
                 choices = ExternalLyricsColorCountChoices,
                 selectedValue = uiSettings.externalLyricsColorCount,
                 onSelect = { uiSettings.updateExternalLyricsColorCount(it) },
             )
 
             SettingsDropdownRow(
-                title = "渐变角度",
+                title = stringResource(R.string.settings_ext_lyrics_gradient_angle),
                 choices = ExternalLyricsGradientAngleChoices,
                 selectedValue = uiSettings.externalLyricsGradientAngleDegrees,
                 onSelect = { uiSettings.updateExternalLyricsGradientAngleDegrees(it) },
@@ -240,8 +246,11 @@ internal fun ExternalLyricsSettingsPanel(
         }
 
         SettingsActionRow(
-            title = "编辑已填充歌词颜色",
-            subtitle = "当前 ${uiSettings.externalLyricsColors.take(uiSettings.externalLyricsColorCount).joinToString { formatExternalLyricsHex(it) }}",
+            title = stringResource(R.string.settings_ext_lyrics_edit_filled),
+            subtitle = stringResource(
+                R.string.settings_ext_lyrics_current_value,
+                uiSettings.externalLyricsColors.take(uiSettings.externalLyricsColorCount).joinToString { formatExternalLyricsHex(it) },
+            ),
             onClick = { showExternalLyricsColors = true },
         )
 
@@ -262,8 +271,11 @@ internal fun ExternalLyricsSettingsPanel(
         }
 
         SettingsToggleRow(
-            title = "自定义未填充颜色",
-            subtitle = "关闭时颜色跟随已填充；未填充透明度 ${uiSettings.externalLyricsUnfilledOpacityPercent}%",
+            title = stringResource(R.string.settings_ext_lyrics_custom_unfilled),
+            subtitle = stringResource(
+                R.string.settings_ext_lyrics_custom_unfilled_desc,
+                uiSettings.externalLyricsUnfilledOpacityPercent,
+            ),
             checked = uiSettings.externalLyricsUnfilledColorArgb != null,
             onCheckedChange = { enabled ->
                 uiSettings.updateExternalLyricsUnfilledColorArgb(
@@ -274,8 +286,12 @@ internal fun ExternalLyricsSettingsPanel(
 
         uiSettings.externalLyricsUnfilledColorArgb?.let { unfilledColor ->
             SettingsActionRow(
-                title = "编辑未填充歌词颜色",
-                subtitle = "当前 ${formatExternalLyricsHex(unfilledColor)} · 透明度 ${uiSettings.externalLyricsUnfilledOpacityPercent}%",
+                title = stringResource(R.string.settings_ext_lyrics_edit_unfilled),
+                subtitle = stringResource(
+                    R.string.settings_ext_lyrics_unfilled_current_desc,
+                    formatExternalLyricsHex(unfilledColor),
+                    uiSettings.externalLyricsUnfilledOpacityPercent,
+                ),
                 onClick = { showUnfilledColor = true },
             )
 
@@ -284,7 +300,7 @@ internal fun ExternalLyricsSettingsPanel(
                     mutableIntStateOf(uiSettings.externalLyricsUnfilledOpacityPercent)
                 }
                 ExternalLyricsColorDialog(
-                    title = "未填充歌词颜色",
+                    title = stringResource(R.string.settings_ext_lyrics_unfilled_title),
                     initialColors = listOf(unfilledColor),
                     colorCount = 1,
                     onDismiss = { showUnfilledColor = false },
@@ -294,8 +310,8 @@ internal fun ExternalLyricsSettingsPanel(
                     },
                     contentAfterColors = {
                         SettingsSliderRow(
-                            title = "未填充歌词透明度",
-                            subtitle = "文字颜色的不透明度；阴影和发光单独调整",
+                            title = stringResource(R.string.settings_ext_lyrics_unfilled_opacity),
+                            subtitle = stringResource(R.string.settings_ext_lyrics_unfilled_opacity_desc),
                             value = opacityPercent,
                             valueRange = MIN_EXTERNAL_LYRICS_EFFECT_PERCENT..MAX_EXTERNAL_LYRICS_EFFECT_PERCENT,
                             suffix = "%",
@@ -307,8 +323,8 @@ internal fun ExternalLyricsSettingsPanel(
         }
 
         SettingsSliderRow(
-            title = "已填充歌词透明度",
-            subtitle = "只影响逐字填充后的文字",
+            title = stringResource(R.string.settings_ext_lyrics_filled_opacity),
+            subtitle = stringResource(R.string.settings_ext_lyrics_filled_opacity_desc),
             value = uiSettings.externalLyricsOpacityPercent,
             valueRange = MIN_EXTERNAL_LYRICS_EFFECT_PERCENT..MAX_EXTERNAL_LYRICS_EFFECT_PERCENT,
             suffix = "%",
@@ -316,7 +332,7 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "外部歌词阴影强度",
+            title = stringResource(R.string.settings_ext_lyrics_shadow),
             value = uiSettings.externalLyricsShadowStrengthPercent,
             valueRange = MIN_EXTERNAL_LYRICS_EFFECT_PERCENT..MAX_EXTERNAL_LYRICS_EFFECT_PERCENT,
             suffix = "%",
@@ -324,7 +340,7 @@ internal fun ExternalLyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "外部歌词发光强度",
+            title = stringResource(R.string.settings_ext_lyrics_glow),
             value = uiSettings.externalLyricsGlowStrengthPercent,
             valueRange = MIN_EXTERNAL_LYRICS_EFFECT_PERCENT..MAX_EXTERNAL_LYRICS_EFFECT_PERCENT,
             suffix = "%",

@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 
@@ -75,7 +77,7 @@ internal fun HsvColorEditor(
         }
 
         HsvColorSlider(
-            label = "色相",
+            label = stringResource(R.string.settings_hsv_hue),
             value = hue,
             valueRange = 0f..360f,
             valueText = "${hue.toInt()}°",
@@ -83,7 +85,7 @@ internal fun HsvColorEditor(
             onValueChange = { setHsv(newHue = it) },
         )
         HsvColorSlider(
-            label = "饱和度",
+            label = stringResource(R.string.settings_hsv_saturation),
             value = saturation,
             valueRange = 0f..1f,
             valueText = "${(saturation * 100).toInt()}%",
@@ -94,7 +96,7 @@ internal fun HsvColorEditor(
             onValueChange = { setHsv(newSaturation = it) },
         )
         HsvColorSlider(
-            label = "明度",
+            label = stringResource(R.string.settings_hsv_value),
             value = brightness,
             valueRange = 0f..1f,
             valueText = "${(brightness * 100).toInt()}%",
@@ -129,7 +131,7 @@ internal fun HsvColorEditor(
             supportingText = {
                 if (parsedColorArgb == null) {
                     Text(
-                        text = "请输入 6 位十六进制颜色",
+                        text = stringResource(R.string.settings_hsv_hex_error),
                         style = MicaTheme.typography.caption,
                     )
                 }

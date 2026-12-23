@@ -1,5 +1,6 @@
 package com.mica.music.ui.screens.settings
 
+import com.mica.music.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,19 +74,19 @@ class SettingsNavigationTest {
 
     @Test
     fun settingsScreenTitleShowsCategoryOrDefault() {
-        assertEquals("设置", settingsScreenTitle(null))
-        assertEquals("播放页", settingsScreenTitle(SettingsCategory.PLAYBACK))
+        assertEquals(R.string.drawer_item_settings, settingsScreenTitleRes(null))
+        assertEquals(R.string.settings_cat_playback_title, settingsScreenTitleRes(SettingsCategory.PLAYBACK))
         assertEquals(
-            "USB 独占输出",
-            settingsScreenTitle(SettingsCategory.AUDIO, usbHybridSubpageOpen = true),
+            R.string.settings_detail_usb,
+            settingsScreenTitleRes(SettingsCategory.AUDIO, usbHybridSubpageOpen = true),
         )
         assertEquals(
-            "远程曲库",
-            settingsScreenTitle(SettingsCategory.LIBRARY, remoteMusicSubpageOpen = true),
+            R.string.settings_detail_remote,
+            settingsScreenTitleRes(SettingsCategory.LIBRARY, remoteMusicSubpageOpen = true),
         )
         assertEquals(
-            "外部歌词",
-            settingsScreenTitle(SettingsCategory.LYRICS, externalLyricsSubpageOpen = true),
+            R.string.settings_detail_external_lyrics,
+            settingsScreenTitleRes(SettingsCategory.LYRICS, externalLyricsSubpageOpen = true),
         )
     }
 

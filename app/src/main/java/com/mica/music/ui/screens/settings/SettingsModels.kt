@@ -1,7 +1,9 @@
 package com.mica.music.ui.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppFontSource
 import com.mica.music.data.AppLauncherIcon
@@ -34,43 +36,48 @@ import com.mica.music.data.ReplayGainMode
 import com.mica.music.data.StatusBarVisibilityMode
 import com.mica.music.ui.theme.MicaPreset
 
-internal val DurationChoices = listOf(
-    0 to "不限",
-    15 to "≥15秒",
-    30 to "≥30秒",
-    60 to "≥1分",
-    120 to "≥2分",
-)
+internal val DurationChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        0 to stringResource(R.string.settings_duration_unlimited),
+        15 to stringResource(R.string.settings_duration_15s),
+        30 to stringResource(R.string.settings_duration_30s),
+        60 to stringResource(R.string.settings_duration_1m),
+        120 to stringResource(R.string.settings_duration_2m),
+    )
 
-internal val ThemeChoices = listOf(
-    AppThemeMode.SYSTEM.ordinal to "跟随系统",
-    AppThemeMode.LIGHT.ordinal to "浅色",
-    AppThemeMode.DARK.ordinal to "深色",
-)
+internal val ThemeChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        AppThemeMode.SYSTEM.ordinal to stringResource(R.string.settings_theme_system),
+        AppThemeMode.LIGHT.ordinal to stringResource(R.string.settings_theme_light),
+        AppThemeMode.DARK.ordinal to stringResource(R.string.settings_theme_dark),
+    )
 
 internal val FontSourceChoices: List<Pair<Int, String>>
     @Composable get() = listOf(
         AppFontSource.SYSTEM.ordinal to stringResource(AppFontSource.SYSTEM.settingsLabelRes),
-        AppFontSource.IMPORTED.ordinal to "导入字体…",
+        AppFontSource.IMPORTED.ordinal to stringResource(R.string.settings_font_import),
     )
 
-internal val MiniPlayerLyricsModeChoices = listOf(
-    0 to "关闭",
-    1 to "整行",
-    2 to "逐字",
-)
+internal val MiniPlayerLyricsModeChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        0 to stringResource(R.string.toggle_off),
+        1 to stringResource(R.string.settings_lyrics_mode_line),
+        2 to stringResource(R.string.settings_lyrics_mode_word),
+    )
 
-internal val InfoRowLyricsModeChoices = listOf(
-    0 to "关闭",
-    1 to "整行",
-    2 to "逐字",
-)
+internal val InfoRowLyricsModeChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        0 to stringResource(R.string.toggle_off),
+        1 to stringResource(R.string.settings_lyrics_mode_line),
+        2 to stringResource(R.string.settings_lyrics_mode_word),
+    )
 
-internal val LyricsLanguageDisplayChoices = listOf(
-    0 to "全部",
-    1 to "仅原文",
-    2 to "仅译文",
-)
+internal val LyricsLanguageDisplayChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        0 to stringResource(R.string.settings_bilingual_all),
+        1 to stringResource(R.string.settings_bilingual_original),
+        2 to stringResource(R.string.settings_bilingual_translation),
+    )
 
 internal val PlayerLowerBgChoices: List<Pair<Int, String>>
     @Composable get() = PlayerLowerBackgroundMode.entries
@@ -137,11 +144,12 @@ internal val PlaybackContentColorChoices: List<Pair<Int, String>>
         it.ordinal to stringResource(it.settingsLabelRes)
     }
 
-internal val ReplayGainChoices = listOf(
-    ReplayGainMode.OFF.ordinal to "关闭",
-    ReplayGainMode.TRACK.ordinal to "按曲目",
-    ReplayGainMode.ALBUM.ordinal to "按专辑",
-)
+internal val ReplayGainChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        ReplayGainMode.OFF.ordinal to stringResource(R.string.toggle_off),
+        ReplayGainMode.TRACK.ordinal to stringResource(R.string.settings_replaygain_track),
+        ReplayGainMode.ALBUM.ordinal to stringResource(R.string.settings_replaygain_album),
+    )
 
 internal val LyricsPageTextColorChoices: List<Pair<Int, String>>
     @Composable get() = PlaybackContentColorChoices
@@ -161,11 +169,12 @@ internal val LyricsWordAnimationPresetChoices: List<Pair<Int, String>>
         it.ordinal to stringResource(it.settingsLabelRes)
     }
 
-internal val ExternalLyricsBilingualDisplayChoices = listOf(
-    LyricsBilingualDisplayMode.ORIGINAL.ordinal to "\u4EC5\u539F\u6587",
-    LyricsBilingualDisplayMode.TRANSLATION.ordinal to "\u4EC5\u8BD1\u6587",
-    LyricsBilingualDisplayMode.ALL.ordinal to "\u5168\u6587",
-)
+internal val ExternalLyricsBilingualDisplayChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        LyricsBilingualDisplayMode.ORIGINAL.ordinal to stringResource(R.string.settings_bilingual_original),
+        LyricsBilingualDisplayMode.TRANSLATION.ordinal to stringResource(R.string.settings_bilingual_translation),
+        LyricsBilingualDisplayMode.ALL.ordinal to stringResource(R.string.settings_bilingual_full),
+    )
 
 internal val StatusBarLyricsTextAlignmentChoices: List<Pair<Int, String>>
     @Composable get() = listOf(
@@ -189,38 +198,41 @@ internal val ExternalLyricsColorModeChoices: List<Pair<Int, String>>
         it.ordinal to stringResource(it.settingsLabelRes)
     }
 
-internal val ExternalLyricsColorCountChoices = listOf(
-    2 to "2 色",
-    3 to "3 色",
-    4 to "4 色",
-)
+internal val ExternalLyricsColorCountChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        2 to stringResource(R.string.settings_color_count_2),
+        3 to stringResource(R.string.settings_color_count_3),
+        4 to stringResource(R.string.settings_color_count_4),
+    )
 
-internal val ExternalLyricsGradientAngleChoices = listOf(
-    0 to "0°（左→右）",
-    45 to "45°",
-    90 to "90°（上→下）",
-    135 to "135°",
-    180 to "180°（右→左）",
-    225 to "225°",
-    270 to "270°（下→上）",
-    315 to "315°",
-    360 to "360°",
-)
+internal val ExternalLyricsGradientAngleChoices: List<Pair<Int, String>>
+    @Composable get() = listOf(
+        0 to stringResource(R.string.settings_angle_0),
+        45 to "45°",
+        90 to stringResource(R.string.settings_angle_90),
+        135 to "135°",
+        180 to stringResource(R.string.settings_angle_180),
+        225 to "225°",
+        270 to stringResource(R.string.settings_angle_270),
+        315 to "315°",
+        360 to "360°",
+    )
 
-internal val LyricsPriorityChoices = listOf(
-    listOf(LyricsSlot.EXTERNAL_TTML, LyricsSlot.EXTERNAL_LRC, LyricsSlot.EMBEDDED) to
-        "外部 TTML → 外部 LRC → 内嵌",
-    listOf(LyricsSlot.EXTERNAL_TTML, LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_LRC) to
-        "外部 TTML → 内嵌 → 外部 LRC",
-    listOf(LyricsSlot.EXTERNAL_LRC, LyricsSlot.EXTERNAL_TTML, LyricsSlot.EMBEDDED) to
-        "外部 LRC → 外部 TTML → 内嵌",
-    listOf(LyricsSlot.EXTERNAL_LRC, LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_TTML) to
-        "外部 LRC → 内嵌 → 外部 TTML",
-    listOf(LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_TTML, LyricsSlot.EXTERNAL_LRC) to
-        "内嵌 → 外部 TTML → 外部 LRC",
-    listOf(LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_LRC, LyricsSlot.EXTERNAL_TTML) to
-        "内嵌 → 外部 LRC → 外部 TTML",
-)
+internal val LyricsPriorityChoices: List<Pair<List<LyricsSlot>, String>>
+    @Composable get() = listOf(
+        listOf(LyricsSlot.EXTERNAL_TTML, LyricsSlot.EXTERNAL_LRC, LyricsSlot.EMBEDDED) to
+            stringResource(R.string.settings_lyrics_prio_ttml_lrc_emb),
+        listOf(LyricsSlot.EXTERNAL_TTML, LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_LRC) to
+            stringResource(R.string.settings_lyrics_prio_ttml_emb_lrc),
+        listOf(LyricsSlot.EXTERNAL_LRC, LyricsSlot.EXTERNAL_TTML, LyricsSlot.EMBEDDED) to
+            stringResource(R.string.settings_lyrics_prio_lrc_ttml_emb),
+        listOf(LyricsSlot.EXTERNAL_LRC, LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_TTML) to
+            stringResource(R.string.settings_lyrics_prio_lrc_emb_ttml),
+        listOf(LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_TTML, LyricsSlot.EXTERNAL_LRC) to
+            stringResource(R.string.settings_lyrics_prio_emb_ttml_lrc),
+        listOf(LyricsSlot.EMBEDDED, LyricsSlot.EXTERNAL_LRC, LyricsSlot.EXTERNAL_TTML) to
+            stringResource(R.string.settings_lyrics_prio_emb_lrc_ttml),
+    )
 
 internal val LetterSealSizeChoices =
     (MIN_LETTER_SEAL_SIZE_DP..MAX_LETTER_SEAL_SIZE_DP step 2).map { it to "$it dp" }
@@ -237,31 +249,31 @@ internal val LetterSealRotationChoices =
         .map { it to if (it > 0) "+$it°" else "$it°" }
 
 internal enum class SettingsCategory(
-    val title: String,
-    val subtitle: String,
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int,
 ) {
     APPEARANCE(
-        title = "外观",
-        subtitle = "主题、强调色、云母背景、壁纸、状态栏、迷你播放",
+        titleRes = R.string.settings_cat_appearance_title,
+        subtitleRes = R.string.settings_cat_appearance_subtitle,
     ),
     PLAYBACK(
-        title = "播放页",
-        subtitle = "封面、背景、播放页主题、信息行",
+        titleRes = R.string.settings_cat_playback_title,
+        subtitleRes = R.string.settings_cat_playback_subtitle,
     ),
     LYRICS(
-        title = "歌词",
-        subtitle = "歌词主题、显示、经典列表、字体、歌词输出",
+        titleRes = R.string.settings_cat_lyrics_title,
+        subtitleRes = R.string.settings_cat_lyrics_subtitle,
     ),
     LIBRARY(
-        title = "曲库与扫描",
-        subtitle = "曲库文件夹、重新扫描、过滤与扫描行为",
+        titleRes = R.string.settings_cat_library_title,
+        subtitleRes = R.string.settings_cat_library_subtitle,
     ),
     AUDIO(
-        title = "音频与设备",
-        subtitle = "ReplayGain、响度扫描、声道平衡、音频焦点、USB 独占输出",
+        titleRes = R.string.settings_cat_audio_title,
+        subtitleRes = R.string.settings_cat_audio_subtitle,
     ),
     DIAGNOSTICS(
-        title = "诊断与系统",
-        subtitle = "元数据调试、空间音频、系统权限",
+        titleRes = R.string.settings_cat_diagnostics_title,
+        subtitleRes = R.string.settings_cat_diagnostics_subtitle,
     ),
 }

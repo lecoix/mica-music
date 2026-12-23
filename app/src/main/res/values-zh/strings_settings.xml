@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings framework & navigation -->
+    <string name="settings_wallpaper_applied">已应用自定义壁纸</string>
+    <string name="settings_wallpaper_apply_failed">壁纸应用失败</string>
+    <string name="settings_search_placeholder">搜索设置项，例如 ReplayGain、字体、歌词</string>
+    <string name="settings_search_cd">搜索设置</string>
+    <string name="settings_search_unavailable_fallback">当前条件下不可用</string>
+    <string name="settings_search_unavailable_format">%1$s：%2$s</string>
+    <string name="settings_search_anchor_state">搜索定位</string>
+
+    <!-- Settings categories & detail page titles -->
+    <string name="settings_section_browse">浏览设置</string>
+    <string name="settings_section_tips">使用技巧</string>
+    <string name="settings_review_tutorial">重新查看教程</string>
+    <string name="settings_search_no_results">未找到「%1$s」相关设置</string>
+    <string name="settings_section_search_results">搜索结果</string>
+    <string name="settings_badge_experimental">实验功能</string>
+    <string name="settings_badge_drawer_entry">侧栏入口</string>
+
+    <string name="settings_cat_appearance_title">外观</string>
+    <string name="settings_cat_appearance_subtitle">主题、强调色、云母背景、壁纸、状态栏、迷你播放</string>
+    <string name="settings_cat_playback_title">播放页</string>
+    <string name="settings_cat_playback_subtitle">封面、背景、播放页主题、信息行</string>
+    <string name="settings_cat_lyrics_title">歌词</string>
+    <string name="settings_cat_lyrics_subtitle">歌词主题、显示、经典列表、字体、歌词输出</string>
+    <string name="settings_cat_library_title">曲库与扫描</string>
+    <string name="settings_cat_library_subtitle">曲库文件夹、重新扫描、过滤与扫描行为</string>
+    <string name="settings_cat_audio_title">音频与设备</string>
+    <string name="settings_cat_audio_subtitle">ReplayGain、响度扫描、声道平衡、音频焦点、USB 独占输出</string>
+    <string name="settings_cat_diagnostics_title">诊断与系统</string>
+    <string name="settings_cat_diagnostics_subtitle">元数据调试、空间音频、系统权限</string>
+
+    <string name="settings_detail_wallpaper">壁纸</string>
+    <string name="settings_detail_mini_player">迷你播放栏</string>
+    <string name="settings_detail_player_info">信息行</string>
+    <string name="settings_detail_usb">USB 独占输出</string>
+    <string name="settings_detail_remote">远程曲库</string>
+    <string name="settings_detail_external_lyrics">外部歌词</string>
+
+    <string name="settings_index_sec_mini_player">迷你播放</string>
+    <string name="settings_index_sec_theme">主题</string>
+    <string name="settings_index_sec_cover_layout">封面与布局</string>
+    <string name="settings_index_sec_info_bar">信息行</string>
+    <string name="settings_index_sec_letter_theme">信笺主题</string>
+    <string name="settings_index_sec_lyrics_display">歌词显示</string>
+    <string name="settings_index_sec_lyrics_output">歌词输出</string>
+    <string name="settings_index_sec_lyrics_classic">经典列表</string>
+    <string name="settings_index_sec_font">字体</string>
+    <string name="settings_index_sec_library_source">曲库来源</string>
+    <string name="settings_index_sec_scan">扫描</string>
+    <string name="settings_index_sec_artists">艺术家</string>
+    <string name="settings_index_sec_audio">音频</string>
+    <string name="settings_index_sec_diagnostics">诊断</string>
+
+    <!-- Common settings choices (SettingsModels) -->
+    <string name="settings_duration_unlimited">不限</string>
+    <string name="settings_duration_15s">≥15秒</string>
+    <string name="settings_duration_30s">≥30秒</string>
+    <string name="settings_duration_1m">≥1分</string>
+    <string name="settings_duration_2m">≥2分</string>
+
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+
+    <string name="settings_font_import">导入字体…</string>
+    <string name="settings_font_reimport">重新导入…</string>
+
+    <string name="settings_lyrics_mode_line">整行</string>
+    <string name="settings_lyrics_mode_word">逐字</string>
+
+    <string name="settings_bilingual_all">全部</string>
+    <string name="settings_bilingual_full">全文</string>
+    <string name="settings_bilingual_original">仅原文</string>
+    <string name="settings_bilingual_translation">仅译文</string>
+
+    <string name="settings_replaygain_track">按曲目</string>
+    <string name="settings_replaygain_album">按专辑</string>
+
+    <string name="settings_color_count_2">2 色</string>
+    <string name="settings_color_count_3">3 色</string>
+    <string name="settings_color_count_4">4 色</string>
+
+    <string name="settings_angle_0">0°（左→右）</string>
+    <string name="settings_angle_90">90°（上→下）</string>
+    <string name="settings_angle_180">180°（右→左）</string>
+    <string name="settings_angle_270">270°（下→上）</string>
+
+    <string name="settings_lyrics_prio_ttml_lrc_emb">外部 TTML → 外部 LRC → 内嵌</string>
+    <string name="settings_lyrics_prio_ttml_emb_lrc">外部 TTML → 内嵌 → 外部 LRC</string>
+    <string name="settings_lyrics_prio_lrc_ttml_emb">外部 LRC → 外部 TTML → 内嵌</string>
+    <string name="settings_lyrics_prio_lrc_emb_ttml">外部 LRC → 内嵌 → 外部 TTML</string>
+    <string name="settings_lyrics_prio_emb_ttml_lrc">内嵌 → 外部 TTML → 外部 LRC</string>
+    <string name="settings_lyrics_prio_emb_lrc_ttml">内嵌 → 外部 LRC → 外部 TTML</string>
+
+    <!-- Wallpaper crop & color dialogs -->
+    <string name="settings_action_apply">应用</string>
+    <string name="settings_action_change">更换</string>
+    <string name="settings_wallpaper_crop_title">调整壁纸裁切</string>
+    <string name="settings_wallpaper_crop_preview_cd">壁纸裁切预览，可拖动和双指缩放</string>
+    <string name="settings_wallpaper_crop_hint">拖动移动，双指缩放</string>
+
+    <string name="settings_color_filled_title">已填充歌词颜色</string>
+    <string name="settings_color_index_label">颜色 %1$d</string>
+    <string name="settings_hsv_hue">色相</string>
+    <string name="settings_hsv_saturation">饱和度</string>
+    <string name="settings_hsv_value">明度</string>
+    <string name="settings_hsv_hex_error">请输入 6 位十六进制颜色</string>
+    <string name="settings_color_mica_title">自定义云母背景</string>
+    <string name="settings_color_dual">双色</string>
+    <string name="settings_color_single">单色</string>
+    <string name="settings_color_bg">背景色</string>
+    <string name="settings_color_top">顶部色</string>
+    <string name="settings_color_bottom">底部色</string>
+    <string name="settings_color_accent_title">自定义强调色</string>
+    <string name="settings_color_accent_label">强调色</string>
+
+    <!-- Appearance panel -->
+    <string name="settings_appearance_section_theme">外观与主题</string>
+    <string name="settings_appearance_theme">主题</string>
+    <string name="settings_appearance_accent">强调色</string>
+    <string name="settings_appearance_custom_value">自定义：%1$s</string>
+    <string name="settings_appearance_custom_gradient">自定义：%1$s → %2$s</string>
+    <string name="settings_appearance_dynamic_accent_desc">动态取色：需要Android 12+，跟随系统主题色</string>
+    <string name="settings_appearance_mica_bg">云母背景</string>
+    <string name="settings_appearance_mica_bg_desc">主页与各页面的渐变底色</string>
+    <string name="settings_appearance_wallpaper_default">默认云母背景</string>
+    <string name="settings_appearance_wallpaper_custom_summary">自定义图片 · 裁切、遮罩与模糊</string>
+    <string name="settings_appearance_sidebar_playlists">侧栏歌单样式</string>
+    <string name="settings_appearance_sidebar_playlists_desc">直接显示歌单，或进入歌单总览</string>
+    <string name="settings_appearance_hide_status_bar">隐藏状态栏</string>
+    <string name="settings_appearance_hide_status_bar_desc">隐藏后可从顶部下滑临时唤出</string>
+    <string name="settings_appearance_mini_player_summary">%1$s · 歌词与滑动手势</string>
+    <string name="settings_appearance_app_icon">应用图标</string>
+    <string name="settings_appearance_app_icon_desc">桌面图标配色</string>
+    <string name="settings_appearance_icon_dialog_title">更换为「%1$s」图标</string>
+    <string name="settings_appearance_icon_dialog_body">桌面图标可能需要几秒才会刷新；部分桌面会移除主屏上的旧图标，需要从应用列表重新添加。长按图标的快捷方式也可能需要重新添加。</string>
+    <string name="settings_wallpaper_custom_title">自定义壁纸</string>
+    <string name="settings_wallpaper_pick_and_crop">选择并裁切图片</string>
+    <string name="settings_wallpaper_enabled_desc">已启用 · 不影响播放页与歌词页</string>
+    <string name="settings_wallpaper_overlay_title">壁纸遮罩强度</string>
+    <string name="settings_wallpaper_overlay_desc">同时作用于浅色和深色主题</string>
+    <string name="settings_wallpaper_blur_title">壁纸模糊度</string>
+    <string name="settings_wallpaper_blur_desc">0dp 为关闭</string>
+    <string name="settings_wallpaper_crop_desc">拖动移动 · 双指缩放</string>
+    <string name="settings_wallpaper_restore_title">恢复默认壁纸</string>
+    <string name="settings_wallpaper_restored_toast">已恢复默认壁纸</string>
+    <string name="settings_mini_player_lyrics_title">迷你播放栏歌词</string>
+    <string name="settings_lyrics_word_fallback_desc">仅原文；无逐字时间轴时显示整行</string>
+    <string name="settings_mini_player_swipe_title">滑动切歌</string>
+    <string name="settings_mini_player_swipe_left">左滑</string>
+    <string name="settings_mini_player_swipe_right">右滑</string>
+
+    <!-- Playback panel -->
+    <string name="settings_playback_special_theme">播放页特殊主题</string>
+    <string name="settings_playback_section_cover">封面与播放页</string>
+    <string name="settings_playback_cover_display">封面显示</string>
+    <string name="settings_playback_cover_display_desc">原样比例保留完整封面；裁切填充居中裁切</string>
+    <string name="settings_playback_bg">播放页背景</string>
+    <string name="settings_playback_ui_color">播放页 UI 颜色</string>
+    <string name="settings_playback_music_video">音乐 MV</string>
+    <string name="settings_playback_music_video_desc">匹配同目录同名 MP4；从下一首生效</string>
+    <string name="settings_playback_video_cover">视频专辑封面</string>
+    <string name="settings_playback_video_cover_desc">匹配同目录专辑同名 MP4；开启后需重扫曲库</string>
+    <string name="settings_playback_layout_edit">进入播放页布局编辑</string>
+    <string name="settings_playback_layout_edit_desc">拖动、缩放、显隐；选中封面可设阴影和点击播放</string>
+    <string name="settings_playback_layout_edit_need_song">请先播放一首歌曲</string>
+    <string name="settings_playback_cover_edge_progress">封面底边进度</string>
+    <string name="settings_playback_cover_edge_hide_desc">当前主题下开启后将隐藏进度条与频谱</string>
+    <string name="settings_playback_cover_edge_move_desc">开启后将进度条与频谱移到专辑图底边</string>
+    <string name="settings_playback_cover_edge_supported_desc">当前特殊主题支持将进度条与频谱移到专辑图底边</string>
+    <string name="settings_playback_keep_screen_on">播放时屏幕常亮</string>
+    <string name="settings_playback_immersive">沉浸模式</string>
+    <string name="settings_playback_immersive_desc">标准主题在封面以下仅保留标题与艺术家；拍立得回忆会把歌名、歌手与进度收进相纸，轻点播放/暂停、长按照片退出</string>
+    <string name="settings_playback_immersive_lyrics">沉浸时标题显示歌词</string>
+    <string name="settings_playback_immersive_lyrics_desc">歌词替换相纸歌名；译文作为副标题</string>
+    <string name="settings_playback_compact_lyrics_lines">折叠歌词行数</string>
+    <string name="settings_playback_compact_lyrics_lines_desc">自动：按可用高度在一行与三行间切换</string>
+    <string name="settings_playback_strip_brackets">隐藏歌名括号内容</string>
+    <string name="settings_playback_strip_brackets_desc">不会修改曲库原始标题</string>
+    <string name="settings_playback_section_motion">动态效果</string>
+    <string name="settings_playback_spectrum">频谱条</string>
+    <string name="settings_playback_info_section_content">信息行内容</string>
+    <string name="settings_playback_info_format">格式</string>
+    <string name="settings_playback_info_format_desc">显示容器格式，如 FLAC、MP3</string>
+    <string name="settings_playback_info_sample_rate">位深/采样率</string>
+    <string name="settings_playback_info_sample_rate_desc">显示如 24bit/96kHz</string>
+    <string name="settings_playback_info_bitrate">比特率</string>
+    <string name="settings_playback_info_bitrate_desc">显示如 320 kbps</string>
+    <string name="settings_playback_info_speed">速度</string>
+    <string name="settings_playback_info_speed_desc">显示当前播放速度，如 1.25x</string>
+    <string name="settings_playback_info_pitch">音高</string>
+    <string name="settings_playback_info_pitch_desc">显示当前变调，如 +2 半音</string>
+    <string name="settings_playback_info_time">时间</string>
+    <string name="settings_playback_info_time_desc">显示当前系统时间</string>
+    <string name="settings_playback_info_custom_text">自定义文字</string>
+    <string name="settings_playback_info_custom_text_desc">追加自定义文字</string>
+    <string name="settings_playback_info_custom_text_placeholder">输入自定义文本</string>
+    <string name="settings_playback_info_empty_summary">未显示参数 · Hi-Res 标志</string>
+    <string name="settings_playback_hires_badge">Hi-Res 标志</string>
+    <string name="settings_playback_hires_custom_set">已设置自定义图片</string>
+    <string name="settings_playback_hires_remove">移除图片</string>
+    <string name="settings_playback_hires_removed_toast">已取消使用自定义 Hi-Res 图片</string>
+
+    <!-- Lyrics panel -->
+    <string name="settings_lyrics_page_theme">歌词页主题</string>
+    <string name="settings_lyrics_page_theme_desc">歌词云与信笺会隐藏播放控件</string>
+    <string name="settings_lyrics_priority">歌词优先级</string>
+    <string name="settings_lyrics_priority_desc">缺少首选时自动使用下一项</string>
+    <string name="settings_lyrics_section_seal">信笺朱印</string>
+    <string name="settings_lyrics_seal_image">朱印图片</string>
+    <string name="settings_lyrics_seal_default_desc">当前：默认印章；建议使用透明 PNG / WebP</string>
+    <string name="settings_lyrics_seal_custom_desc">当前：自定义图片；新导入会覆盖旧图片</string>
+    <string name="settings_lyrics_seal_restore">恢复默认印章</string>
+    <string name="settings_lyrics_seal_restore_desc">保留大小、浓度和旋转设置</string>
+    <string name="settings_lyrics_seal_restored_toast">已恢复默认信笺朱印</string>
+    <string name="settings_lyrics_seal_size">朱印大小</string>
+    <string name="settings_lyrics_seal_opacity">朱印浓度</string>
+    <string name="settings_lyrics_seal_rotation">朱印旋转</string>
+    <string name="settings_lyrics_section_general">通用显示</string>
+    <string name="settings_lyrics_global_offset">全局歌词偏移</string>
+    <string name="settings_lyrics_global_offset_desc">当前 %1$s；正数提前，负数延后</string>
+    <string name="settings_lyrics_auto_split">自动拆分同行歌词</string>
+    <string name="settings_lyrics_auto_split_desc">仅针对无独立原文/译文结构的逐行歌词；不改变逐字时间轴</string>
+    <string name="settings_lyrics_display_content">歌词显示内容</string>
+    <string name="settings_lyrics_display_content_desc">选择全部、原文或译文；不受上方拆分开关影响</string>
+    <string name="settings_lyrics_reading">显示读音 / 罗马音</string>
+    <string name="settings_lyrics_reading_desc">歌词自带读音时显示在原文上方</string>
+    <string name="settings_lyrics_hide_credits">隐藏作词 / 作曲信息</string>
+    <string name="settings_lyrics_hide_credits_desc">自动隐藏歌词首尾的作词、作曲、编曲等制作人员行</string>
+    <string name="settings_lyrics_color">歌词颜色</string>
+    <string name="settings_lyrics_color_desc">动态取色跟随歌曲；自动模式按背景选择黑白</string>
+    <string name="settings_lyrics_info_bar">信息行歌词</string>
+    <string name="settings_lyrics_info_bar_desc">暂停或无歌词时恢复列表信息</string>
+    <string name="settings_lyrics_notification">通知栏歌词</string>
+    <string name="settings_lyrics_notification_desc">主位显示歌词，副位显示歌名与歌手；车载蓝牙兼容为实验功能</string>
+    <string name="settings_lyrics_lyricon">词幕歌词</string>
+    <string name="settings_lyrics_lyricon_desc">提供逐字、翻译与罗马音</string>
+    <string name="settings_lyrics_external_summary">当前：%1$s</string>
+    <string name="settings_lyrics_word_anim">逐字动画</string>
+    <string name="settings_lyrics_word_anim_desc">仅作用于真实逐字歌词</string>
+    <string name="settings_lyrics_force_word_style">强制使用逐字歌词样式</string>
+    <string name="settings_lyrics_force_word_style_desc">无逐字时间轴时按播放进度填充当前句</string>
+    <string name="settings_lyrics_alignment">歌词页对齐</string>
+    <string name="settings_lyrics_active_position">当前行位置</string>
+    <string name="settings_lyrics_active_position_desc">数值越小越靠上</string>
+    <string name="settings_lyrics_main_size">原歌词字号</string>
+    <string name="settings_lyrics_sub_size">翻译歌词字号</string>
+    <string name="settings_lyrics_line_spacing">行间距</string>
+    <string name="settings_lyrics_immersive">歌词页沉浸模式</string>
+    <string name="settings_lyrics_immersive_desc">隐藏进度条与底部控件</string>
+    <string name="settings_lyrics_font">歌词字体</string>
+    <string name="settings_lyrics_font_current_desc">当前：%1$s · 支持 TTF / OTF</string>
+    <string name="settings_lyrics_font_desc">支持 TTF / OTF</string>
+
+    <!-- External lyrics panel -->
+    <string name="settings_ext_lyrics_section_output">输出方式</string>
+    <string name="settings_ext_lyrics_output">外部歌词输出</string>
+    <string name="settings_ext_lyrics_overlay_permission_toast">请先允许悬浮窗权限</string>
+    <string name="settings_ext_lyrics_desktop_main_size">桌面歌词：主歌词大小</string>
+    <string name="settings_ext_lyrics_desktop_sub_size">桌面歌词：副歌词大小</string>
+    <string name="settings_ext_lyrics_desktop_sub_desc">罗马音与译文</string>
+    <string name="settings_ext_lyrics_desktop_content">桌面歌词显示内容</string>
+    <string name="settings_ext_lyrics_fallback_original">无译文时回退原文</string>
+    <string name="settings_ext_lyrics_desktop_word">桌面歌词逐字</string>
+    <string name="settings_ext_lyrics_fallback_line">无逐字时间轴时回退逐行</string>
+    <string name="settings_ext_lyrics_desktop_width">桌面歌词可用宽度</string>
+    <string name="settings_ext_lyrics_width_desc" formatted="false">100% 仍保留两侧边距</string>
+    <string name="settings_ext_lyrics_status_main_size">状态栏歌词：原文大小</string>
+    <string name="settings_ext_lyrics_status_sub_size">状态栏歌词：译文大小</string>
+    <string name="settings_ext_lyrics_status_split">状态栏歌词分割双语</string>
+    <string name="settings_ext_lyrics_status_split_desc">关闭后合并为一行</string>
+    <string name="settings_ext_lyrics_status_content">状态栏歌词显示内容</string>
+    <string name="settings_ext_lyrics_status_word">状态栏歌词逐字</string>
+    <string name="settings_ext_lyrics_status_vertical">状态栏歌词上下位置</string>
+    <string name="settings_ext_lyrics_status_vertical_desc">相对屏幕顶部</string>
+    <string name="settings_ext_lyrics_status_horizontal">状态栏歌词左右微调</string>
+    <string name="settings_ext_lyrics_status_horizontal_desc">负值向左，正值向右</string>
+    <string name="settings_ext_lyrics_status_width">状态栏歌词可用宽度</string>
+    <string name="settings_ext_lyrics_status_align">状态栏歌词文字对齐</string>
+    <string name="settings_ext_lyrics_section_style">通用样式</string>
+    <string name="settings_ext_lyrics_visibility">外部歌词显示规则</string>
+    <string name="settings_ext_lyrics_visibility_desc">可在 Mica 前台时自动隐藏</string>
+    <string name="settings_ext_lyrics_filled_color_desc">支持单色或最多四色渐变</string>
+    <string name="settings_ext_lyrics_gradient_count">渐变颜色数量</string>
+    <string name="settings_ext_lyrics_gradient_angle">渐变角度</string>
+    <string name="settings_ext_lyrics_edit_filled">编辑已填充歌词颜色</string>
+    <string name="settings_ext_lyrics_current_value">当前 %1$s</string>
+    <string name="settings_ext_lyrics_custom_unfilled">自定义未填充颜色</string>
+    <string name="settings_ext_lyrics_custom_unfilled_desc">关闭时颜色跟随已填充；未填充透明度 %1$d%%</string>
+    <string name="settings_ext_lyrics_edit_unfilled">编辑未填充歌词颜色</string>
+    <string name="settings_ext_lyrics_unfilled_current_desc">当前 %1$s · 透明度 %2$d%%</string>
+    <string name="settings_ext_lyrics_unfilled_title">未填充歌词颜色</string>
+    <string name="settings_ext_lyrics_unfilled_opacity">未填充歌词透明度</string>
+    <string name="settings_ext_lyrics_unfilled_opacity_desc">文字颜色的不透明度；阴影和发光单独调整</string>
+    <string name="settings_ext_lyrics_filled_opacity">已填充歌词透明度</string>
+    <string name="settings_ext_lyrics_filled_opacity_desc">只影响逐字填充后的文字</string>
+    <string name="settings_ext_lyrics_shadow">外部歌词阴影强度</string>
+    <string name="settings_ext_lyrics_glow">外部歌词发光强度</string>
+</resources>

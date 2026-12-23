@@ -16,8 +16,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.mica.music.R
 import com.mica.music.ui.theme.MicaTheme
 
 /** Owned by a single search visit; a hidden conditional row never registers itself. */
@@ -47,9 +49,10 @@ internal fun settingsSearchAnchor(id: String): Modifier {
             requester.bringIntoView()
         }
     }
+    val anchorStateDescription = stringResource(R.string.settings_search_anchor_state)
     return tagged
         .background(MicaTheme.colors.accent.copy(alpha = 0.12f))
-        .semantics { stateDescription = "搜索定位" }
+        .semantics { stateDescription = anchorStateDescription }
         .bringIntoViewRequester(requester)
         .onGloballyPositioned { laidOut = true }
 }

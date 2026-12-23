@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppHiResBadgeImporter
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.CompactLyricsLineMode
@@ -40,10 +42,10 @@ internal fun PlaybackSettingsPanel(
     onOpenCustomPlayerLayoutEditor: () -> Unit = {},
     onOpenPlayerInfo: () -> Unit = {},
 ) {
-    SettingsSectionTitle("主题")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_theme))
 
     SettingsChoiceRow(
-        title = "播放页特殊主题",
+        title = stringResource(R.string.settings_playback_special_theme),
         modifier = settingsSearchAnchor("playback.theme"),
         choices = PlayerCoverFlowChoices,
         selectedValue = uiSettings.playerCoverFlowMode.ordinal,
@@ -53,13 +55,13 @@ internal fun PlaybackSettingsPanel(
     )
 
     Spacer(Modifier.height(HifiSpacing.lg))
-    SettingsSectionTitle("封面与播放页")
+    SettingsSectionTitle(stringResource(R.string.settings_playback_section_cover))
 
     if (!ParticleCoverThemePolicy.forcesSquareCrop(uiSettings.playerCoverFlowMode)) {
         SettingsChoiceRow(
-            title = "封面显示",
+            title = stringResource(R.string.settings_playback_cover_display),
             modifier = settingsSearchAnchor("playback.cover-display"),
-            subtitle = "原样比例保留完整封面；裁切填充居中裁切",
+            subtitle = stringResource(R.string.settings_playback_cover_display_desc),
             choices = CoverDisplayChoices,
             selectedValue = uiSettings.coverDisplayMode.ordinal,
             onSelect = { ordinal ->
@@ -69,7 +71,7 @@ internal fun PlaybackSettingsPanel(
     }
 
     SettingsChoiceRow(
-        title = "播放页背景",
+        title = stringResource(R.string.settings_playback_bg),
         modifier = settingsSearchAnchor("playback.lower-background"),
         choices = PlayerLowerBgChoices,
         selectedValue = uiSettings.playerLowerBackground.ordinal,
@@ -79,7 +81,7 @@ internal fun PlaybackSettingsPanel(
     )
 
     SettingsChoiceRow(
-        title = "播放页 UI 颜色",
+        title = stringResource(R.string.settings_playback_ui_color),
         modifier = settingsSearchAnchor("playback.content-color"),
         choices = PlaybackContentColorChoices,
         selectedValue = uiSettings.playerPageTextColorMode.ordinal,
@@ -92,16 +94,16 @@ internal fun PlaybackSettingsPanel(
 
     if (uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.STANDARD) {
         SettingsToggleRow(
-            title = "音乐 MV",
+            title = stringResource(R.string.settings_playback_music_video),
             modifier = settingsSearchAnchor("playback.music-video"),
-            subtitle = "匹配同目录同名 MP4；从下一首生效",
+            subtitle = stringResource(R.string.settings_playback_music_video_desc),
             checked = uiSettings.musicVideoEnabled,
             onCheckedChange = uiSettings::updateMusicVideoEnabled,
         )
         SettingsToggleRow(
-            title = "视频专辑封面",
+            title = stringResource(R.string.settings_playback_video_cover),
             modifier = settingsSearchAnchor("playback.video-album-cover"),
-            subtitle = "匹配同目录专辑同名 MP4；开启后需重扫曲库",
+            subtitle = stringResource(R.string.settings_playback_video_cover_desc),
             checked = uiSettings.videoAlbumCoverEnabled,
             onCheckedChange = uiSettings::updateVideoAlbumCoverEnabled,
         )
@@ -109,13 +111,12 @@ internal fun PlaybackSettingsPanel(
 
     if (uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.CUSTOM_STANDARD) {
         SettingsActionRow(
-            title = "进入播放页布局编辑",
+            title = stringResource(R.string.settings_playback_layout_edit),
             modifier = settingsSearchAnchor("playback.custom-layout"),
-            subtitle = if (canOpenCustomPlayerLayoutEditor) {
-                "拖动、缩放、显隐；选中封面可设阴影和点击播放"
-            } else {
-                "请先播放一首歌曲"
-            },
+            subtitle = stringResource(
+                if (canOpenCustomPlayerLayoutEditor) R.string.settings_playback_layout_edit_desc
+                else R.string.settings_playback_layout_edit_need_song,
+            ),
             enabled = canOpenCustomPlayerLayoutEditor,
             onClick = onOpenCustomPlayerLayoutEditor,
         )
@@ -127,23 +128,25 @@ internal fun PlaybackSettingsPanel(
             uiSettings.playerLowerBackground.supportsStandardCoverEdgeProgress)
     if (coverEdgeProgressAvailable) {
         SettingsToggleRow(
-            title = "封面底边进度",
+            title = stringResource(R.string.settings_playback_cover_edge_progress),
             modifier = settingsSearchAnchor("playback.cover-edge-progress"),
-            subtitle = when {
-                uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.PARTICLE_COVER ->
-                    "当前主题下开启后将隐藏进度条与频谱"
-                uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.STANDARD ->
-                    "开启后将进度条与频谱移到专辑图底边"
-                else ->
-                    "当前特殊主题支持将进度条与频谱移到专辑图底边"
-            },
+            subtitle = stringResource(
+                when {
+                    uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.PARTICLE_COVER ->
+                        R.string.settings_playback_cover_edge_hide_desc
+                    uiSettings.playerCoverFlowMode == PlayerCoverFlowMode.STANDARD ->
+                        R.string.settings_playback_cover_edge_move_desc
+                    else ->
+                        R.string.settings_playback_cover_edge_supported_desc
+                },
+            ),
             checked = uiSettings.coverEdgeProgress,
             onCheckedChange = { uiSettings.updateCoverEdgeProgress(it) },
         )
     }
 
     SettingsToggleRow(
-        title = "播放时屏幕常亮",
+        title = stringResource(R.string.settings_playback_keep_screen_on),
         modifier = settingsSearchAnchor("playback.keep-screen-on"),
         checked = uiSettings.keepScreenOnWhenPlaying,
         onCheckedChange = { uiSettings.updateKeepScreenOnWhenPlaying(it) },
@@ -151,17 +154,17 @@ internal fun PlaybackSettingsPanel(
 
     if (uiSettings.playerCoverFlowMode.supportsImmersiveLower) {
         SettingsToggleRow(
-            title = "沉浸模式",
+            title = stringResource(R.string.settings_playback_immersive),
             modifier = settingsSearchAnchor("playback.immersive-lower"),
-            subtitle = "标准主题在封面以下仅保留标题与艺术家；拍立得回忆会把歌名、歌手与进度收进相纸，轻点播放/暂停、长按照片退出",
+            subtitle = stringResource(R.string.settings_playback_immersive_desc),
             checked = uiSettings.playerImmersiveLower,
             onCheckedChange = uiSettings::updatePlayerImmersiveLower,
         )
         if (uiSettings.playerCoverFlowMode.usesPhotoStack) {
             SettingsToggleRow(
-                title = "沉浸时标题显示歌词",
+                title = stringResource(R.string.settings_playback_immersive_lyrics),
                 modifier = settingsSearchAnchor("playback.photo-stack-immersive-lyrics"),
-                subtitle = "歌词替换相纸歌名；译文作为副标题",
+                subtitle = stringResource(R.string.settings_playback_immersive_lyrics_desc),
                 checked = uiSettings.photoStackImmersiveLyricsEnabled,
                 onCheckedChange = uiSettings::updatePhotoStackImmersiveLyricsEnabled,
             )
@@ -170,9 +173,9 @@ internal fun PlaybackSettingsPanel(
 
     if (uiSettings.playerCoverFlowMode.usesCompactLyricsLinePreference()) {
         SettingsChoiceRow(
-            title = "折叠歌词行数",
+            title = stringResource(R.string.settings_playback_compact_lyrics_lines),
             modifier = settingsSearchAnchor("playback.compact-lyrics"),
-            subtitle = "自动：按可用高度在一行与三行间切换",
+            subtitle = stringResource(R.string.settings_playback_compact_lyrics_lines_desc),
             choices = CompactLyricsLineModeChoices,
             selectedValue = uiSettings.compactLyricsLineMode.ordinal,
             onSelect = { ordinal ->
@@ -182,19 +185,19 @@ internal fun PlaybackSettingsPanel(
     }
 
     SettingsToggleRow(
-        title = "隐藏歌名括号内容",
+        title = stringResource(R.string.settings_playback_strip_brackets),
         modifier = settingsSearchAnchor("playback.strip-title-parentheses"),
-        subtitle = "不会修改曲库原始标题",
+        subtitle = stringResource(R.string.settings_playback_strip_brackets_desc),
         checked = uiSettings.stripSongTitleParentheses,
         onCheckedChange = { uiSettings.updateStripSongTitleParentheses(it) },
     )
 
     Spacer(Modifier.height(HifiSpacing.lg))
 
-    SettingsSectionTitle("动态效果")
+    SettingsSectionTitle(stringResource(R.string.settings_playback_section_motion))
 
     SettingsToggleRow(
-        title = "频谱条",
+        title = stringResource(R.string.settings_playback_spectrum),
         modifier = settingsSearchAnchor("playback.spectrum"),
         checked = uiSettings.spectrumEnabled,
         onCheckedChange = { uiSettings.updateSpectrumEnabled(it) },
@@ -202,21 +205,22 @@ internal fun PlaybackSettingsPanel(
 
     Spacer(Modifier.height(HifiSpacing.lg))
     SettingsNavigationRow(
-        title = "信息行",
+        title = stringResource(R.string.settings_detail_player_info),
         subtitle = playerInfoSummary(uiSettings.playerInfoVisibility),
         onClick = onOpenPlayerInfo,
     )
 }
 
+@Composable
 internal fun playerInfoSummary(info: PlayerInfoVisibility): String = buildList {
-    if (info.showFormat) add("格式")
-    if (info.showSampleRate) add("位深/采样率")
-    if (info.showBitrate) add("比特率")
-    if (info.showPlaybackSpeed) add("速度")
-    if (info.showPlaybackPitch) add("音高")
-    if (info.showCurrentTime) add("时间")
-    if (info.showCustomText) add("自定义文字")
-}.joinToString(" · ").ifEmpty { "未显示参数 · Hi-Res 标志" }
+    if (info.showFormat) add(stringResource(R.string.settings_playback_info_format))
+    if (info.showSampleRate) add(stringResource(R.string.settings_playback_info_sample_rate))
+    if (info.showBitrate) add(stringResource(R.string.settings_playback_info_bitrate))
+    if (info.showPlaybackSpeed) add(stringResource(R.string.settings_playback_info_speed))
+    if (info.showPlaybackPitch) add(stringResource(R.string.settings_playback_info_pitch))
+    if (info.showCurrentTime) add(stringResource(R.string.settings_playback_info_time))
+    if (info.showCustomText) add(stringResource(R.string.settings_playback_info_custom_text))
+}.joinToString(" · ").ifEmpty { stringResource(R.string.settings_playback_info_empty_summary) }
 
 @Composable
 internal fun PlayerInfoSettingsPanel(uiSettings: AppUiSettings) {
@@ -238,58 +242,86 @@ internal fun PlayerInfoSettingsPanel(uiSettings: AppUiSettings) {
         }
     }
 
-    SettingsSectionTitle("信息行内容")
+    SettingsSectionTitle(stringResource(R.string.settings_playback_info_section_content))
 
     val playerInfo = uiSettings.playerInfoVisibility
     fun updatePlayerInfo(transform: (PlayerInfoVisibility) -> PlayerInfoVisibility) {
         uiSettings.updatePlayerInfoVisibility(transform(uiSettings.playerInfoVisibility))
     }
-    SettingsToggleRow("格式", "显示容器格式，如 FLAC、MP3", playerInfo.showFormat, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_format),
+        stringResource(R.string.settings_playback_info_format_desc),
+        playerInfo.showFormat,
+        { checked ->
         updatePlayerInfo { it.copy(showFormat = checked) }
     }, modifier = settingsSearchAnchor("playback.info-format"))
-    SettingsToggleRow("位深/采样率", "显示如 24bit/96kHz", playerInfo.showSampleRate, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_sample_rate),
+        stringResource(R.string.settings_playback_info_sample_rate_desc),
+        playerInfo.showSampleRate,
+        { checked ->
         updatePlayerInfo { it.copy(showSampleRate = checked) }
     }, modifier = settingsSearchAnchor("playback.info-sample-rate"))
-    SettingsToggleRow("比特率", "显示如 320 kbps", playerInfo.showBitrate, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_bitrate),
+        stringResource(R.string.settings_playback_info_bitrate_desc),
+        playerInfo.showBitrate,
+        { checked ->
         updatePlayerInfo { it.copy(showBitrate = checked) }
     }, modifier = settingsSearchAnchor("playback.info-bitrate"))
-    SettingsToggleRow("速度", "显示当前播放速度，如 1.25x", playerInfo.showPlaybackSpeed, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_speed),
+        stringResource(R.string.settings_playback_info_speed_desc),
+        playerInfo.showPlaybackSpeed,
+        { checked ->
         updatePlayerInfo { it.copy(showPlaybackSpeed = checked) }
     }, modifier = settingsSearchAnchor("playback.info-speed"))
-    SettingsToggleRow("音高", "显示当前变调，如 +2 半音", playerInfo.showPlaybackPitch, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_pitch),
+        stringResource(R.string.settings_playback_info_pitch_desc),
+        playerInfo.showPlaybackPitch,
+        { checked ->
         updatePlayerInfo { it.copy(showPlaybackPitch = checked) }
     }, modifier = settingsSearchAnchor("playback.info-pitch"))
-    SettingsToggleRow("时间", "显示当前系统时间", playerInfo.showCurrentTime, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_time),
+        stringResource(R.string.settings_playback_info_time_desc),
+        playerInfo.showCurrentTime,
+        { checked ->
         updatePlayerInfo { it.copy(showCurrentTime = checked) }
     }, modifier = settingsSearchAnchor("playback.info-time"))
-    SettingsToggleRow("自定义文字", "追加自定义文字", playerInfo.showCustomText, { checked ->
+    SettingsToggleRow(
+        stringResource(R.string.settings_playback_info_custom_text),
+        stringResource(R.string.settings_playback_info_custom_text_desc),
+        playerInfo.showCustomText,
+        { checked ->
         updatePlayerInfo { it.copy(showCustomText = checked) }
     }, modifier = settingsSearchAnchor("playback.info-custom-text"))
     if (playerInfo.showCustomText) {
         SettingsTextFieldRow(
             value = playerInfo.customText,
             onValueChange = { text -> updatePlayerInfo { it.copy(customText = text) } },
-            placeholder = "输入自定义文本",
+            placeholder = stringResource(R.string.settings_playback_info_custom_text_placeholder),
             enabled = playerInfo.showCustomText,
         )
     }
 
     Spacer(Modifier.height(HifiSpacing.lg))
     SettingsChoiceRow(
-        title = "Hi-Res 标志",
+        title = stringResource(R.string.settings_playback_hires_badge),
         modifier = settingsSearchAnchor("playback.hires-badge"),
         subtitle = if (
             uiSettings.hiResBadgeStyle == HiResBadgeStyle.CUSTOM_IMAGE &&
             uiSettings.hiResBadgeCustomImagePath != null
         ) {
-            "已设置自定义图片"
+            stringResource(R.string.settings_playback_hires_custom_set)
         } else {
             null
         },
         choices = buildList {
             addAll(HiResBadgeStyleChoices)
             if (uiSettings.hiResBadgeCustomImagePath != null) {
-                add(100 to "移除图片")
+                add(100 to stringResource(R.string.settings_playback_hires_remove))
             }
         },
         selectedValue = uiSettings.hiResBadgeStyle.ordinal,
@@ -298,7 +330,11 @@ internal fun PlayerInfoSettingsPanel(uiSettings: AppUiSettings) {
                 100 -> {
                     uiSettings.updateHiResBadgeCustomImagePath(null)
                     uiSettings.updateHiResBadgeStyle(HiResBadgeStyle.DEFAULT)
-                    Toast.makeText(context, "已取消使用自定义 Hi-Res 图片", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.settings_playback_hires_removed_toast),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
                 HiResBadgeStyle.CUSTOM_IMAGE.ordinal -> {
                     badgeImagePicker.launch(

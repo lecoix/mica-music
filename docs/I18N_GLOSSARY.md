@@ -364,6 +364,66 @@
 | `tutorial_sort_title` | 拖拽排序后再锁定 | Reorder tracks, then lock | 教程步骤 6 |
 | `tutorial_scan_invite_prompt` | 正在扫描，先看看使用提示？ | Scanning… Open usage tips? | 扫描时浮条邀请提示 |
 
+---
+
+## 批 7a 新增术语（`ui/screens/settings/` 框架、外观、色彩弹窗、播放页、歌词、外部歌词，`strings_settings.xml`）
+
+### 设置框架与分类（`SettingsScreen` / `SettingsCategoryList` / `SettingsNavigation` / `SettingsModels`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_cat_appearance_title` | 外观 | Appearance | 一级分类 |
+| `settings_cat_playback_title` | 播放页 | Now Playing | 一级分类 |
+| `settings_cat_lyrics_title` | 歌词 | Lyrics | 一级分类 |
+| `settings_cat_library_title` | 曲库与扫描 | Library & Scan | 一级分类 |
+| `settings_cat_audio_title` | 音频与设备 | Audio & Devices | 一级分类 |
+| `settings_cat_diagnostics_title` | 诊断与系统 | Diagnostics & System | 一级分类 |
+| `settings_detail_wallpaper` / `mini_player` / `player_info` | 壁纸 / 迷你播放栏 / 信息行 | Wallpaper / Mini Player / Info Bar | 二级详情页标题 |
+| `settings_detail_usb` / `remote` / `external_lyrics` | USB 独占输出 / 远程曲库 / 外部歌词 | Exclusive USB Output / Remote Library / External Lyrics | 二级详情页标题 |
+| `settings_review_tutorial` | 重新查看教程 | Replay Tutorial | 设置页底部技巧入口 |
+| `settings_badge_experimental` / `drawer_entry` | 实验功能 / 侧栏入口 | Experimental / Drawer | 搜索结果副标题标签 |
+| `settings_theme_system` / `light` / `dark` | 跟随系统 / 浅色 / 深色 | Follow System / Light / Dark | 主题选项 |
+| `settings_lyrics_mode_line` / `word` | 整行 / 逐字 | Line / Word-by-word | 迷你栏与信息行歌词模式 |
+| `settings_bilingual_all` / `full` / `original` / `translation` | 全部 / 全文 / 仅原文 / 仅译文 | All / Full / Original Only / Translation Only | 双语显示选项 |
+| `settings_replaygain_track` / `album` | 按曲目 / 按专辑 | By Track / By Album | ReplayGain 模式 |
+
+### 外观、壁纸与色彩弹窗（`SettingsAppearancePanel` / `CustomWallpaperCropDialog` / `color/*`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_appearance_accent` / `mica_bg` | 强调色 / 云母背景 | Accent Color / Mica Background | 核心视觉外观项 |
+| `settings_appearance_sidebar_playlists` | 侧栏歌单样式 | Sidebar Playlist Style | 侧边栏歌单展示方式 |
+| `settings_appearance_hide_status_bar` | 隐藏状态栏 | Hide Status Bar | 状态栏可见性 |
+| `settings_appearance_app_icon` | 应用图标 | App Icon | 桌面图标切换 |
+| `settings_wallpaper_custom_title` / `crop_title` / `overlay_title` / `blur_title` | 自定义壁纸 / 调整壁纸裁切 / 壁纸遮罩强度 / 壁纸模糊度 | Custom Wallpaper / Adjust Wallpaper Crop / Wallpaper Overlay / Wallpaper Blur | 壁纸子页选项 |
+| `settings_hsv_hue` / `saturation` / `value` | 色相 / 饱和度 / 明度 | Hue / Saturation / Brightness | HSV 调色滑块 |
+| `settings_color_dual` / `single` | 双色 / 单色 | Two-Tone / Solid | 自定义云母背景模式 |
+| `settings_mini_player_swipe_title` / `left` / `right` | 滑动切歌 / 左滑 / 右滑 | Swipe to Skip / Swipe Left / Swipe Right | 迷你播放栏手势 |
+
+### 播放页与信息行（`SettingsPlaybackPanel`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_playback_special_theme` | 播放页特殊主题 | Special Player Theme | 封面流 / 拍立得 / 粒子等主题 |
+| `settings_playback_cover_display` / `cover_edge_progress` | 封面显示 / 封面底边进度 | Cover Display / Cover-Edge Progress | 封面比例与底边进度条 |
+| `settings_playback_music_video` / `video_cover` | 音乐 MV / 视频专辑封面 | Music Video (MV) / Video Album Cover | 同目录 MP4 匹配开关 |
+| `settings_playback_layout_edit` | 进入播放页布局编辑 | Edit Player Layout | 自定义标准主题入口 |
+| `settings_playback_immersive` / `immersive_lyrics` | 沉浸模式 / 沉浸时标题显示歌词 | Immersive Mode / Show Lyrics in Immersive Title | 播放页沉浸开关 |
+| `settings_playback_strip_brackets` | 隐藏歌名括号内容 | Hide Bracketed Text in Titles | 展示层去括号开关 |
+| `settings_playback_spectrum` | 频谱条 | Spectrum Bar | 播放页动态频谱 |
+| `settings_playback_info_format` / `sample_rate` / `bitrate` / `speed` / `pitch` / `time` / `custom_text` | 格式 / 位深/采样率 / 比特率 / 速度 / 音高 / 时间 / 自定义文字 | Format / Bit Depth / Sample Rate / Bitrate / Speed / Pitch / Clock / Custom Text | 信息行字段开关 |
+| `settings_playback_hires_badge` | Hi-Res 标志 | Hi-Res Badge | Hi-Res 角标样式 |
+
+### 歌词与外部歌词（`SettingsLyricsPanel` / `ExternalLyricsSettingsPanel`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_lyrics_page_theme` / `priority` | 歌词页主题 / 歌词优先级 | Lyrics Page Theme / Lyrics Source Priority | 歌词主题与来源优先级 |
+| `settings_lyrics_section_seal` / `seal_image` / `seal_size` / `seal_opacity` / `seal_rotation` | 信笺朱印 / 朱印图片 / 朱印大小 / 朱印浓度 / 朱印旋转 | Letter Seal / Seal Image / Seal Size / Seal Opacity / Seal Rotation | 信笺主题朱印定制 |
+| `settings_lyrics_global_offset` / `auto_split` / `reading` / `hide_credits` | 全局歌词偏移 / 自动拆分同行歌词 / 显示读音 / 罗马音 / 隐藏作词 / 作曲信息 | Global Lyrics Offset / Auto-Split Inline Bilingual Lyrics / Show Readings / Romaji / Hide Lyricist / Composer Credits | 通用歌词显示项 |
+| `settings_lyrics_info_bar` / `notification` / `lyricon` | 信息行歌词 / 通知栏歌词 / 词幕歌词 | Info Bar Lyrics / Notification Lyrics / Lyricon Lyrics | 歌词输出渠道 |
+| `settings_lyrics_word_anim` / `force_word_style` / `alignment` / `active_position` | 逐字动画 / 强制使用逐字歌词样式 / 歌词页对齐 / 当前行位置 | Word-by-Word Animation / Force Word-by-Word Style / Lyrics Alignment / Active Line Position | 经典列表样式 |
+| `settings_ext_lyrics_output` / `visibility` | 外部歌词输出 / 外部歌词显示规则 | External Lyrics Output / External Lyrics Visibility | 外部悬浮/状态栏歌词总控 |
+| `settings_ext_lyrics_desktop_main_size` / `status_main_size` | 桌面歌词：主歌词大小 / 状态栏歌词：原文大小 | Floating Lyrics: Main Size / Status Bar Lyrics: Original Size | 桌面歌词统一译作 Floating Lyrics |
+| `settings_color_filled_title` / `settings_ext_lyrics_unfilled_title` | 已填充歌词颜色 / 未填充歌词颜色 | Filled Lyrics Color / Unfilled Lyrics Color | 逐字填充配色 |
+| `settings_ext_lyrics_shadow` / `glow` | 外部歌词阴影强度 / 外部歌词发光强度 | External Lyrics Shadow / External Lyrics Glow | 外部歌词文字特效 |
+
 
 
 

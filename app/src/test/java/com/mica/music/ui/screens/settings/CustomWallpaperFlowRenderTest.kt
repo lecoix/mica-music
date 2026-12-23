@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.CustomWallpaperCrop
 import com.mica.music.ui.theme.CustomWallpaperImageState
 import com.mica.music.ui.theme.MicaTheme
@@ -48,8 +49,9 @@ class CustomWallpaperFlowRenderTest {
             }
         }
 
-        composeRule.onNodeWithText("调整壁纸裁切").assertIsDisplayed()
-        composeRule.onNodeWithText("应用").assertIsDisplayed()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        composeRule.onNodeWithText(context.getString(R.string.settings_wallpaper_crop_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings_action_apply)).assertIsDisplayed()
     }
 
     @Test

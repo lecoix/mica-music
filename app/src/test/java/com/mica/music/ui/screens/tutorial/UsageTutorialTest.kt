@@ -104,11 +104,12 @@ class UsageTutorialTest {
             UsageTutorialPreferences.initialize(context)
             assertTrue(UsageTutorialPreferences.isCompleted(context))
         }
-        compose.onNodeWithText("重新查看教程").performClick()
+        val reviewTutorialLabel = context.getString(R.string.settings_review_tutorial)
+        compose.onNodeWithText(reviewTutorialLabel).performClick()
         compose.onNodeWithText(context.getString(UsageTip.DRAWER.titleRes)).assertIsDisplayed()
         compose.onNodeWithText(nextLabel).performClick()
         compose.onNodeWithText(closeLabel).performClick()
-        compose.onNodeWithText("重新查看教程").assertExists()
+        compose.onNodeWithText(reviewTutorialLabel).assertExists()
         assertEquals(0, UsageTutorialPreferences.page(context))
     }
 

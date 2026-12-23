@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppFontImporter
 import com.mica.music.data.AppFontSelection
 import com.mica.music.data.AppFontSource
@@ -77,12 +78,12 @@ internal fun LyricsSettingsPanel(
         }
     }
 
-    SettingsSectionTitle("主题")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_theme))
 
     SettingsChoiceRow(
-        title = "歌词页主题",
+        title = stringResource(R.string.settings_lyrics_page_theme),
         modifier = settingsSearchAnchor("lyrics.theme"),
-        subtitle = "歌词云与信笺会隐藏播放控件",
+        subtitle = stringResource(R.string.settings_lyrics_page_theme_desc),
         choices = LyricsPageThemeChoices,
         selectedValue = uiSettings.lyricsPageTheme.ordinal,
         onSelect = { ordinal ->
@@ -90,31 +91,31 @@ internal fun LyricsSettingsPanel(
         },
     )
 
+    val lyricsPriorityChoices = LyricsPriorityChoices
     SettingsDropdownRow(
-        title = "歌词优先级",
+        title = stringResource(R.string.settings_lyrics_priority),
         modifier = settingsSearchAnchor("lyrics.priority"),
-        subtitle = "缺少首选时自动使用下一项",
-        choices = LyricsPriorityChoices.mapIndexed { index, (_, label) -> index to label },
-        selectedValue = LyricsPriorityChoices.indexOfFirst {
+        subtitle = stringResource(R.string.settings_lyrics_priority_desc),
+        choices = lyricsPriorityChoices.mapIndexed { index, (_, label) -> index to label },
+        selectedValue = lyricsPriorityChoices.indexOfFirst {
             it.first == uiSettings.lyricsSlotPriority
         }.coerceAtLeast(0),
         onSelect = { index ->
-            LyricsPriorityChoices.getOrNull(index)?.first?.let(uiSettings::updateLyricsSlotPriority)
+            lyricsPriorityChoices.getOrNull(index)?.first?.let(uiSettings::updateLyricsSlotPriority)
         },
     )
 
     if (uiSettings.lyricsPageTheme == LyricsPageTheme.LETTER) {
         Spacer(Modifier.height(HifiSpacing.lg))
-        SettingsSectionTitle("信笺朱印")
+        SettingsSectionTitle(stringResource(R.string.settings_lyrics_section_seal))
 
         SettingsActionRow(
-            title = "朱印图片",
+            title = stringResource(R.string.settings_lyrics_seal_image),
             modifier = settingsSearchAnchor("lyrics.letter-seal-image"),
-            subtitle = if (uiSettings.letterSealCustomImagePath == null) {
-                "当前：默认印章；建议使用透明 PNG / WebP"
-            } else {
-                "当前：自定义图片；新导入会覆盖旧图片"
-            },
+            subtitle = stringResource(
+                if (uiSettings.letterSealCustomImagePath == null) R.string.settings_lyrics_seal_default_desc
+                else R.string.settings_lyrics_seal_custom_desc,
+            ),
             onClick = {
                 sealImagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -123,19 +124,23 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsActionRow(
-            title = "恢复默认印章",
+            title = stringResource(R.string.settings_lyrics_seal_restore),
             modifier = settingsSearchAnchor("lyrics.letter-seal-restore"),
-            subtitle = "保留大小、浓度和旋转设置",
+            subtitle = stringResource(R.string.settings_lyrics_seal_restore_desc),
             enabled = uiSettings.letterSealCustomImagePath != null,
             onClick = {
                 AppLetterSealImporter.clearSeal(context)
                 uiSettings.updateLetterSealCustomImagePath(null)
-                Toast.makeText(context, "已恢复默认信笺朱印", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.settings_lyrics_seal_restored_toast),
+                    Toast.LENGTH_SHORT,
+                ).show()
             },
         )
 
         SettingsDropdownRow(
-            title = "朱印大小",
+            title = stringResource(R.string.settings_lyrics_seal_size),
             modifier = settingsSearchAnchor("lyrics.letter-seal-size"),
             choices = LetterSealSizeChoices,
             selectedValue = uiSettings.letterSealSizeDp,
@@ -143,7 +148,7 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsDropdownRow(
-            title = "朱印浓度",
+            title = stringResource(R.string.settings_lyrics_seal_opacity),
             modifier = settingsSearchAnchor("lyrics.letter-seal-opacity"),
             choices = LetterSealOpacityChoices,
             selectedValue = uiSettings.letterSealOpacityPercent,
@@ -151,7 +156,7 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsDropdownRow(
-            title = "朱印旋转",
+            title = stringResource(R.string.settings_lyrics_seal_rotation),
             modifier = settingsSearchAnchor("lyrics.letter-seal-rotation"),
             choices = LetterSealRotationChoices,
             selectedValue = uiSettings.letterSealRotationDegrees,
@@ -161,26 +166,29 @@ internal fun LyricsSettingsPanel(
 
     Spacer(Modifier.height(HifiSpacing.lg))
 
-    SettingsSectionTitle("通用显示")
+    SettingsSectionTitle(stringResource(R.string.settings_lyrics_section_general))
 
     SettingsActionRow(
-        title = "全局歌词偏移",
+        title = stringResource(R.string.settings_lyrics_global_offset),
         modifier = settingsSearchAnchor("lyrics.global-offset"),
-        subtitle = "当前 ${formatLyricsOffset(androidx.compose.ui.platform.LocalContext.current, uiSettings.globalLyricsOffsetMs)}；正数提前，负数延后",
+        subtitle = stringResource(
+            R.string.settings_lyrics_global_offset_desc,
+            formatLyricsOffset(context, uiSettings.globalLyricsOffsetMs),
+        ),
         onClick = { showGlobalLyricsOffset = true },
     )
 
     SettingsToggleRow(
-        title = "自动拆分同行歌词",
+        title = stringResource(R.string.settings_lyrics_auto_split),
         modifier = settingsSearchAnchor("lyrics.split"),
-        subtitle = "仅针对无独立原文/译文结构的逐行歌词；不改变逐字时间轴",
+        subtitle = stringResource(R.string.settings_lyrics_auto_split_desc),
         checked = uiSettings.lyricSplitEnabled,
         onCheckedChange = uiSettings::updateLyricSplitEnabled,
     )
     SettingsChoiceRow(
-        title = "歌词显示内容",
+        title = stringResource(R.string.settings_lyrics_display_content),
         modifier = settingsSearchAnchor("lyrics.bilingual"),
-        subtitle = "选择全部、原文或译文；不受上方拆分开关影响",
+        subtitle = stringResource(R.string.settings_lyrics_display_content_desc),
         choices = LyricsLanguageDisplayChoices,
         selectedValue = uiSettings.lyricsBilingualDisplayMode.ordinal,
         onSelect = { ordinal ->
@@ -199,26 +207,26 @@ internal fun LyricsSettingsPanel(
     }
 
     SettingsToggleRow(
-        title = "显示读音 / 罗马音",
+        title = stringResource(R.string.settings_lyrics_reading),
         modifier = settingsSearchAnchor("lyrics.reading"),
-        subtitle = "歌词自带读音时显示在原文上方",
+        subtitle = stringResource(R.string.settings_lyrics_reading_desc),
         checked = uiSettings.lyricReadingEnabled,
         onCheckedChange = { uiSettings.updateLyricReadingEnabled(it) },
     )
 
     SettingsToggleRow(
-        title = "隐藏作词 / 作曲信息",
+        title = stringResource(R.string.settings_lyrics_hide_credits),
         modifier = settingsSearchAnchor("lyrics.hide-metadata"),
-        subtitle = "自动隐藏歌词首尾的作词、作曲、编曲等制作人员行",
+        subtitle = stringResource(R.string.settings_lyrics_hide_credits_desc),
         checked = uiSettings.hideLyricsMetadataEnabled,
         onCheckedChange = uiSettings::updateHideLyricsMetadataEnabled,
     )
 
 
     SettingsChoiceRow(
-        title = "歌词颜色",
+        title = stringResource(R.string.settings_lyrics_color),
         modifier = settingsSearchAnchor("lyrics.color"),
-        subtitle = "动态取色跟随歌曲；自动模式按背景选择黑白",
+        subtitle = stringResource(R.string.settings_lyrics_color_desc),
         choices = LyricsPageTextColorChoices,
         selectedValue = uiSettings.lyricsPageTextColorMode.ordinal,
         onSelect = { ordinal ->
@@ -228,7 +236,7 @@ internal fun LyricsSettingsPanel(
         },
     )
 
-    SettingsSectionTitle("歌词输出")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_lyrics_output))
 
     val infoRowLyricsMode = when {
         !uiSettings.infoRowLyricsEnabled -> 0
@@ -236,12 +244,12 @@ internal fun LyricsSettingsPanel(
         else -> 1
     }
     SettingsChoiceRow(
-        title = "信息行歌词",
+        title = stringResource(R.string.settings_lyrics_info_bar),
         modifier = settingsSearchAnchor("lyrics.info-row"),
         subtitle = when (infoRowLyricsMode) {
             0 -> null
-            2 -> "仅原文；无逐字时间轴时显示整行"
-            else -> "暂停或无歌词时恢复列表信息"
+            2 -> stringResource(R.string.settings_lyrics_word_fallback_desc)
+            else -> stringResource(R.string.settings_lyrics_info_bar_desc)
         },
         choices = InfoRowLyricsModeChoices,
         selectedValue = infoRowLyricsMode,
@@ -251,37 +259,40 @@ internal fun LyricsSettingsPanel(
         },
     )
     SettingsToggleRow(
-        title = "通知栏歌词",
+        title = stringResource(R.string.settings_lyrics_notification),
         modifier = settingsSearchAnchor("lyrics.notification"),
-        subtitle = "主位显示歌词，副位显示歌名与歌手；车载蓝牙兼容为实验功能",
+        subtitle = stringResource(R.string.settings_lyrics_notification_desc),
         checked = uiSettings.notificationLyricsEnabled,
         onCheckedChange = { uiSettings.updateNotificationLyricsEnabled(it) },
     )
 
     SettingsToggleRow(
-        title = "词幕歌词",
+        title = stringResource(R.string.settings_lyrics_lyricon),
         modifier = settingsSearchAnchor("lyrics.lyricon"),
-        subtitle = "提供逐字、翻译与罗马音",
+        subtitle = stringResource(R.string.settings_lyrics_lyricon_desc),
         checked = uiSettings.lyriconLyricsEnabled,
         onCheckedChange = { uiSettings.updateLyriconLyricsEnabled(it) },
     )
 
     SettingsActionRow(
-        title = "外部歌词",
+        title = stringResource(R.string.settings_detail_external_lyrics),
         modifier = settingsSearchAnchor("lyrics.external"),
-        subtitle = "当前：${stringResource(uiSettings.externalLyricsMode.settingsLabelRes)}",
+        subtitle = stringResource(
+            R.string.settings_lyrics_external_summary,
+            stringResource(uiSettings.externalLyricsMode.settingsLabelRes),
+        ),
         onClick = onOpenExternalLyrics,
     )
 
     if (uiSettings.lyricsPageTheme == LyricsPageTheme.LIST) {
         Spacer(Modifier.height(HifiSpacing.lg))
 
-        SettingsSectionTitle("经典列表")
+        SettingsSectionTitle(stringResource(R.string.settings_index_sec_lyrics_classic))
 
         SettingsChoiceRow(
-            title = "逐字动画",
+            title = stringResource(R.string.settings_lyrics_word_anim),
             modifier = settingsSearchAnchor("lyrics.classic-word-animation"),
-            subtitle = "仅作用于真实逐字歌词",
+            subtitle = stringResource(R.string.settings_lyrics_word_anim_desc),
             choices = LyricsWordAnimationPresetChoices,
             selectedValue = uiSettings.lyricsWordAnimationPreset.ordinal,
             onSelect = { ordinal ->
@@ -290,15 +301,15 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsToggleRow(
-            title = "强制使用逐字歌词样式",
+            title = stringResource(R.string.settings_lyrics_force_word_style),
             modifier = settingsSearchAnchor("lyrics.classic-line-fill"),
-            subtitle = "无逐字时间轴时按播放进度填充当前句",
+            subtitle = stringResource(R.string.settings_lyrics_force_word_style_desc),
             checked = uiSettings.lyricLineFillEnabled,
             onCheckedChange = { uiSettings.updateLyricLineFillEnabled(it) },
         )
 
         SettingsChoiceRow(
-            title = "歌词页对齐",
+            title = stringResource(R.string.settings_lyrics_alignment),
             modifier = settingsSearchAnchor("lyrics.classic-alignment"),
             choices = LyricsPageAlignmentChoices,
             selectedValue = uiSettings.lyricsPageAlignment.ordinal,
@@ -308,9 +319,9 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "当前行位置",
+            title = stringResource(R.string.settings_lyrics_active_position),
             modifier = settingsSearchAnchor("lyrics.classic-current-line-position"),
-            subtitle = "数值越小越靠上",
+            subtitle = stringResource(R.string.settings_lyrics_active_position_desc),
             value = uiSettings.lyricsCurrentLinePositionPercent,
             valueRange = MIN_LYRICS_CURRENT_LINE_POSITION_PERCENT..MAX_LYRICS_CURRENT_LINE_POSITION_PERCENT,
             suffix = " %",
@@ -318,7 +329,7 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "原歌词字号",
+            title = stringResource(R.string.settings_lyrics_main_size),
             modifier = settingsSearchAnchor("lyrics.classic-font-size"),
             value = uiSettings.lyricsPageFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
@@ -327,7 +338,7 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "翻译歌词字号",
+            title = stringResource(R.string.settings_lyrics_sub_size),
             modifier = settingsSearchAnchor("lyrics.classic-translation-size"),
             value = uiSettings.lyricsPageTranslationFontSizeSp,
             valueRange = MIN_LYRICS_PAGE_FONT_SIZE_SP..MAX_LYRICS_PAGE_FONT_SIZE_SP,
@@ -336,7 +347,7 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "行间距",
+            title = stringResource(R.string.settings_lyrics_line_spacing),
             modifier = settingsSearchAnchor("lyrics.classic-line-spacing"),
             value = uiSettings.lyricsPageLineSpacingDp,
             valueRange = MIN_LYRICS_PAGE_LINE_SPACING_DP..MAX_LYRICS_PAGE_LINE_SPACING_DP,
@@ -345,9 +356,9 @@ internal fun LyricsSettingsPanel(
         )
 
         SettingsToggleRow(
-            title = "歌词页沉浸模式",
+            title = stringResource(R.string.settings_lyrics_immersive),
             modifier = settingsSearchAnchor("lyrics.classic-immersive"),
-            subtitle = "隐藏进度条与底部控件",
+            subtitle = stringResource(R.string.settings_lyrics_immersive_desc),
             checked = uiSettings.lyricsPageImmersive,
             onCheckedChange = { uiSettings.updateLyricsPageImmersive(it) },
         )
@@ -355,20 +366,20 @@ internal fun LyricsSettingsPanel(
 
     Spacer(Modifier.height(HifiSpacing.lg))
 
-    SettingsSectionTitle("字体")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_font))
 
     SettingsChoiceRow(
-        title = "歌词字体",
+        title = stringResource(R.string.settings_lyrics_font),
         modifier = settingsSearchAnchor("lyrics.font"),
         subtitle = if (uiSettings.lyricFont.source == AppFontSource.IMPORTED) {
-            "当前：${uiSettings.lyricFont.settingsLabel(context)} · 支持 TTF / OTF"
+            stringResource(R.string.settings_lyrics_font_current_desc, uiSettings.lyricFont.settingsLabel(context))
         } else {
-            "支持 TTF / OTF"
+            stringResource(R.string.settings_lyrics_font_desc)
         },
         choices = if (uiSettings.lyricFont.source == AppFontSource.IMPORTED) {
             listOf(
                 AppFontSource.SYSTEM.ordinal to stringResource(AppFontSource.SYSTEM.settingsLabelRes),
-                AppFontSource.IMPORTED.ordinal to "重新导入…",
+                AppFontSource.IMPORTED.ordinal to stringResource(R.string.settings_font_reimport),
             )
         } else {
             FontSourceChoices

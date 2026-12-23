@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings framework & navigation -->
+    <string name="settings_wallpaper_applied">Custom wallpaper applied</string>
+    <string name="settings_wallpaper_apply_failed">Failed to apply wallpaper</string>
+    <string name="settings_search_placeholder">Search settings, e.g. ReplayGain, font, lyrics</string>
+    <string name="settings_search_cd">Search settings</string>
+    <string name="settings_search_unavailable_fallback">Unavailable under current settings</string>
+    <string name="settings_search_unavailable_format">%1$s: %2$s</string>
+    <string name="settings_search_anchor_state">Search target</string>
+
+    <!-- Settings categories & detail page titles -->
+    <string name="settings_section_browse">Browse Settings</string>
+    <string name="settings_section_tips">Tips</string>
+    <string name="settings_review_tutorial">Replay Tutorial</string>
+    <string name="settings_search_no_results">No settings matching “%1$s”</string>
+    <string name="settings_section_search_results">Search Results</string>
+    <string name="settings_badge_experimental">Experimental</string>
+    <string name="settings_badge_drawer_entry">Drawer</string>
+
+    <string name="settings_cat_appearance_title">Appearance</string>
+    <string name="settings_cat_appearance_subtitle">Theme, accent color, mica background, wallpaper, status bar, mini player</string>
+    <string name="settings_cat_playback_title">Now Playing</string>
+    <string name="settings_cat_playback_subtitle">Cover, background, player theme, info bar</string>
+    <string name="settings_cat_lyrics_title">Lyrics</string>
+    <string name="settings_cat_lyrics_subtitle">Lyrics theme, display, classic list, font, lyrics output</string>
+    <string name="settings_cat_library_title">Library &amp; Scan</string>
+    <string name="settings_cat_library_subtitle">Library folders, rescan, filters, and scan behavior</string>
+    <string name="settings_cat_audio_title">Audio &amp; Devices</string>
+    <string name="settings_cat_audio_subtitle">ReplayGain, loudness scan, channel balance, audio focus, exclusive USB output</string>
+    <string name="settings_cat_diagnostics_title">Diagnostics &amp; System</string>
+    <string name="settings_cat_diagnostics_subtitle">Metadata debug, spatial audio, system permissions</string>
+
+    <string name="settings_detail_wallpaper">Wallpaper</string>
+    <string name="settings_detail_mini_player">Mini Player</string>
+    <string name="settings_detail_player_info">Info Bar</string>
+    <string name="settings_detail_usb">Exclusive USB Output</string>
+    <string name="settings_detail_remote">Remote Library</string>
+    <string name="settings_detail_external_lyrics">External Lyrics</string>
+
+    <string name="settings_index_sec_mini_player">Mini Player</string>
+    <string name="settings_index_sec_theme">Theme</string>
+    <string name="settings_index_sec_cover_layout">Cover &amp; Layout</string>
+    <string name="settings_index_sec_info_bar">Info Bar</string>
+    <string name="settings_index_sec_letter_theme">Letter Theme</string>
+    <string name="settings_index_sec_lyrics_display">Lyrics Display</string>
+    <string name="settings_index_sec_lyrics_output">Lyrics Output</string>
+    <string name="settings_index_sec_lyrics_classic">Classic List</string>
+    <string name="settings_index_sec_font">Font</string>
+    <string name="settings_index_sec_library_source">Library Sources</string>
+    <string name="settings_index_sec_scan">Scan</string>
+    <string name="settings_index_sec_artists">Artists</string>
+    <string name="settings_index_sec_audio">Audio</string>
+    <string name="settings_index_sec_diagnostics">Diagnostics</string>
+
+    <!-- Common settings choices (SettingsModels) -->
+    <string name="settings_duration_unlimited">No limit</string>
+    <string name="settings_duration_15s">≥15s</string>
+    <string name="settings_duration_30s">≥30s</string>
+    <string name="settings_duration_1m">≥1 min</string>
+    <string name="settings_duration_2m">≥2 min</string>
+
+    <string name="settings_theme_system">Follow System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+
+    <string name="settings_font_import">Import Font…</string>
+    <string name="settings_font_reimport">Re-import…</string>
+
+    <string name="settings_lyrics_mode_line">Line</string>
+    <string name="settings_lyrics_mode_word">Word-by-word</string>
+
+    <string name="settings_bilingual_all">All</string>
+    <string name="settings_bilingual_full">Full</string>
+    <string name="settings_bilingual_original">Original Only</string>
+    <string name="settings_bilingual_translation">Translation Only</string>
+
+    <string name="settings_replaygain_track">By Track</string>
+    <string name="settings_replaygain_album">By Album</string>
+
+    <string name="settings_color_count_2">2 Colors</string>
+    <string name="settings_color_count_3">3 Colors</string>
+    <string name="settings_color_count_4">4 Colors</string>
+
+    <string name="settings_angle_0">0° (L→R)</string>
+    <string name="settings_angle_90">90° (T→B)</string>
+    <string name="settings_angle_180">180° (R→L)</string>
+    <string name="settings_angle_270">270° (B→T)</string>
+
+    <string name="settings_lyrics_prio_ttml_lrc_emb">External TTML → External LRC → Embedded</string>
+    <string name="settings_lyrics_prio_ttml_emb_lrc">External TTML → Embedded → External LRC</string>
+    <string name="settings_lyrics_prio_lrc_ttml_emb">External LRC → External TTML → Embedded</string>
+    <string name="settings_lyrics_prio_lrc_emb_ttml">External LRC → Embedded → External TTML</string>
+    <string name="settings_lyrics_prio_emb_ttml_lrc">Embedded → External TTML → External LRC</string>
+    <string name="settings_lyrics_prio_emb_lrc_ttml">Embedded → External LRC → External TTML</string>
+
+    <!-- Wallpaper crop & color dialogs -->
+    <string name="settings_action_apply">Apply</string>
+    <string name="settings_action_change">Change</string>
+    <string name="settings_wallpaper_crop_title">Adjust Wallpaper Crop</string>
+    <string name="settings_wallpaper_crop_preview_cd">Wallpaper crop preview; drag to move and pinch to zoom</string>
+    <string name="settings_wallpaper_crop_hint">Drag to move, pinch to zoom</string>
+
+    <string name="settings_color_filled_title">Filled Lyrics Color</string>
+    <string name="settings_color_index_label">Color %1$d</string>
+    <string name="settings_hsv_hue">Hue</string>
+    <string name="settings_hsv_saturation">Saturation</string>
+    <string name="settings_hsv_value">Brightness</string>
+    <string name="settings_hsv_hex_error">Enter a 6-digit hex color</string>
+    <string name="settings_color_mica_title">Custom Mica Background</string>
+    <string name="settings_color_dual">Two-Tone</string>
+    <string name="settings_color_single">Solid</string>
+    <string name="settings_color_bg">Background Color</string>
+    <string name="settings_color_top">Top Color</string>
+    <string name="settings_color_bottom">Bottom Color</string>
+    <string name="settings_color_accent_title">Custom Accent Color</string>
+    <string name="settings_color_accent_label">Accent Color</string>
+
+    <!-- Appearance panel -->
+    <string name="settings_appearance_section_theme">Appearance &amp; Theme</string>
+    <string name="settings_appearance_theme">Theme</string>
+    <string name="settings_appearance_accent">Accent Color</string>
+    <string name="settings_appearance_custom_value">Custom: %1$s</string>
+    <string name="settings_appearance_custom_gradient">Custom: %1$s → %2$s</string>
+    <string name="settings_appearance_dynamic_accent_desc">Dynamic Color: requires Android 12+, follows system theme</string>
+    <string name="settings_appearance_mica_bg">Mica Background</string>
+    <string name="settings_appearance_mica_bg_desc">Gradient backdrop for home and detail screens</string>
+    <string name="settings_appearance_wallpaper_default">Default mica background</string>
+    <string name="settings_appearance_wallpaper_custom_summary">Custom image · Crop, overlay &amp; blur</string>
+    <string name="settings_appearance_sidebar_playlists">Sidebar Playlist Style</string>
+    <string name="settings_appearance_sidebar_playlists_desc">List playlists directly or open the playlist overview</string>
+    <string name="settings_appearance_hide_status_bar">Hide Status Bar</string>
+    <string name="settings_appearance_hide_status_bar_desc">Swipe down from the top to peek temporarily</string>
+    <string name="settings_appearance_mini_player_summary">%1$s · Lyrics &amp; swipe gestures</string>
+    <string name="settings_appearance_app_icon">App Icon</string>
+    <string name="settings_appearance_app_icon_desc">Launcher icon color</string>
+    <string name="settings_appearance_icon_dialog_title">Switch to “%1$s” Icon</string>
+    <string name="settings_appearance_icon_dialog_body">The launcher icon may take a few seconds to update. Some launchers remove the old home screen icon and require re-adding it from the app drawer. Long-press shortcuts may also need to be re-added.</string>
+    <string name="settings_wallpaper_custom_title">Custom Wallpaper</string>
+    <string name="settings_wallpaper_pick_and_crop">Choose and crop an image</string>
+    <string name="settings_wallpaper_enabled_desc">Enabled · Does not affect Now Playing or Lyrics</string>
+    <string name="settings_wallpaper_overlay_title">Wallpaper Overlay</string>
+    <string name="settings_wallpaper_overlay_desc">Applies to both light and dark themes</string>
+    <string name="settings_wallpaper_blur_title">Wallpaper Blur</string>
+    <string name="settings_wallpaper_blur_desc">0 dp disables blur</string>
+    <string name="settings_wallpaper_crop_desc">Drag to move · Pinch to zoom</string>
+    <string name="settings_wallpaper_restore_title">Restore Default Wallpaper</string>
+    <string name="settings_wallpaper_restored_toast">Default wallpaper restored</string>
+    <string name="settings_mini_player_lyrics_title">Mini Player Lyrics</string>
+    <string name="settings_lyrics_word_fallback_desc">Original only; falls back to full line without word timing</string>
+    <string name="settings_mini_player_swipe_title">Swipe to Skip</string>
+    <string name="settings_mini_player_swipe_left">Swipe Left</string>
+    <string name="settings_mini_player_swipe_right">Swipe Right</string>
+
+    <!-- Playback panel -->
+    <string name="settings_playback_special_theme">Special Player Theme</string>
+    <string name="settings_playback_section_cover">Cover &amp; Player</string>
+    <string name="settings_playback_cover_display">Cover Display</string>
+    <string name="settings_playback_cover_display_desc">Original keeps the full artwork; Crop fills the frame from center</string>
+    <string name="settings_playback_bg">Player Background</string>
+    <string name="settings_playback_ui_color">Player UI Color</string>
+    <string name="settings_playback_music_video">Music Video (MV)</string>
+    <string name="settings_playback_music_video_desc">Matches same-name MP4 in the same folder; applies on next track</string>
+    <string name="settings_playback_video_cover">Video Album Cover</string>
+    <string name="settings_playback_video_cover_desc">Matches album-name MP4 in the same folder; rescan required</string>
+    <string name="settings_playback_layout_edit">Edit Player Layout</string>
+    <string name="settings_playback_layout_edit_desc">Drag, scale, and toggle elements; tap cover for shadow &amp; tap-to-play</string>
+    <string name="settings_playback_layout_edit_need_song">Play a track first</string>
+    <string name="settings_playback_cover_edge_progress">Cover-Edge Progress</string>
+    <string name="settings_playback_cover_edge_hide_desc">Hides the progress bar and spectrum under the current theme</string>
+    <string name="settings_playback_cover_edge_move_desc">Moves the progress bar and spectrum to the bottom edge of the artwork</string>
+    <string name="settings_playback_cover_edge_supported_desc">Supported by the current special theme to move progress &amp; spectrum to the cover edge</string>
+    <string name="settings_playback_keep_screen_on">Keep Screen On</string>
+    <string name="settings_playback_immersive">Immersive Mode</string>
+    <string name="settings_playback_immersive_desc">Standard keeps only title &amp; artist below the cover; Polaroid places title, artist, and progress on the frame (tap to play/pause, long-press photo to exit)</string>
+    <string name="settings_playback_immersive_lyrics">Show Lyrics in Immersive Title</string>
+    <string name="settings_playback_immersive_lyrics_desc">Replaces the Polaroid title with lyrics; translation shown as subtitle</string>
+    <string name="settings_playback_compact_lyrics_lines">Compact Lyrics Lines</string>
+    <string name="settings_playback_compact_lyrics_lines_desc">Auto switches between 1 and 3 lines based on available height</string>
+    <string name="settings_playback_strip_brackets">Hide Bracketed Text in Titles</string>
+    <string name="settings_playback_strip_brackets_desc">Does not modify original library metadata</string>
+    <string name="settings_playback_section_motion">Motion &amp; Visuals</string>
+    <string name="settings_playback_spectrum">Spectrum Bar</string>
+    <string name="settings_playback_info_section_content">Info Bar Items</string>
+    <string name="settings_playback_info_format">Format</string>
+    <string name="settings_playback_info_format_desc">Show container format, e.g. FLAC, MP3</string>
+    <string name="settings_playback_info_sample_rate">Bit Depth / Sample Rate</string>
+    <string name="settings_playback_info_sample_rate_desc">Show e.g. 24bit/96kHz</string>
+    <string name="settings_playback_info_bitrate">Bitrate</string>
+    <string name="settings_playback_info_bitrate_desc">Show e.g. 320 kbps</string>
+    <string name="settings_playback_info_speed">Speed</string>
+    <string name="settings_playback_info_speed_desc">Show playback speed, e.g. 1.25x</string>
+    <string name="settings_playback_info_pitch">Pitch</string>
+    <string name="settings_playback_info_pitch_desc">Show pitch shift, e.g. +2 st</string>
+    <string name="settings_playback_info_time">Clock</string>
+    <string name="settings_playback_info_time_desc">Show current system time</string>
+    <string name="settings_playback_info_custom_text">Custom Text</string>
+    <string name="settings_playback_info_custom_text_desc">Append custom text</string>
+    <string name="settings_playback_info_custom_text_placeholder">Enter custom text</string>
+    <string name="settings_playback_info_empty_summary">No metadata shown · Hi-Res Badge</string>
+    <string name="settings_playback_hires_badge">Hi-Res Badge</string>
+    <string name="settings_playback_hires_custom_set">Custom image set</string>
+    <string name="settings_playback_hires_remove">Remove Image</string>
+    <string name="settings_playback_hires_removed_toast">Custom Hi-Res badge removed</string>
+
+    <!-- Lyrics panel -->
+    <string name="settings_lyrics_page_theme">Lyrics Page Theme</string>
+    <string name="settings_lyrics_page_theme_desc">Lyrics Cloud and Letter hide playback controls</string>
+    <string name="settings_lyrics_priority">Lyrics Source Priority</string>
+    <string name="settings_lyrics_priority_desc">Automatically falls back to the next source if missing</string>
+    <string name="settings_lyrics_section_seal">Letter Seal</string>
+    <string name="settings_lyrics_seal_image">Seal Image</string>
+    <string name="settings_lyrics_seal_default_desc">Current: Default seal · Transparent PNG / WebP recommended</string>
+    <string name="settings_lyrics_seal_custom_desc">Current: Custom image · Importing replaces the current image</string>
+    <string name="settings_lyrics_seal_restore">Restore Default Seal</string>
+    <string name="settings_lyrics_seal_restore_desc">Keeps size, opacity, and rotation settings</string>
+    <string name="settings_lyrics_seal_restored_toast">Default letter seal restored</string>
+    <string name="settings_lyrics_seal_size">Seal Size</string>
+    <string name="settings_lyrics_seal_opacity">Seal Opacity</string>
+    <string name="settings_lyrics_seal_rotation">Seal Rotation</string>
+    <string name="settings_lyrics_section_general">General Display</string>
+    <string name="settings_lyrics_global_offset">Global Lyrics Offset</string>
+    <string name="settings_lyrics_global_offset_desc">Current %1$s · Positive is earlier, negative is later</string>
+    <string name="settings_lyrics_auto_split">Auto-Split Inline Bilingual Lyrics</string>
+    <string name="settings_lyrics_auto_split_desc">Applies only to line lyrics without separate translation tracks; preserves word timing</string>
+    <string name="settings_lyrics_display_content">Lyrics Content</string>
+    <string name="settings_lyrics_display_content_desc">Choose All, Original, or Translation; unaffected by the split toggle above</string>
+    <string name="settings_lyrics_reading">Show Readings / Romaji</string>
+    <string name="settings_lyrics_reading_desc">Displays phonetic readings above original lyrics when available</string>
+    <string name="settings_lyrics_hide_credits">Hide Lyricist / Composer Credits</string>
+    <string name="settings_lyrics_hide_credits_desc">Automatically hides leading/trailing credit lines such as lyricist, composer, and arranger</string>
+    <string name="settings_lyrics_color">Lyrics Color</string>
+    <string name="settings_lyrics_color_desc">Dynamic follows artwork; Auto picks black or white by background</string>
+    <string name="settings_lyrics_info_bar">Info Bar Lyrics</string>
+    <string name="settings_lyrics_info_bar_desc">Restores list metadata when paused or without lyrics</string>
+    <string name="settings_lyrics_notification">Notification Lyrics</string>
+    <string name="settings_lyrics_notification_desc">Shows lyrics as title and track/artist as subtitle; car Bluetooth compatibility is experimental</string>
+    <string name="settings_lyrics_lyricon">Lyricon Lyrics</string>
+    <string name="settings_lyrics_lyricon_desc">Provides word-by-word, translation, and romaji output</string>
+    <string name="settings_lyrics_external_summary">Current: %1$s</string>
+    <string name="settings_lyrics_word_anim">Word-by-Word Animation</string>
+    <string name="settings_lyrics_word_anim_desc">Applies only to true word-timed lyrics</string>
+    <string name="settings_lyrics_force_word_style">Force Word-by-Word Style</string>
+    <string name="settings_lyrics_force_word_style_desc">Fills the active line by playback progress when word timing is unavailable</string>
+    <string name="settings_lyrics_alignment">Lyrics Alignment</string>
+    <string name="settings_lyrics_active_position">Active Line Position</string>
+    <string name="settings_lyrics_active_position_desc">Lower values sit closer to the top</string>
+    <string name="settings_lyrics_main_size">Original Lyrics Size</string>
+    <string name="settings_lyrics_sub_size">Translation Size</string>
+    <string name="settings_lyrics_line_spacing">Line Spacing</string>
+    <string name="settings_lyrics_immersive">Immersive Lyrics Mode</string>
+    <string name="settings_lyrics_immersive_desc">Hides progress bar and bottom controls</string>
+    <string name="settings_lyrics_font">Lyrics Font</string>
+    <string name="settings_lyrics_font_current_desc">Current: %1$s · Supports TTF / OTF</string>
+    <string name="settings_lyrics_font_desc">Supports TTF / OTF</string>
+
+    <!-- External lyrics panel -->
+    <string name="settings_ext_lyrics_section_output">Output Mode</string>
+    <string name="settings_ext_lyrics_output">External Lyrics Output</string>
+    <string name="settings_ext_lyrics_overlay_permission_toast">Please grant overlay permission first</string>
+    <string name="settings_ext_lyrics_desktop_main_size">Floating Lyrics: Main Size</string>
+    <string name="settings_ext_lyrics_desktop_sub_size">Floating Lyrics: Secondary Size</string>
+    <string name="settings_ext_lyrics_desktop_sub_desc">Romaji and translation</string>
+    <string name="settings_ext_lyrics_desktop_content">Floating Lyrics Content</string>
+    <string name="settings_ext_lyrics_fallback_original">Falls back to original if no translation</string>
+    <string name="settings_ext_lyrics_desktop_word">Floating Lyrics Word-by-Word</string>
+    <string name="settings_ext_lyrics_fallback_line">Falls back to line mode without word timing</string>
+    <string name="settings_ext_lyrics_desktop_width">Floating Lyrics Max Width</string>
+    <string name="settings_ext_lyrics_width_desc" formatted="false">100% keeps side margins</string>
+    <string name="settings_ext_lyrics_status_main_size">Status Bar Lyrics: Original Size</string>
+    <string name="settings_ext_lyrics_status_sub_size">Status Bar Lyrics: Translation Size</string>
+    <string name="settings_ext_lyrics_status_split">Split Bilingual in Status Bar</string>
+    <string name="settings_ext_lyrics_status_split_desc">Combines into one line when off</string>
+    <string name="settings_ext_lyrics_status_content">Status Bar Lyrics Content</string>
+    <string name="settings_ext_lyrics_status_word">Status Bar Lyrics Word-by-Word</string>
+    <string name="settings_ext_lyrics_status_vertical">Status Bar Vertical Offset</string>
+    <string name="settings_ext_lyrics_status_vertical_desc">Relative to top of screen</string>
+    <string name="settings_ext_lyrics_status_horizontal">Status Bar Horizontal Offset</string>
+    <string name="settings_ext_lyrics_status_horizontal_desc">Negative moves left, positive moves right</string>
+    <string name="settings_ext_lyrics_status_width">Status Bar Lyrics Max Width</string>
+    <string name="settings_ext_lyrics_status_align">Status Bar Text Alignment</string>
+    <string name="settings_ext_lyrics_section_style">Common Style</string>
+    <string name="settings_ext_lyrics_visibility">External Lyrics Visibility</string>
+    <string name="settings_ext_lyrics_visibility_desc">Can auto-hide while Mica is in the foreground</string>
+    <string name="settings_ext_lyrics_filled_color_desc">Supports solid color or up to 4-color gradient</string>
+    <string name="settings_ext_lyrics_gradient_count">Gradient Color Count</string>
+    <string name="settings_ext_lyrics_gradient_angle">Gradient Angle</string>
+    <string name="settings_ext_lyrics_edit_filled">Edit Filled Lyrics Color</string>
+    <string name="settings_ext_lyrics_current_value">Current %1$s</string>
+    <string name="settings_ext_lyrics_custom_unfilled">Custom Unfilled Color</string>
+    <string name="settings_ext_lyrics_custom_unfilled_desc">Follows filled color when off; unfilled opacity %1$d%%</string>
+    <string name="settings_ext_lyrics_edit_unfilled">Edit Unfilled Lyrics Color</string>
+    <string name="settings_ext_lyrics_unfilled_current_desc">Current %1$s · Opacity %2$d%%</string>
+    <string name="settings_ext_lyrics_unfilled_title">Unfilled Lyrics Color</string>
+    <string name="settings_ext_lyrics_unfilled_opacity">Unfilled Lyrics Opacity</string>
+    <string name="settings_ext_lyrics_unfilled_opacity_desc">Text color opacity; shadow and glow adjust separately</string>
+    <string name="settings_ext_lyrics_filled_opacity">Filled Lyrics Opacity</string>
+    <string name="settings_ext_lyrics_filled_opacity_desc">Affects only filled word-by-word text</string>
+    <string name="settings_ext_lyrics_shadow">External Lyrics Shadow</string>
+    <string name="settings_ext_lyrics_glow">External Lyrics Glow</string>
+</resources>

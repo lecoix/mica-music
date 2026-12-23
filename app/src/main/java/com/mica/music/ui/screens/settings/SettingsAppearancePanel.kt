@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AppAccentColor
 import com.mica.music.data.AppLauncherIcon
 import com.mica.music.data.AppThemeMode
@@ -47,10 +48,10 @@ internal fun AppearanceSettingsPanel(
     onOpenWallpaper: () -> Unit,
     onOpenMiniPlayer: () -> Unit,
 ) {
-    SettingsSectionTitle("外观与主题")
+    SettingsSectionTitle(stringResource(R.string.settings_appearance_section_theme))
 
     SettingsChoiceRow(
-        title = "主题",
+        title = stringResource(R.string.settings_appearance_theme),
         modifier = settingsSearchAnchor("appearance.theme"),
         choices = ThemeChoices,
         selectedValue = uiSettings.themeMode.ordinal,
@@ -61,12 +62,12 @@ internal fun AppearanceSettingsPanel(
     )
 
     SettingsChoiceRow(
-        title = "强调色",
+        title = stringResource(R.string.settings_appearance_accent),
         modifier = settingsSearchAnchor("appearance.accent"),
         subtitle = if (uiSettings.accentColor == AppAccentColor.CUSTOM) {
-            "自定义：${formatAccentHex(uiSettings.customAccentColorArgb)}"
+            stringResource(R.string.settings_appearance_custom_value, formatAccentHex(uiSettings.customAccentColorArgb))
         } else {
-            "动态取色：需要Android 12+，跟随系统主题色"
+            stringResource(R.string.settings_appearance_dynamic_accent_desc)
         },
         choices = AccentColorChoices,
         selectedValue = uiSettings.accentColor.ordinal,
@@ -83,17 +84,20 @@ internal fun AppearanceSettingsPanel(
     LauncherIconSettingRow()
 
     SettingsChoiceRow(
-        title = "云母背景",
+        title = stringResource(R.string.settings_appearance_mica_bg),
         modifier = settingsSearchAnchor("appearance.mica-background"),
         subtitle = when {
             uiSettings.micaBackgroundPreset == MicaPreset.CUSTOM && uiSettings.customMicaSingleColor -> {
-                "自定义：${formatAccentHex(uiSettings.customMicaStartArgb)}"
+                stringResource(R.string.settings_appearance_custom_value, formatAccentHex(uiSettings.customMicaStartArgb))
             }
             uiSettings.micaBackgroundPreset == MicaPreset.CUSTOM -> {
-                "自定义：${formatAccentHex(uiSettings.customMicaStartArgb)} → " +
-                    formatAccentHex(uiSettings.customMicaEndArgb)
+                stringResource(
+                    R.string.settings_appearance_custom_gradient,
+                    formatAccentHex(uiSettings.customMicaStartArgb),
+                    formatAccentHex(uiSettings.customMicaEndArgb),
+                )
             }
-            else -> "主页与各页面的渐变底色"
+            else -> stringResource(R.string.settings_appearance_mica_bg_desc)
         },
         choices = MicaBackgroundChoices,
         selectedValue = uiSettings.micaBackgroundPreset.ordinal,
@@ -108,15 +112,18 @@ internal fun AppearanceSettingsPanel(
     )
 
     SettingsNavigationRow(
-        title = "壁纸",
-        subtitle = if (uiSettings.customWallpaperPath == null) "默认云母背景" else "自定义图片 · 裁切、遮罩与模糊",
+        title = stringResource(R.string.settings_detail_wallpaper),
+        subtitle = stringResource(
+            if (uiSettings.customWallpaperPath == null) R.string.settings_appearance_wallpaper_default
+            else R.string.settings_appearance_wallpaper_custom_summary,
+        ),
         onClick = onOpenWallpaper,
     )
 
     SettingsChoiceRow(
-        title = "侧栏歌单样式",
+        title = stringResource(R.string.settings_appearance_sidebar_playlists),
         modifier = settingsSearchAnchor("appearance.playlist-sidebar-style"),
-        subtitle = "直接显示歌单，或进入歌单总览",
+        subtitle = stringResource(R.string.settings_appearance_sidebar_playlists_desc),
         choices = PlaylistSidebarStyleChoices,
         selectedValue = uiSettings.playlistSidebarStyle.ordinal,
         onSelect = { ordinal ->
@@ -125,9 +132,9 @@ internal fun AppearanceSettingsPanel(
     )
 
     SettingsChoiceRow(
-        title = "隐藏状态栏",
+        title = stringResource(R.string.settings_appearance_hide_status_bar),
         modifier = settingsSearchAnchor("appearance.hide-status-bar"),
-        subtitle = "隐藏后可从顶部下滑临时唤出",
+        subtitle = stringResource(R.string.settings_appearance_hide_status_bar_desc),
         choices = StatusBarVisibilityModeChoices,
         selectedValue = uiSettings.statusBarVisibilityMode.ordinal,
         onSelect = { ordinal ->
@@ -136,8 +143,11 @@ internal fun AppearanceSettingsPanel(
     )
 
     SettingsNavigationRow(
-        title = "迷你播放栏",
-        subtitle = "${stringResource(uiSettings.miniPlayerStyle.settingsLabelRes)} · 歌词与滑动手势",
+        title = stringResource(R.string.settings_detail_mini_player),
+        subtitle = stringResource(
+            R.string.settings_appearance_mini_player_summary,
+            stringResource(uiSettings.miniPlayerStyle.settingsLabelRes),
+        ),
         onClick = onOpenMiniPlayer,
     )
 }
@@ -149,9 +159,9 @@ private fun LauncherIconSettingRow() {
     var pendingIcon by remember { mutableStateOf<AppLauncherIcon?>(null) }
 
     SettingsChoiceRow(
-        title = "应用图标",
+        title = stringResource(R.string.settings_appearance_app_icon),
         modifier = settingsSearchAnchor("appearance.launcher-icon"),
-        subtitle = "桌面图标配色",
+        subtitle = stringResource(R.string.settings_appearance_app_icon_desc),
         choices = LauncherIconChoices,
         selectedValue = currentIcon.ordinal,
         onSelect = { ordinal ->
@@ -164,15 +174,19 @@ private fun LauncherIconSettingRow() {
         AlertDialog(
             onDismissRequest = { pendingIcon = null },
             shape = RectangleShape,
-            title = { Text("更换为「${stringResource(icon.settingsLabelRes)}」图标") },
-            text = {
+            title = {
                 Text(
-                    "桌面图标可能需要几秒才会刷新；部分桌面会移除主屏上的旧图标，" +
-                        "需要从应用列表重新添加。长按图标的快捷方式也可能需要重新添加。",
+                    stringResource(
+                        R.string.settings_appearance_icon_dialog_title,
+                        stringResource(icon.settingsLabelRes),
+                    ),
                 )
             },
+            text = {
+                Text(stringResource(R.string.settings_appearance_icon_dialog_body))
+            },
             dismissButton = {
-                TextButton(onClick = { pendingIcon = null }) { Text("取消") }
+                TextButton(onClick = { pendingIcon = null }) { Text(stringResource(R.string.action_cancel)) }
             },
             confirmButton = {
                 TextButton(
@@ -181,7 +195,7 @@ private fun LauncherIconSettingRow() {
                         currentIcon = LauncherIconController.current(context)
                         pendingIcon = null
                     },
-                ) { Text("更换") }
+                ) { Text(stringResource(R.string.settings_action_change)) }
             },
         )
     }
@@ -210,13 +224,12 @@ internal fun WallpaperSettingsPanel(
     }
 
     SettingsActionRow(
-        title = "自定义壁纸",
+        title = stringResource(R.string.settings_wallpaper_custom_title),
         modifier = settingsSearchAnchor("appearance.wallpaper"),
-        subtitle = if (uiSettings.customWallpaperPath == null) {
-            "选择并裁切图片"
-        } else {
-            "已启用 · 不影响播放页与歌词页"
-        },
+        subtitle = stringResource(
+            if (uiSettings.customWallpaperPath == null) R.string.settings_wallpaper_pick_and_crop
+            else R.string.settings_wallpaper_enabled_desc,
+        ),
         onClick = {
             wallpaperPicker.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -226,9 +239,9 @@ internal fun WallpaperSettingsPanel(
 
     if (uiSettings.customWallpaperPath != null) {
         SettingsSliderRow(
-            title = "壁纸遮罩强度",
+            title = stringResource(R.string.settings_wallpaper_overlay_title),
             modifier = settingsSearchAnchor("appearance.wallpaper-overlay"),
-            subtitle = "同时作用于浅色和深色主题",
+            subtitle = stringResource(R.string.settings_wallpaper_overlay_desc),
             value = uiSettings.customWallpaperOverlayPercent,
             valueRange = 0..100,
             suffix = "%",
@@ -236,9 +249,9 @@ internal fun WallpaperSettingsPanel(
         )
 
         SettingsSliderRow(
-            title = "壁纸模糊度",
+            title = stringResource(R.string.settings_wallpaper_blur_title),
             modifier = settingsSearchAnchor("appearance.wallpaper-blur"),
-            subtitle = "0dp 为关闭",
+            subtitle = stringResource(R.string.settings_wallpaper_blur_desc),
             value = uiSettings.customWallpaperBlurDp,
             valueRange = 0..32,
             suffix = "dp",
@@ -246,21 +259,25 @@ internal fun WallpaperSettingsPanel(
         )
 
         SettingsActionRow(
-            title = "调整壁纸裁切",
+            title = stringResource(R.string.settings_wallpaper_crop_title),
             modifier = settingsSearchAnchor("appearance.wallpaper-crop"),
-            subtitle = "拖动移动 · 双指缩放",
+            subtitle = stringResource(R.string.settings_wallpaper_crop_desc),
             onClick = onShowCustomWallpaperCrop,
         )
     }
 
     SettingsActionRow(
-        title = "恢复默认壁纸",
+        title = stringResource(R.string.settings_wallpaper_restore_title),
         modifier = settingsSearchAnchor("appearance.restore-wallpaper"),
         enabled = uiSettings.customWallpaperPath != null,
         onClick = {
             scope.launch {
                 uiSettings.clearCustomWallpaper()
-                Toast.makeText(context, "已恢复默认壁纸", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.settings_wallpaper_restored_toast),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         },
     )
@@ -271,10 +288,10 @@ internal fun WallpaperSettingsPanel(
 internal fun MiniPlayerSettingsPanel(uiSettings: AppUiSettings) {
     Spacer(Modifier.height(HifiSpacing.lg))
 
-    SettingsSectionTitle("迷你播放")
+    SettingsSectionTitle(stringResource(R.string.settings_index_sec_mini_player))
 
     SettingsChoiceRow(
-        title = "迷你播放栏",
+        title = stringResource(R.string.settings_detail_mini_player),
         modifier = settingsSearchAnchor("appearance.mini-player-style"),
         choices = MiniPlayerStyleChoices,
         selectedValue = uiSettings.miniPlayerStyle.ordinal,
@@ -289,9 +306,9 @@ internal fun MiniPlayerSettingsPanel(uiSettings: AppUiSettings) {
         else -> 1
     }
     SettingsChoiceRow(
-        title = "迷你播放栏歌词",
+        title = stringResource(R.string.settings_mini_player_lyrics_title),
         modifier = settingsSearchAnchor("appearance.mini-player-lyrics"),
-        subtitle = if (miniLyricsMode == 2) "仅原文；无逐字时间轴时显示整行" else null,
+        subtitle = if (miniLyricsMode == 2) stringResource(R.string.settings_lyrics_word_fallback_desc) else null,
         choices = MiniPlayerLyricsModeChoices,
         selectedValue = miniLyricsMode,
         onSelect = { mode ->
@@ -320,10 +337,10 @@ internal fun MiniPlayerSettingsPanel(uiSettings: AppUiSettings) {
         )
     }
     SettingsPairedDropdownRow(
-        title = "滑动切歌",
+        title = stringResource(R.string.settings_mini_player_swipe_title),
         modifier = settingsSearchAnchor("appearance.mini-player-swipe"),
         choices = MiniPlayerSwipeActionChoices,
-        leftTitle = "左滑",
+        leftTitle = stringResource(R.string.settings_mini_player_swipe_left),
         leftSelectedValue = effectiveLeftSwipeAction.ordinal,
         onLeftSelect = { ordinal ->
             updateSwipeAction(
@@ -331,7 +348,7 @@ internal fun MiniPlayerSettingsPanel(uiSettings: AppUiSettings) {
                 action = MiniPlayerSwipeAction.entries[ordinal],
             )
         },
-        rightTitle = "右滑",
+        rightTitle = stringResource(R.string.settings_mini_player_swipe_right),
         rightSelectedValue = effectiveRightSwipeAction.ordinal,
         onRightSelect = { ordinal ->
             updateSwipeAction(

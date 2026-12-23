@@ -13,7 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.DEFAULT_EXTERNAL_LYRICS_COLORS
 import com.mica.music.data.MAX_EXTERNAL_LYRICS_COLORS
 import com.mica.music.ui.theme.HifiSpacing
@@ -25,7 +27,7 @@ internal fun ExternalLyricsColorDialog(
     colorCount: Int,
     onDismiss: () -> Unit,
     onConfirm: (List<Int>) -> Unit,
-    title: String = "已填充歌词颜色",
+    title: String = stringResource(R.string.settings_color_filled_title),
     contentAfterColors: @Composable () -> Unit = {},
 ) {
     val safeCount = colorCount.coerceIn(1, MAX_EXTERNAL_LYRICS_COLORS)
@@ -53,7 +55,7 @@ internal fun ExternalLyricsColorDialog(
             ) {
                 repeat(safeCount) { index ->
                     HsvColorEditor(
-                        title = "颜色 ${index + 1}",
+                        title = stringResource(R.string.settings_color_index_label, index + 1),
                         initialColorArgb = colors[index],
                         onColorChange = { value ->
                             when (index) {
@@ -70,12 +72,12 @@ internal fun ExternalLyricsColorDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(colors.take(safeCount)) }) {
-                Text("应用")
+                Text(stringResource(R.string.settings_action_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

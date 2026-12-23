@@ -35,7 +35,7 @@ internal data class SettingsIndexEntry(
         append(' ')
         append(keywords.joinToString(" "))
         append(' ')
-        target.category?.let { append(it.title) }
+        target.category?.let { append(it.name) }
         append(' ')
         availability?.let { append(it) }
     }.lowercase(Locale.ROOT)

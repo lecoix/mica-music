@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 
@@ -46,7 +48,7 @@ internal fun CustomMicaBackgroundDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "自定义云母背景",
+                text = stringResource(R.string.settings_color_mica_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -58,12 +60,12 @@ internal fun CustomMicaBackgroundDialog(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(HifiSpacing.sm)) {
                     MicaColorModeChip(
-                        label = "双色",
+                        label = stringResource(R.string.settings_color_dual),
                         selected = !singleColor,
                         onClick = { singleColor = false },
                     )
                     MicaColorModeChip(
-                        label = "单色",
+                        label = stringResource(R.string.settings_color_single),
                         selected = singleColor,
                         onClick = { singleColor = true },
                     )
@@ -78,14 +80,16 @@ internal fun CustomMicaBackgroundDialog(
                 )
 
                 HsvColorEditor(
-                    title = if (singleColor) "背景色" else "顶部色",
+                    title = stringResource(
+                        if (singleColor) R.string.settings_color_bg else R.string.settings_color_top,
+                    ),
                     initialColorArgb = initialStartArgb,
                     onColorChange = { startArgb = it },
                 )
 
                 if (!singleColor) {
                     HsvColorEditor(
-                        title = "底部色",
+                        title = stringResource(R.string.settings_color_bottom),
                         initialColorArgb = initialEndArgb,
                         onColorChange = { endArgb = it },
                     )
@@ -94,12 +98,12 @@ internal fun CustomMicaBackgroundDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(startArgb, endArgb, singleColor) }) {
-                Text("应用")
+                Text(stringResource(R.string.settings_action_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -138,26 +142,26 @@ internal fun CustomAccentColorDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "自定义强调色",
+                text = stringResource(R.string.settings_color_accent_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
         },
         text = {
             HsvColorEditor(
-                title = "强调色",
+                title = stringResource(R.string.settings_color_accent_label),
                 initialColorArgb = initialColorArgb,
                 onColorChange = { colorArgb = it },
             )
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(colorArgb) }) {
-                Text("应用")
+                Text(stringResource(R.string.settings_action_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
