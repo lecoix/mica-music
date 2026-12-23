@@ -47,6 +47,7 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.QualityTierColors
 import com.mica.music.ui.theme.coverColor
+import com.mica.music.util.MetadataSentinels
 
 /**
  * 列表行：
@@ -76,17 +77,18 @@ fun SongRow(
     val titleStyle = if (compact) MicaTheme.typography.bodyMd else MicaTheme.typography.bodyLg
     val rowHeight = if (compact) 48.dp else HifiSize.listRowHeight
     val qualityBadge = songQualityBadgeLabel(song, infoVisibility).takeIf { subtitleOverride == null }
-    val artistDisplay = ArtistNames.normalizeDisplay(song.artist)
+    val title = MetadataSentinels.displayTitle(song.title)
+    val artistDisplay = MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(song.artist))
     val rowContentDescription = if (selectionMode) {
         if (isSelected) {
-            stringResource(R.string.cd_song_deselect, song.title, artistDisplay)
+            stringResource(R.string.cd_song_deselect, title, artistDisplay)
         } else {
-            stringResource(R.string.cd_song_select, song.title, artistDisplay)
+            stringResource(R.string.cd_song_select, title, artistDisplay)
         }
     } else if (!compact && qualityBadge != null) {
-        stringResource(R.string.cd_song_play_with_quality, song.title, artistDisplay, qualityBadge)
+        stringResource(R.string.cd_song_play_with_quality, title, artistDisplay, qualityBadge)
     } else {
-        stringResource(R.string.cd_song_play, song.title, artistDisplay)
+        stringResource(R.string.cd_song_play, title, artistDisplay)
     }
     Column(modifier = modifier) {
         Row(
@@ -138,7 +140,7 @@ fun SongRow(
                 SongCover(
                     albumArtUri = song.albumArtUri,
                     fallbackColor = song.coverColor,
-                    contentDescription = song.title,
+                    contentDescription = title,
                     noCoverPlaceholderResId = R.drawable.no_cover_placeholder_small,
                     decodeTarget = CoverDecodeTarget.forCompactCover(),
                     modifier = Modifier.size(HifiSize.coverSm),
@@ -149,7 +151,7 @@ fun SongRow(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = song.title,
+                        text = title,
                         style = titleStyle,
                         color = if (isCurrent) MicaTheme.colors.accent else MicaTheme.colors.textPrimary,
                         maxLines = 1,
@@ -200,11 +202,13 @@ internal fun songQualityBadgeLabel(song: Song, visibility: SongListInfoVisibilit
 internal fun songSubtitle(
     song: Song,
     visibility: SongListInfoVisibility,
+    artist: String = ArtistNames.normalizeDisplay(song.artist),
+    album: String = song.album,
     playCountFormatter: (Int) -> String = { count -> if (count == 1) "1 play" else "$count plays" },
 ): String =
     listOfNotNull(
-        ArtistNames.normalizeDisplay(song.artist).takeIf { visibility.showSongArtist },
-        song.album.takeIf { visibility.showSongAlbum },
+        artist.takeIf { visibility.showSongArtist },
+        album.takeIf { visibility.showSongAlbum },
         playCountFormatter(song.playCount).takeIf { visibility.showSongPlayCount && song.playCount > 0 },
         song.durationLabel.takeIf { visibility.showSongDuration && song.durationSec > 0 },
     ).joinToString(" · ")
@@ -245,6 +249,19 @@ internal fun SongQualityBadge(
 }
 
 @Composable
+internal fun localizedSongSubtitle(song: Song, visibility: SongListInfoVisibility): String {
+    val resources = LocalContext.current.resources
+    return songSubtitle(
+        song,
+        visibility,
+        artist = MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(song.artist)),
+        album = MetadataSentinels.displayAlbum(song.album),
+    ) { count ->
+        resources.getQuantityString(R.plurals.song_play_count, count, count)
+    }
+}
+
+@Composable
 internal fun SongSubtitleLine(
     song: Song,
     visibility: SongListInfoVisibility,
@@ -252,10 +269,7 @@ internal fun SongSubtitleLine(
     modifier: Modifier = Modifier,
 ) {
     val badge = if (subtitleOverride == null) songQualityBadgeLabel(song, visibility) else null
-    val resources = LocalContext.current.resources
-    val text = subtitleOverride ?: songSubtitle(song, visibility) { count ->
-        resources.getQuantityString(R.plurals.song_play_count, count, count)
-    }
+    val text = subtitleOverride ?: localizedSongSubtitle(song, visibility)
     if (badge == null && text.isBlank()) return
     Row(
         modifier = modifier,

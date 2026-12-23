@@ -53,6 +53,7 @@ class SmbStagedFolderIndexTest {
             val id = async { loader.start(f.source.id, "Album", false) }.await()
             val final = withTimeout(10_000) { loader.state.first { it.requestId == id && !it.active } }
             assertTrue(final.entriesReady)
+            assertEquals("Track info updated (1 track)", final.message)
             assertEquals("complete", f.repo.tracksForSource(f.source.id).single().title)
         } finally { process.cancel(); f.db.close() }
     }

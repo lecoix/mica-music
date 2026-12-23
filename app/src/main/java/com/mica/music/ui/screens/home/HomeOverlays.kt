@@ -13,6 +13,7 @@ import com.mica.music.ui.components.MicaConfirmDialog
 import com.mica.music.ui.components.MicaTextInputDialog
 import com.mica.music.ui.components.SongActionMenuSheet
 import com.mica.music.ui.components.SongMenuAction
+import com.mica.music.util.MetadataSentinels
 
 @Composable
 internal fun HomeOverlays(
@@ -93,7 +94,7 @@ internal fun HomeOverlays(
         MicaConfirmDialog(
             visible = true,
             title = stringResource(R.string.song_menu_delete_track),
-            message = stringResource(R.string.confirm_delete_song_message, song.title),
+            message = stringResource(R.string.confirm_delete_song_message, MetadataSentinels.displayTitle(song.title)),
             confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = { onConfirmDeleteSong(song) },

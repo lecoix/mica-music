@@ -39,7 +39,11 @@ internal data class SettingsIndexEntry(
             append(' ')
             append(resolveString(keywordsRes))
             append(' ')
-            target.category?.let { append(it.name) }
+            target.category?.let {
+                append(resolveString(it.titleRes))
+                append(' ')
+                append(it.name)
+            }
             append(' ')
             availabilityRes?.let { append(resolveString(it)) }
         }.lowercase(Locale.ROOT)

@@ -94,12 +94,8 @@
     <string name="snackbar_title_sleep_off">睡眠定时已关闭</string>
     <string name="snackbar_title_sleep_active">睡眠定时已生效</string>
     <string name="snackbar_title_error">操作未完成</string>
+    <string name="snackbar_title_partial">部分完成</string>
     <string name="snackbar_title_info">已完成</string>
-    <string name="snackbar_prefix_scan_complete">扫描完成</string>
-    <string name="snackbar_kw_sleep_timer">睡眠定时|停止播放</string>
-    <string name="snackbar_kw_error">失败|无法|错误|不支持|未找到|找不到</string>
-    <string name="snackbar_kw_sleep_ended">已结束</string>
-    <string name="snackbar_kw_sleep_off">已关闭</string>
 
     <!-- Mini player & playback chrome -->
     <string name="cd_expand_player">展开播放器：%1$s</string>
@@ -118,7 +114,7 @@
     <string name="queue_title">播放列表</string>
     <string name="queue_pane_title">播放队列</string>
     <string name="queue_drag_hint">拖动左侧把手调整顺序</string>
-    <string name="queue_drag_hint_inline">  ·  拖动左侧把手调整顺序</string>
+    <string name="queue_drag_hint_inline">· 拖动左侧把手调整顺序</string>
     <string name="queue_close_cd">关闭播放队列</string>
     <string name="queue_empty">队列为空</string>
     <string name="cd_drag_reorder">拖动排序</string>

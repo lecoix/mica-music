@@ -22,8 +22,10 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.mica.music.R
 import com.mica.music.data.ArtistNames
 import com.mica.music.data.PlaybackTuning
 import com.mica.music.data.PlayerInfoVisibility
@@ -43,6 +45,7 @@ import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.PlayerContentColors
 import com.mica.music.ui.theme.resolvePlayerInfoRowTextColor
 import com.mica.music.ui.theme.rememberPlayerInfoRowHeight
+import com.mica.music.util.MetadataSentinels
 
 @Composable
 internal fun HiFiBadgeSection(
@@ -132,14 +135,13 @@ internal fun SongTitleSection(
     val titleLineHeight = textLineHeightDp(titleStyle)
     val artistLine = when {
         !playbackError.isNullOrBlank() -> playbackError
-        isBuffering -> "Buffering..."
-        else -> ArtistNames.normalizeDisplay(artist)
+        isBuffering -> stringResource(R.string.playback_buffering)
+        else -> MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(artist))
     }
-    val fullSubtitle = when {
-        !playbackError.isNullOrBlank() -> playbackError
-        isBuffering -> "Buffering..."
-        showAlbum && album.isNotBlank() -> "${ArtistNames.normalizeDisplay(artist)} - $album"
-        else -> ArtistNames.normalizeDisplay(artist)
+    val fullSubtitle = if (playbackError.isNullOrBlank() && !isBuffering && showAlbum && album.isNotBlank()) {
+        "$artistLine - ${MetadataSentinels.displayAlbum(album)}"
+    } else {
+        artistLine
     }
     val isError = !playbackError.isNullOrBlank()
     val subtitleColor = if (isError) MicaTheme.colors.like else colors.secondary
@@ -165,7 +167,7 @@ internal fun SongTitleSection(
             ),
     ) {
         MarqueeTitleText(
-            text = title,
+            text = MetadataSentinels.displayTitle(title),
             style = titleStyle,
             color = colors.primary,
             lineHeight = titleLineHeight,

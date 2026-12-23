@@ -1,9 +1,9 @@
 package com.mica.music.data.library
 
-import android.content.Context
 import com.mica.music.R
 import com.mica.music.data.AlbumArtRepairPlan
 import com.mica.music.data.ScanSource
+import com.mica.music.util.UiText
 
 internal enum class LibraryOperationMode {
     FULL,
@@ -87,8 +87,7 @@ internal enum class LibraryAccessState {
     PERMISSION_REQUIRED,
 }
 
-internal fun safProviderReselectRequiredError(context: Context): String =
-    context.getString(R.string.scan_error_saf_provider_reselect)
+internal val SafProviderReselectRequired = UiText.res(R.string.scan_error_saf_provider_reselect)
 
 internal data class SourceIdentityKey(
     val source: ScanSource,

@@ -9,13 +9,16 @@ import com.mica.music.util.UiText
 data class UserMessage(
     val uiText: UiText,
     val id: Long = System.nanoTime(),
+    val isError: Boolean = false,
 ) {
     constructor(
         text: String,
         id: Long = System.nanoTime(),
+        isError: Boolean = false,
     ) : this(
         uiText = UiText.DynamicString(text),
         id = id,
+        isError = isError,
     )
 
     /** 兼容既有读取点；本地化资源消息请优先使用 [resolve]。 */

@@ -64,8 +64,10 @@ import com.mica.music.data.TrackSkipDirection
 import com.mica.music.imaging.MicaImageLoaders
 import com.mica.music.imaging.CoverDecodeTarget
 import com.mica.music.ui.components.MicaSnackbarHost
+import com.mica.music.ui.components.MicaSnackbarKind
 import com.mica.music.ui.components.cachedCoverAspectRatio
 import com.mica.music.ui.components.rememberPlaybackSeekState
+import com.mica.music.ui.components.showMicaSnackbar
 import com.mica.music.ui.motion.rememberMicaMotionEnabled
 import com.mica.music.ui.motion.MicaMotion
 import com.mica.music.ui.screens.player.ParticleCoverPlayerLayer
@@ -335,7 +337,7 @@ fun NowPlayingContent(
 
     LaunchedEffect(sleepTimer) {
         sleepTimer.expiredEvents.collect {
-            snackbarHostState.showSnackbar(context.getString(R.string.sleep_timer_ended_toast))
+            snackbarHostState.showMicaSnackbar(context.getString(R.string.sleep_timer_ended_toast), MicaSnackbarKind.SleepEnded)
         }
     }
 

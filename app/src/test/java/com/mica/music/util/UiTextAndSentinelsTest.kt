@@ -4,6 +4,16 @@ import android.content.Context
 import android.content.res.Configuration
 import com.mica.music.R
 import com.mica.music.data.UserMessage
+import com.mica.music.data.remote.RemoteMediaIdCodec
+import com.mica.music.data.remote.RemoteTrackRef
+import com.mica.music.data.remote.remoteFailureDetail
+import com.mica.music.data.remote.remoteTrackCount
+import com.mica.music.data.remote.unavailableRemoteSong
+import com.mica.music.data.remote.webdav.WebDavException
+import com.mica.music.data.remote.webdav.WebDavFailureKind
+import com.mica.music.testutil.SongFixtures
+import com.mica.music.ui.components.miniPlayerText
+import com.mica.music.ui.screens.home.HomeShellStateHolder
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,6 +92,55 @@ class UiTextAndSentinelsTest {
             assertEquals("Unknown Title", MetadataSentinels.displayTitle(en, raw))
             assertEquals("未知标题", MetadataSentinels.displayTitle(zh, raw))
         }
+    }
+
+    @Test
+    fun miniPlayerLocalizesFallbacksWithoutChangingRealTags() {
+        val en = localizedContext(Locale.ENGLISH)
+        val zh = localizedContext(Locale.SIMPLIFIED_CHINESE)
+        val song = SongFixtures.song(title = "归途").copy(artist = "未知艺术家")
+        val english = miniPlayerText(song, false, true, null, en)
+        assertEquals("归途", english.primary)
+        assertEquals("Unknown Artist", english.secondary)
+        assertEquals("未知艺人", miniPlayerText(song, false, true, null, zh).secondary)
+        assertEquals("未知艺术家", song.artist)
+    }
+
+    @Test
+    fun missingPlaylistEntryUsesCurrentLocaleAndKeepsRemoteIdentity() {
+        val id = RemoteMediaIdCodec.encode(RemoteTrackRef("source", "folder/song.flac"))
+        for (locale in listOf(Locale.ENGLISH, Locale.SIMPLIFIED_CHINESE)) {
+            val context = localizedContext(locale)
+            val shell = HomeShellStateHolder(
+                localSongs = emptyList(),
+                remoteSongs = emptyList(),
+                selectedRemoteSongs = emptyList(),
+                localById = { null },
+                searchLocal = { emptyList() },
+                locale = locale,
+                unavailableSong = { unavailableRemoteSong(it, context) },
+            )
+            val entry = requireNotNull(shell.resolvePlaylistSong(id))
+            assertEquals(id, entry.id)
+            assertEquals("song.flac", entry.title)
+            assertEquals(context.getString(R.string.remote_track_unavailable_artist), entry.artist)
+        }
+    }
+
+    @Test
+    fun syncCountsAndDirectoryLimitUseTheDisplayLanguage() {
+        val en = localizedContext(Locale.ENGLISH)
+        val zh = localizedContext(Locale.SIMPLIFIED_CHINESE)
+        fun summary(context: Context, count: Int) =
+            context.getString(R.string.remote_sync_complete, "NAS", context.remoteTrackCount(count))
+        assertEquals("NAS sync complete (1 track)", summary(en, 1))
+        assertEquals("NAS sync complete (2 tracks)", summary(en, 2))
+        assertEquals("NAS 同步完成，共 1 首", summary(zh, 1))
+        assertEquals("1 track", null.remoteTrackCount(1))
+        val error = WebDavException(WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED, "fallback", directoryLimit = 42)
+        assertEquals(zh.getString(R.string.webdav_error_dir_limit, 42), error.remoteFailureDetail(zh))
+        assertEquals(en.getString(R.string.webdav_error_dir_limit, 42), error.remoteFailureDetail(en))
+        assertEquals("fallback", error.remoteFailureDetail(null))
     }
 
     @Test

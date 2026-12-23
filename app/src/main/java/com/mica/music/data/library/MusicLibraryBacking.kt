@@ -24,6 +24,7 @@ import com.mica.music.data.scanner.NoopDeviceAutoSyncShadow
 import com.mica.music.data.scanner.AutoSyncVisibleDelta
 import com.mica.music.data.scanner.publicationDecision
 import com.mica.music.util.DiagnosticLog
+import com.mica.music.util.UiText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -184,7 +185,7 @@ internal class MusicLibraryBacking(
         }
 
     var pendingLibraryFolderLabel: String?
-        get() = pendingLibraryFolders?.let(com.mica.music.data.LibraryFolderSet::formatLabel)
+        get() = pendingLibraryFolders?.let { com.mica.music.data.LibraryFolderSet.formatLabel(it, context) }
             ?: legacyPendingFolderLabelHint
         set(value) {
             val clean = value?.trim()?.takeIf(String::isNotEmpty)
@@ -197,7 +198,10 @@ internal class MusicLibraryBacking(
             }
         }
     var lastScanSource by mutableStateOf(ScanSource.DEVICE)
-    var lastScanError by mutableStateOf<String?>(null)
+    var scanError by mutableStateOf<UiText?>(null)
+    var lastScanError: String?
+        get() = scanError?.asString(context)
+        set(value) { scanError = value?.let { UiText.dynamic(it) } }
     var lastScanSyncSummary by mutableStateOf<String?>(null)
     var scanProgressLabel by mutableStateOf<String?>(null)
     var songFastScrollLabels by mutableStateOf<List<String>?>(null)

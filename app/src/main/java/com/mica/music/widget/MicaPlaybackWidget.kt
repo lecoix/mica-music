@@ -46,6 +46,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.mica.music.R
 import com.mica.music.util.DiagnosticLog
+import com.mica.music.util.MetadataSentinels
 import java.io.File
 
 enum class PlaybackWidgetStyle {
@@ -65,9 +66,14 @@ open class MicaPlaybackWidget protected constructor(
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val fallback = WidgetPlaybackStateStore.load(context)
         provideContent {
-            val snapshot = WidgetPlaybackGlanceState.read(
+            val raw = WidgetPlaybackGlanceState.read(
                 preferences = currentState<Preferences>(),
                 fallback = fallback,
+            )
+            val snapshot = if (raw.mediaId.isBlank()) raw else raw.copy(
+                title = MetadataSentinels.displayTitle(context, raw.title),
+                artist = MetadataSentinels.displayArtist(context, raw.artist),
+                album = if (raw.album.isBlank()) "" else MetadataSentinels.displayAlbum(context, raw.album),
             )
             val artwork = snapshot.artworkPath
                 ?.takeIf { File(it).isFile }

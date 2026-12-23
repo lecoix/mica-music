@@ -74,17 +74,21 @@ import com.mica.music.data.UserPlaylist
 import com.mica.music.lyrics.LyricsDisplayOptions
 import com.mica.music.lyrics.LyricsDisplayProjection
 import com.mica.music.data.preferences.LibraryBrowseSettings
+import com.mica.music.data.remote.unavailableRemoteSong
 import com.mica.music.ui.components.HomeDrawerPanel
 import com.mica.music.ui.components.LibrarySearchPanel
 import com.mica.music.ui.components.LocalAlphabetFastScrollGesturesEnabled
 import com.mica.music.ui.components.MiniPlayer
 import com.mica.music.ui.components.MicaSnackbarHost
+import com.mica.music.ui.components.MicaSnackbarKind
 import com.mica.music.ui.components.miniPlayerText
 import com.mica.music.ui.components.rememberSongWithLyrics
 import com.mica.music.ui.components.SongMenuAction
 import com.mica.music.ui.components.homeDrawerWidth
 import com.mica.music.ui.components.miniPlayerListClearance
 import com.mica.music.ui.components.miniPlayerOverlayHeight
+import com.mica.music.ui.components.showMicaSnackbar
+import com.mica.music.ui.components.snackbarKind
 import com.mica.music.ui.motion.MicaMotion
 import com.mica.music.ui.motion.rememberMicaMotionEnabled
 import com.mica.music.ui.system.homeStatusBarTopPadding
@@ -92,7 +96,6 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.micaAppBackground
 import com.mica.music.util.DiagnosticLog
 import com.mica.music.util.openAppSettings
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -149,7 +152,7 @@ fun HomeScreen(
     var remoteBrowserRefreshRequestKey by remember { mutableIntStateOf(0) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val homeController = rememberHomeScreenController(library, playlistStore)
-    val locale = Locale.getDefault()
+    val locale = configuration.locales[0]
     val remoteMetadataKey: Any =
         (remoteSongs as? com.mica.music.data.remote.RemoteSongList)?.metadataRevision ?: remoteSongs
     val remoteSearchIndex = remember(remoteMetadataKey, locale) {
@@ -175,6 +178,7 @@ fun HomeScreen(
             library::searchSongs,
             locale,
             remoteSearchIndex,
+            unavailableSong = { id -> unavailableRemoteSong(id, context) },
         )
     }
     val query = if (uiState.searchOpen) uiState.searchQuery else ""
@@ -210,7 +214,10 @@ fun HomeScreen(
                 PlaylistCoverImporter.importCover(context, playlistId, uri)
             }
             result.path?.let { path -> playlistStore.setCustomCoverPath(playlistId, path) }
-            snackbarHostState.showSnackbar(result.message)
+            snackbarHostState.showMicaSnackbar(
+                result.message,
+                if (result.path == null) MicaSnackbarKind.Error else MicaSnackbarKind.Info,
+            )
         }
     }
 
@@ -237,8 +244,9 @@ fun HomeScreen(
                     )
                 },
                 onFailure = { error ->
-                    snackbarHostState.showSnackbar(
+                    snackbarHostState.showMicaSnackbar(
                         error.message ?: context.getString(R.string.playlist_import_failed),
+                        MicaSnackbarKind.Error,
                     )
                 },
             )
@@ -263,10 +271,9 @@ fun HomeScreen(
                     true
                 }
             }
-            snackbarHostState.showSnackbar(
-                context.getString(
-                    if (saved) R.string.playlist_export_success else R.string.playlist_export_failed,
-                ),
+            snackbarHostState.showMicaSnackbar(
+                context.getString(if (saved) R.string.playlist_export_success else R.string.playlist_export_failed),
+                if (saved) MicaSnackbarKind.Info else MicaSnackbarKind.Error,
             )
         }
     }
@@ -297,7 +304,8 @@ fun HomeScreen(
         outcome.openSongDetailId?.let { onOpenSongDetail(it) }
         outcome.insertPlayNext?.let { playbackActions.insertPlayNext(it) }
         outcome.snackbarMessage?.let { message ->
-            scope.launch { snackbarHostState.showSnackbar(message) }
+            val kind = if (outcome.snackbarIsError) MicaSnackbarKind.Error else MicaSnackbarKind.Info
+            scope.launch { snackbarHostState.showMicaSnackbar(message, kind) }
         }
     }
 
@@ -311,12 +319,12 @@ fun HomeScreen(
 
     fun confirmDeleteSong(song: Song) {
         scope.launch {
-            val message = homeController.deleteSong(
+            val result = homeController.deleteSong(
                 context = context,
                 song = song,
                 removeFromQueue = playbackActions.removeSongById,
             )
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showMicaSnackbar(result.message(context), result.snackbarKind)
             overlay = homeController.clearPendingDeleteSong(overlay)
         }
     }
@@ -345,7 +353,7 @@ fun HomeScreen(
                     activePlaylistId = outcome.activePlaylistId,
                 )
             }
-            outcome.snackbarMessage?.let { snackbarHostState.showSnackbar(it) }
+            outcome.snackbarMessage?.let { snackbarHostState.showMicaSnackbar(it, MicaSnackbarKind.Error) }
         }
     }
 
@@ -443,7 +451,9 @@ fun HomeScreen(
 
     LaunchedEffect(library.lastScanSyncSummary) {
         val summary = library.lastScanSyncSummary ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(summary)
+        val detail = summary.removePrefix(context.getString(R.string.scan_sync_complete))
+            .trimStart('，', ',', ' ')
+        snackbarHostState.showMicaSnackbar(detail, MicaSnackbarKind.ScanComplete)
         library.clearScanSyncSummary()
     }
 
@@ -516,7 +526,7 @@ fun HomeScreen(
         val song = playbackState.currentSong ?: return
         val targetSection = locateSectionForSong(song.id, library.songs, remoteSongs)
         if (targetSection == null) {
-            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_current_song_not_in_list)) }
+            scope.launch { snackbarHostState.showMicaSnackbar(context.getString(R.string.home_current_song_not_in_list), MicaSnackbarKind.Error) }
             return
         }
         drawerOpen = false
@@ -1353,6 +1363,7 @@ fun HomeScreen(
                             isPlaying = playbackState.isPlaying,
                             enabled = uiSettings.miniPlayerLyricsEnabled,
                             lyricText = miniPlayerLyricText,
+                            context = context,
                         ),
                         karaokeLine = miniPlayerKaraokeLine,
                         nextLyricLineTimeMs = nextLyricLineTimeMs,
@@ -1396,7 +1407,7 @@ fun HomeScreen(
                     exitSongMultiSelect()
                 }
                 overlay = homeController.dismissAddToPlaylist(overlay)
-                scope.launch { snackbarHostState.showSnackbar(message) }
+                scope.launch { snackbarHostState.showMicaSnackbar(message, MicaSnackbarKind.Info) }
             },
             onDismissCreatePlaylist = {
                 overlay = homeController.dismissCreatePlaylistDialog(overlay)

@@ -28,13 +28,17 @@ import com.mica.music.playback.SleepTimerController
 import com.mica.music.ui.components.AddToPlaylistSheet
 import com.mica.music.ui.components.LyricsOffsetSheet
 import com.mica.music.ui.components.MicaConfirmDialog
+import com.mica.music.ui.components.MicaSnackbarKind
 import com.mica.music.ui.components.PlaybackQueueSheet
 import com.mica.music.ui.components.PlaybackTuningSheet
 import com.mica.music.ui.components.SleepTimerSheet
 import com.mica.music.ui.components.SongActionMenuSheet
 import com.mica.music.ui.components.SongMenuAction
 import com.mica.music.ui.components.formatPlaybackTuningMenuLabel
+import com.mica.music.ui.components.showMicaSnackbar
+import com.mica.music.ui.components.snackbarKind
 import com.mica.music.ui.theme.PlayerContentColors
+import com.mica.music.util.MetadataSentinels
 import com.mica.music.actions.deleteSongEverywhere
 import com.mica.music.actions.openSongInTagEditor
 import com.mica.music.actions.shareSong
@@ -209,13 +213,13 @@ internal fun NowPlayingModalSheetsHost(
                     } else {
                         context.getString(R.string.sleep_timer_set_toast, label)
                     }
-                    snackbarHostState.showSnackbar(message)
+                    snackbarHostState.showMicaSnackbar(message, MicaSnackbarKind.SleepActive)
                 }
             },
             onCancel = {
                 sleepTimer.cancel()
                 scope.launch {
-                    snackbarHostState.showSnackbar(context.getString(R.string.sleep_timer_off_toast))
+                    snackbarHostState.showMicaSnackbar("", MicaSnackbarKind.SleepOff)
                 }
             },
             landscape = isLandscapeWindow,
@@ -248,7 +252,7 @@ internal fun NowPlayingModalSheetsHost(
             playlistStore = playlistStore,
             onDismiss = { modalState.addToPlaylistSong = null },
             onCreated = { message ->
-                scope.launch { snackbarHostState.showSnackbar(message) }
+                scope.launch { snackbarHostState.showMicaSnackbar(message, MicaSnackbarKind.Info) }
             },
             landscape = isLandscapeWindow,
         )
@@ -258,7 +262,7 @@ internal fun NowPlayingModalSheetsHost(
         MicaConfirmDialog(
             visible = true,
             title = stringResource(R.string.song_menu_delete_track),
-            message = stringResource(R.string.confirm_delete_song_message, deleteSong.title),
+            message = stringResource(R.string.confirm_delete_song_message, MetadataSentinels.displayTitle(deleteSong.title)),
             confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = {
@@ -304,13 +308,13 @@ private fun handleNowPlayingSongMenuAction(
         }
         SongMenuAction.Share -> {
             if (!shareSong(context, target)) {
-                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_share_song_failed)) }
+                scope.launch { snackbarHostState.showMicaSnackbar(context.getString(R.string.home_share_song_failed), MicaSnackbarKind.Error) }
             }
             modalState.actionMenuSong = null
         }
         SongMenuAction.EditTags -> {
             if (!openSongInTagEditor(context, target)) {
-                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_tag_editor_not_found)) }
+                scope.launch { snackbarHostState.showMicaSnackbar(context.getString(R.string.home_tag_editor_not_found), MicaSnackbarKind.Error) }
             }
             modalState.actionMenuSong = null
         }
@@ -351,6 +355,6 @@ private fun performNowPlayingSongDelete(
             removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
             acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
         )
-        snackbarHostState.showSnackbar(result.message(context))
+        snackbarHostState.showMicaSnackbar(result.message(context), result.snackbarKind)
     }
 }

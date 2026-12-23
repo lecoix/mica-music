@@ -111,6 +111,7 @@ import com.mica.music.ui.screens.home.HomeBrowseSortState
 import com.mica.music.ui.screens.home.HomeSection
 import com.mica.music.ui.screens.home.HomeShellStateHolder
 import com.mica.music.ui.screens.home.browseDestinationDepth
+import com.mica.music.util.MetadataSentinels
 import kotlinx.coroutines.flow.collectLatest
 
 private fun folderSongInfoVisibility(showQualityTier: Boolean) = SongListInfoVisibility(
@@ -205,7 +206,7 @@ internal fun HomeBrowseContent(
                             LibraryBrowse.songsForArtist(shell.browseSongs, dest.name)
                         }
                         ArtistDetailPanel(
-                            artistName = dest.name,
+                            artistName = MetadataSentinels.displayArtist(dest.name),
                             songs = songs,
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
@@ -258,7 +259,7 @@ internal fun HomeBrowseContent(
                             LibraryBrowse.songsForAlbum(shell.browseSongs, dest.key)
                         }
                         AlbumDetailPanel(
-                            albumTitle = dest.key.title,
+                            albumTitle = MetadataSentinels.displayAlbum(dest.key.title),
                             songs = songs,
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
@@ -557,7 +558,7 @@ private fun AlbumDetailPanel(
             isCurrent = isCurrent,
             isPlaying = isCurrent && isPlaying,
             showCover = false,
-            subtitleOverride = ArtistNames.normalizeDisplay(song.artist),
+            subtitleOverride = MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(song.artist)),
             onClick = { onQueueSongClick(orderedSongs, song.id) },
             onLongClick = { onSongOpenMenu(song) },
         )
@@ -1094,7 +1095,7 @@ private fun ArtistAlbumHeader(
         SongCover(
             albumArtUri = section.albumArtUri,
             fallbackColor = Color(section.coverColorArgb),
-            contentDescription = section.title,
+            contentDescription = MetadataSentinels.displayAlbum(section.title),
             decodeTarget = CoverDecodeTarget.forCompactCover(),
             modifier = Modifier
                 .width(68.dp)
@@ -1103,7 +1104,7 @@ private fun ArtistAlbumHeader(
         Spacer(Modifier.width(HifiSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = section.title,
+                text = MetadataSentinels.displayAlbum(section.title),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.textPrimary,
                 maxLines = 1,
@@ -1252,6 +1253,7 @@ private fun ArtistGroupList(
         onGridColumnsChange = onGridColumnsChange,
         motionEnabled = motionEnabled,
         onSelect = { group -> onSelect(group.title) },
+        rowTitle = { MetadataSentinels.displayArtist(it.title) },
         rowSubtitle = { group ->
             resources.getQuantityString(R.plurals.track_count_short, group.songCount, group.songCount)
         },
@@ -1298,7 +1300,8 @@ private fun AlbumGroupList(
     }
     val fastScrollLabels = presentation.fastScrollIndex?.labels
     val fastScrollSectionTargets = presentation.fastScrollIndex?.sectionTargets
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
+    val resources = context.resources
     BrowseGroupList(
         groups = groups,
         listState = listState,
@@ -1312,10 +1315,12 @@ private fun AlbumGroupList(
                     ?: AlbumBrowseKey(group.title, group.artist),
             )
         },
+        rowTitle = { MetadataSentinels.displayAlbum(it.title) },
         rowSubtitle = { group ->
             albumRowSubtitle(
                 group = group,
                 visibility = infoVisibility,
+                artist = MetadataSentinels.displayArtist(context, group.artist),
                 trackCountLabel = { count -> resources.getQuantityString(R.plurals.track_count_short, count, count) },
             )
         },
@@ -1337,6 +1342,7 @@ private fun BrowseGroupList(
     onGridColumnsChange: (Int) -> Unit,
     motionEnabled: Boolean,
     onSelect: (BrowseGroup) -> Unit,
+    rowTitle: @Composable (BrowseGroup) -> String,
     rowSubtitle: (BrowseGroup) -> String = { it.subtitle },
     fastScrollLabels: List<String>? = groups.map { it.title },
     fastScrollSectionTargets: Map<String, Int>? = null,
@@ -1436,6 +1442,7 @@ private fun BrowseGroupList(
                     state = states[index],
                     columns = columns,
                     onSelect = onSelect,
+                    rowTitle = rowTitle,
                     gridTitleMaxLines = gridTitleMaxLines,
                     listBottomPadding = listBottomPadding,
                     interactive = index == dominant,
@@ -1453,6 +1460,7 @@ private fun BrowseGroupList(
                 upperColumns = orderedColumns[segment.upperIndex],
                 progress = progress,
                 transitionActive = transitionActive,
+                rowTitle = rowTitle,
                 rowSubtitle = rowSubtitle,
                 gridTitleMaxLines = gridTitleMaxLines,
                 modifier = Modifier
@@ -1485,6 +1493,7 @@ private fun BrowseGroupGeometryLayer(
     state: LazyGridState,
     columns: Int,
     onSelect: (BrowseGroup) -> Unit,
+    rowTitle: @Composable (BrowseGroup) -> String,
     gridTitleMaxLines: Int,
     listBottomPadding: Dp,
     interactive: Boolean,
@@ -1533,7 +1542,7 @@ private fun BrowseGroupGeometryLayer(
                 ) {
                     Spacer(Modifier.fillMaxWidth().aspectRatio(1f))
                     Text(
-                        text = group.title,
+                        text = rowTitle(group),
                         style = MicaTheme.typography.bodyMd,
                         maxLines = gridTitleMaxLines,
                         overflow = TextOverflow.Ellipsis,
@@ -1567,6 +1576,7 @@ private fun BrowseGroupMorphOverlay(
     upperColumns: Int,
     progress: Float,
     transitionActive: Boolean,
+    rowTitle: @Composable (BrowseGroup) -> String,
     rowSubtitle: (BrowseGroup) -> String,
     gridTitleMaxLines: Int,
     modifier: Modifier,
@@ -1627,6 +1637,7 @@ private fun BrowseGroupMorphOverlay(
                 androidx.compose.runtime.key(record.group.key) {
                     BrowseGroupSceneItem(
                         group = record.group,
+                        title = rowTitle(record.group),
                         subtitle = record.subtitle,
                         lowerColumns = lowerColumns,
                         upperColumns = upperColumns,
@@ -1713,6 +1724,7 @@ private data class BrowseChildScene(
 @Composable
 private fun BrowseGroupSceneItem(
     group: BrowseGroup,
+    title: String,
     subtitle: String,
     lowerColumns: Int,
     upperColumns: Int,
@@ -1755,7 +1767,7 @@ private fun BrowseGroupSceneItem(
             SongCover(
                 albumArtUri = group.albumArtUri,
                 fallbackColor = Color(group.coverColorArgb),
-                contentDescription = group.title,
+                contentDescription = title,
                 decodeTarget = CoverDecodeTarget.forCompactCover(),
                 stableMemoryCacheKey = group.albumArtUri,
                 crossfadeMillis = 0,
@@ -1763,7 +1775,7 @@ private fun BrowseGroupSceneItem(
                 publishHoldoverOnSuccess = false,
             )
             Text(
-                text = group.title,
+                text = title,
                 style = MicaTheme.typography.bodyLg,
                 color = MicaTheme.colors.textPrimary,
                 maxLines = gridTitleMaxLines.coerceAtLeast(1),
@@ -1923,10 +1935,11 @@ private fun browseLerp(start: Float, end: Float, fraction: Float): Float =
 internal fun albumRowSubtitle(
     group: BrowseGroup,
     visibility: BrowseListInfoVisibility,
+    artist: String = group.artist,
     trackCountLabel: (Int) -> String = { count -> if (count == 1) "1 track" else "$count tracks" },
 ): String =
     listOfNotNull(
-        group.artist.takeIf { visibility.showAlbumSubtitleArtist && it.isNotBlank() },
+        artist.takeIf { visibility.showAlbumSubtitleArtist && it.isNotBlank() },
         ReleaseDates.displayLabel(group.year, group.releaseDate)
             .takeIf { visibility.showAlbumSubtitleReleaseDate && it.isNotBlank() },
         trackCountLabel(group.songCount).takeIf { visibility.showAlbumSubtitleSongCount },

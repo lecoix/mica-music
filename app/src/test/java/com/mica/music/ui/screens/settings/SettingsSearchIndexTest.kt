@@ -99,6 +99,23 @@ class SettingsSearchIndexTest {
     }
 
     @Test
+    fun rootSearchMatchesVisibleCategoryNamesAndRemoteProviders() {
+        fun ids(query: String, resolve: (Int) -> String) =
+            SettingsSearchIndex.searchFromSettingsRoot(query, resolve).map { it.id }
+
+        for (resolve in listOf(zhStrings, enStrings)) {
+            for (category in SettingsCategory.entries) {
+                val expected = SettingsSearchIndex.entries.filter { it.target.category == category }.map { it.id }
+                assertTrue(ids(resolve(category.titleRes), resolve).containsAll(expected))
+            }
+            assertTrue("library.remote" in ids("Emby", resolve))
+        }
+        assertTrue("appearance.wallpaper" in ids("外观 壁纸", zhStrings))
+        assertTrue("audio.channel-balance" in ids("音频 平衡", zhStrings))
+        assertTrue("playback.cover-display" in ids("Now Playing Cover", enStrings))
+    }
+
+    @Test
     fun settingsRootSearchIncludesEqualizerAndTutorial() {
         val eqZh = SettingsSearchIndex.searchFromSettingsRoot("EQ", zhStrings)
         val tutorialZh = SettingsSearchIndex.searchFromSettingsRoot("教程", zhStrings)

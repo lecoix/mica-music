@@ -26,6 +26,7 @@ import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.coverColor
+import com.mica.music.util.MetadataSentinels
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,8 +73,8 @@ internal fun PlaylistCoverSongSheet(
             ) {
                 items(songs, key = { it.id }) { song ->
                     CoverSongChoiceRow(
-                        title = song.title,
-                        subtitle = song.artist,
+                        title = MetadataSentinels.displayTitle(song.title),
+                        subtitle = MetadataSentinels.displayArtist(song.artist),
                         coverUri = song.albumArtUri,
                         fallbackColor = song.coverColor,
                         selected = song.id == selectedSongId,

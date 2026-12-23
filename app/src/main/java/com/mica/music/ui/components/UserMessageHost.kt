@@ -17,7 +17,10 @@ fun UserMessageHost(
     val context = LocalContext.current
     LaunchedEffect(message?.id) {
         val msg = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg.resolve(context))
+        snackbarHostState.showMicaSnackbar(
+            msg.resolve(context),
+            if (msg.isError) MicaSnackbarKind.Error else MicaSnackbarKind.Info,
+        )
         onMessageConsumed()
     }
     MicaSnackbarHost(hostState = snackbarHostState, modifier = modifier)

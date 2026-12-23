@@ -94,12 +94,8 @@
     <string name="snackbar_title_sleep_off">Sleep Timer Off</string>
     <string name="snackbar_title_sleep_active">Sleep Timer Active</string>
     <string name="snackbar_title_error">Action Incomplete</string>
+    <string name="snackbar_title_partial">Partially Completed</string>
     <string name="snackbar_title_info">Done</string>
-    <string name="snackbar_prefix_scan_complete">Scan complete</string>
-    <string name="snackbar_kw_sleep_timer">sleep timer|stop playback|stop after</string>
-    <string name="snackbar_kw_error">failed|unable|cannot|error|not supported|unsupported|not found</string>
-    <string name="snackbar_kw_sleep_ended">ended</string>
-    <string name="snackbar_kw_sleep_off">turned off|disabled|cancelled|canceled</string>
 
     <!-- Mini player & playback chrome -->
     <string name="cd_expand_player">Expand player: %1$s</string>
@@ -115,10 +111,10 @@
     <string name="queue_mode_shuffle">Shuffle</string>
 
     <!-- Playback queue sheet -->
-    <string name="queue_title">Up Next</string>
-    <string name="queue_pane_title">Playback Queue</string>
-    <string name="queue_drag_hint">Drag handle on left to reorder</string>
-    <string name="queue_drag_hint_inline">  ·  Drag handle on left to reorder</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_pane_title">Queue</string>
+    <string name="queue_drag_hint">Drag the handle on the left to reorder tracks.</string>
+    <string name="queue_drag_hint_inline">· Drag the handle on the left to reorder tracks.</string>
     <string name="queue_close_cd">Close playback queue</string>
     <string name="queue_empty">Queue is empty</string>
     <string name="cd_drag_reorder">Drag to reorder</string>

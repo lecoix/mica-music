@@ -49,6 +49,7 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.coverColor
 import com.mica.music.ui.theme.micaAppBackground
+import com.mica.music.util.MetadataSentinels
 import com.mica.music.actions.shareSong
 import kotlinx.coroutines.launch
 
@@ -161,13 +162,13 @@ fun SongDetailScreen(
                 SongCover(
                     albumArtUri = displaySong.albumArtUri,
                     fallbackColor = displaySong.coverColor,
-                    contentDescription = displaySong.title,
+                    contentDescription = MetadataSentinels.displayTitle(displaySong.title),
                     decodeTarget = CoverDecodeTarget.forCompactCover(),
                     modifier = Modifier.size(HifiSize.coverMd),
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = displaySong.title,
+                        text = MetadataSentinels.displayTitle(displaySong.title),
                         style = MicaTheme.typography.titleMd,
                         color = MicaTheme.colors.textPrimary,
                         maxLines = 2,
@@ -175,7 +176,7 @@ fun SongDetailScreen(
                     )
                     Spacer(Modifier.height(HifiSpacing.xs))
                     Text(
-                        text = displaySong.artist,
+                        text = MetadataSentinels.displayArtist(displaySong.artist),
                         style = MicaTheme.typography.bodyMd,
                         color = MicaTheme.colors.textSecondary,
                         maxLines = 2,

@@ -66,6 +66,7 @@ import com.mica.music.ui.zoom.compensatedTextMeasureWidth
 import com.mica.music.ui.zoom.pinchZoomGesture
 import com.mica.music.ui.zoom.rememberPinchZoomGridAnchorCoordinator
 import com.mica.music.ui.zoom.rememberPinchZoomState
+import com.mica.music.util.MetadataSentinels
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 
@@ -585,13 +586,11 @@ internal fun SongZoomSceneItem(
     val subtitleVisibleWidth = lerp(lowerScene.subtitleVisibleWidth, upperScene.subtitleVisibleWidth).coerceAtLeast(1f)
     val accentAlpha = lerp(lowerScene.accentAlpha, upperScene.accentAlpha).coerceIn(0f, 1f)
     val rightAccessoryAlpha = lerp(lowerScene.rightAccessoryAlpha, upperScene.rightAccessoryAlpha).coerceIn(0f, 1f)
-    val resources = LocalContext.current.resources
+    val title = MetadataSentinels.displayTitle(song.title)
     val subtitle = if (selectionMode && selected && upperPreset.gridTile && p > 0.5f) {
         stringResource(R.string.song_selected_label)
     } else {
-        songSubtitle(song, infoVisibility) { count ->
-            resources.getQuantityString(R.plurals.song_play_count, count, count)
-        }
+        localizedSongSubtitle(song, infoVisibility)
     }
     val qualityBadge = songQualityBadgeLabel(song, infoVisibility)
         .takeUnless { selectionMode && selected && upperPreset.gridTile && p > 0.5f }
@@ -603,7 +602,7 @@ internal fun SongZoomSceneItem(
             SongCover(
                 albumArtUri = song.albumArtUri,
                 fallbackColor = song.coverColor,
-                contentDescription = song.title,
+                contentDescription = title,
                 decodeTarget = CoverDecodeTarget.forCompactCover(),
                 stableMemoryCacheKey = song.albumArtUri,
                 crossfadeMillis = 0,
@@ -611,7 +610,7 @@ internal fun SongZoomSceneItem(
                 publishHoldoverOnSuccess = false,
             )
             Text(
-                text = song.title,
+                text = title,
                 style = MicaTheme.typography.bodyLg,
                 color = if (selected || isCurrent) MicaTheme.colors.accent else MicaTheme.colors.textPrimary,
                 maxLines = 1,

@@ -205,7 +205,7 @@
 
     <!-- Lyrics panel -->
     <string name="settings_lyrics_page_theme">Lyrics Page Theme</string>
-    <string name="settings_lyrics_page_theme_desc">Lyrics Cloud and Letter hide playback controls</string>
+    <string name="settings_lyrics_page_theme_desc">Lyric Cloud and Letter hide playback controls.</string>
     <string name="settings_lyrics_priority">Lyrics Source Priority</string>
     <string name="settings_lyrics_priority_desc">Automatically falls back to the next source if missing</string>
     <string name="settings_lyrics_section_seal">Letter Seal</string>
@@ -222,7 +222,7 @@
     <string name="settings_lyrics_global_offset">Global Lyrics Offset</string>
     <string name="settings_lyrics_global_offset_desc">Current %1$s · Positive is earlier, negative is later</string>
     <string name="settings_lyrics_auto_split">Auto-Split Inline Bilingual Lyrics</string>
-    <string name="settings_lyrics_auto_split_desc">Applies only to line lyrics without separate translation tracks; preserves word timing</string>
+    <string name="settings_lyrics_auto_split_desc">This only splits line-by-line lyrics that combine the original and translation. Word timing stays unchanged.</string>
     <string name="settings_lyrics_display_content">Lyrics Content</string>
     <string name="settings_lyrics_display_content_desc">Choose All, Original, or Translation; unaffected by the split toggle above</string>
     <string name="settings_lyrics_reading">Show Readings / Romaji</string>
@@ -306,7 +306,7 @@
     <string name="settings_audio_loudness_scan">Scan Library Loudness</string>
     <string name="settings_audio_loudness_running_stats">%1$s · Succeeded %2$d · Skipped %3$d · Failed %4$d</string>
     <string name="settings_audio_loudness_running_stats_with_title">%1$s · %2$s · Succeeded %3$d · Skipped %4$d · Failed %5$d</string>
-    <string name="settings_audio_loudness_last_stats">Last run: Succeeded %1$d · Skipped %2$d · Failed %3$d; unchanged files are reused</string>
+    <string name="settings_audio_loudness_last_stats">Last scan · %1$d analyzed · %2$d skipped · %3$d failed. Mica reuses results for unchanged files.</string>
     <string name="settings_audio_loudness_idle_desc">Analyzes the entire library; unchanged tracks with existing results are skipped and PCM is never written to disk</string>
     <string name="settings_audio_section_channel">Channel Processing</string>
     <string name="settings_audio_channel_balance">Left / Right Channel Balance</string>
@@ -363,7 +363,7 @@
     <string name="settings_usb_strategy">USB Output Policy</string>
     <string name="settings_usb_tip_single_dac">Only one USB Audio output device is auto-selected at a time; when multiple DACs are detected, Mica will not guess—keep only the target device connected.</string>
     <string name="settings_usb_tip_explicit_dsd">DoP and Native DSD must be selected explicitly. If any mode fails, playback stops instead of falling back to another output.</string>
-    <string name="settings_usb_tip_bypass">USB Exclusive disables software volume, ReplayGain, EQ, playback speed, and resampling; use your DAC’s hardware volume.</string>
+    <string name="settings_usb_tip_bypass">USB Exclusive bypasses ReplayGain, EQ, speed adjustments and resampling. PCM can use digital volume. For DSD, use your DAC’s volume control.</string>
     <string name="settings_usb_section_volume">Volume</string>
     <string name="settings_usb_volume_control">Volume Control</string>
     <string name="settings_usb_vol_auto">Auto</string>
@@ -417,7 +417,7 @@
     <string name="settings_library_will_scan">Will scan “%1$s”</string>
     <string name="settings_library_need_permission">Grant audio read permission or select a library folder first</string>
     <string name="settings_library_never_scanned">Not scanned yet</string>
-    <string name="settings_library_scan_stats">%1$d tracks · %2$s MB</string>
+    <string name="settings_library_scan_stats">%1$s · %2$s MB</string>
     <string name="settings_library_scan_system">Scan System Music Library</string>
     <string name="settings_library_scan_system_desc">Reads tracks indexed by Android MediaStore · Use Library Folders above if new downloads are missed</string>
     <string name="settings_library_excluded">Excluded Folders</string>
@@ -429,7 +429,7 @@
     <string name="settings_library_deep_probe">Deep Audio &amp; Cover Analysis</string>
     <string name="settings_library_deep_probe_desc">Extracts richer audio specs and artwork, but scans slower and uses more battery</string>
     <string name="settings_library_artist_split">Artist Splitting</string>
-    <string name="settings_library_artist_split_desc">%1$d separators enabled · %2$d whitelisted</string>
+    <string name="settings_library_artist_split_desc">Enabled separators · %1$d · Allowlist entries · %2$d</string>
 
     <string name="settings_folders_added">Added “%1$s”</string>
     <string name="settings_folders_already_present">“%1$s” is already in the list</string>
@@ -467,9 +467,9 @@
     <string name="settings_remote_add_navidrome">Add Navidrome / OpenSubsonic</string>
     <string name="settings_remote_add_navidrome_desc">Requests original audio by default without transcoding</string>
     <string name="settings_remote_add_emby">Add Emby</string>
-    <string name="settings_remote_add_emby_desc">API Key login, up to 10,000 tracks synced, direct original playback</string>
+    <string name="settings_remote_add_emby_desc">Sign in with an API key, sync up to 10,000 tracks and stream the original audio directly.</string>
     <string name="settings_remote_add_webdav">Add WebDAV</string>
-    <string name="settings_remote_add_webdav_desc">Recursively enumerates directories</string>
+    <string name="settings_remote_add_webdav_desc">Scans the selected folder and its subfolders.</string>
     <string name="settings_remote_add_smb">Add SMB</string>
     <string name="settings_remote_add_smb_desc">Browses by folder without full library scan; SMB2 / SMB3</string>
     <string name="settings_remote_loading">Loading remote sources…</string>
@@ -489,12 +489,12 @@
     <string name="settings_remote_stop_sync">Stop Sync</string>
     <string name="settings_remote_stop_sync_desc">Stops the current scan immediately; tracks already added are kept</string>
     <string name="settings_remote_update_credentials">Update Credentials</string>
-    <string name="settings_remote_api_key_hidden">API Key is never echoed</string>
-    <string name="settings_remote_password_hidden">Password is never echoed</string>
+    <string name="settings_remote_api_key_hidden">Your saved API key won’t be shown.</string>
+    <string name="settings_remote_password_hidden">Your saved password won’t be shown.</string>
     <string name="settings_remote_delete_source">Delete Source</string>
     <string name="settings_remote_delete_source_desc">Removes the source, synced tracks, and encrypted credentials</string>
     <string name="settings_remote_dialog_add_navidrome">Add Navidrome</string>
-    <string name="settings_remote_added_smb_msg">Added %1$s. Go to Remote Music → Browse SMB folders</string>
+    <string name="settings_remote_added_smb_msg">Added %1$s. Open Remote → Browse SMB Folders.</string>
     <string name="settings_remote_added_msg">Added %1$s</string>
     <string name="settings_remote_add_failed">Failed to add</string>
     <string name="settings_remote_dialog_edit">Edit Source</string>
@@ -522,7 +522,7 @@
     <string name="settings_remote_test_emby">Fetches one Audio item with the API Key to verify library access</string>
     <string name="settings_remote_reauth_required">Update credentials to re-authorize</string>
     <string name="settings_remote_never_synced">Not synced yet</string>
-    <string name="settings_remote_source_subtitle">%1$s · %2$d tracks · %3$s\n%4$s</string>
+    <string name="settings_remote_source_subtitle">%1$s · %2$s · %3$s\n%4$s</string>
 
     <!-- Diagnostics & advanced settings panel -->
     <string name="settings_diag_offload">Hardware Audio Offload</string>
@@ -568,8 +568,8 @@
     <string name="settings_search_title_classic_line_spacing">Classic List: Line Spacing</string>
     <string name="settings_search_title_classic_immersive">Classic List: Immersive Mode</string>
     <string name="settings_search_title_replaygain">ReplayGain</string>
-    <string name="settings_search_title_song_list_sort">Song List Sorting</string>
-    <string name="settings_search_title_song_list_info">Song List Info Display</string>
+    <string name="settings_search_title_song_list_sort">Sort Tracks</string>
+    <string name="settings_search_title_song_list_info">Track List Details</string>
     <string name="settings_search_title_browse_display">Browse Group Display</string>
     <string name="settings_search_title_browse_stats">Album / Artist Stats</string>
     <string name="settings_search_title_browse_folder_mode">Folder Browse Mode</string>
@@ -664,7 +664,7 @@
     <string name="settings_search_kw_lyrics_classic_line_spacing">line spacing</string>
     <string name="settings_search_kw_lyrics_classic_immersive">immersive fullscreen</string>
     <string name="settings_search_kw_lyrics_font">font TTF OTF system default import reimport</string>
-    <string name="settings_search_kw_library_remote">Navidrome OpenSubsonic WebDAV SMB network music remote source auto sync background sync</string>
+    <string name="settings_search_kw_library_remote">Emby Navidrome OpenSubsonic WebDAV SMB network music remote source auto sync background sync</string>
     <string name="settings_search_kw_library_remote_sidebar">drawer sidebar enable remote library</string>
     <string name="settings_search_kw_library_folder">folder directory SAF</string>
     <string name="settings_search_kw_library_rescan">scan refresh rescan</string>

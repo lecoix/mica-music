@@ -37,7 +37,6 @@ import com.mica.music.data.library.SafAutoProbePlanner
 import com.mica.music.data.library.SafShadowPostProbeValidator
 import com.mica.music.data.library.SafShadowProbeRequest
 import com.mica.music.data.library.SafProviderDiscoveryBackoff
-import com.mica.music.data.library.safProviderReselectRequiredError
 import com.mica.music.data.local.LibraryRepository
 import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.preferences.LibraryScanSettings
@@ -46,6 +45,7 @@ import com.mica.music.data.scanner.DiscoveryPartitions
 import com.mica.music.data.scanner.SafFastVerifyPlan
 import com.mica.music.data.scanner.SafFingerprintReliability
 import com.mica.music.data.library.SafProviderDiscoveryPermit
+import com.mica.music.data.library.SafProviderReselectRequired
 import com.mica.music.data.library.MembershipRemovalReason
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -1500,7 +1500,7 @@ class LibraryAutoSyncQaProfileService : Service() {
             library.onForegroundChanged(true)
             require(
                 waitForQa(EXTERNAL_PROVIDER_UNAVAILABLE_TIMEOUT_MS) {
-                    library.lastScanError == safProviderReselectRequiredError(this)
+                    library.scanError == SafProviderReselectRequired
                 },
             ) {
                 "Ordinary FOLDER scheduler did not surface provider reselect recovery state"

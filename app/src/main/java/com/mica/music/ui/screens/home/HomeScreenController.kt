@@ -8,6 +8,7 @@ import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
 import com.mica.music.ui.components.SongMenuAction
+import com.mica.music.actions.DeleteSongResult
 import com.mica.music.actions.deleteSongEverywhere
 import com.mica.music.actions.openSongInTagEditor
 import com.mica.music.actions.shareSong
@@ -26,6 +27,7 @@ data class HomeOverlayState(
 data class SongMenuActionOutcome(
     val overlay: HomeOverlayState? = null,
     val snackbarMessage: String? = null,
+    val snackbarIsError: Boolean = false,
     val openSongDetailId: String? = null,
     val insertPlayNext: Song? = null,
 )
@@ -78,6 +80,7 @@ class HomeScreenController(
                 insertPlayNext = if (song.isRemote) song else library.songById(song.id),
             )
             SongMenuAction.Share -> SongMenuActionOutcome(
+                snackbarIsError = true,
                 overlay = dismissActionMenu(overlay),
                 snackbarMessage = if (shareSong(context, song)) {
                     null
@@ -86,6 +89,7 @@ class HomeScreenController(
                 },
             )
             SongMenuAction.EditTags -> SongMenuActionOutcome(
+                snackbarIsError = true,
                 overlay = dismissActionMenu(overlay),
                 snackbarMessage = if (openSongInTagEditor(context, song)) {
                     null
@@ -149,7 +153,7 @@ class HomeScreenController(
         context: Context,
         song: Song,
         removeFromQueue: (songId: String) -> Boolean,
-    ): String =
+    ): DeleteSongResult =
         deleteSongEverywhere(
             context = context,
             song = song,
@@ -160,7 +164,7 @@ class HomeScreenController(
             enqueuePlaylistCleanupFollowup = library::enqueueManualDeletePlaylistCleanup,
             removeFromLibraryWithFollowup = library::removeSongFromLibraryWithFollowup,
             acknowledgePlaylistCleanupFollowup = library::acknowledgeFollowupOutbox,
-        ).message(context)
+        )
 
     suspend fun deletePlaylist(
         context: Context,

@@ -3034,7 +3034,7 @@ class LibraryOperationExecutorTest {
         val tree = Uri.parse("content://provider/tree/reacquire")
         val harness = scanHarness(scanner = scanner, environment = environment)
         activateFolderSource(harness.backing, tree, "Reacquire")
-        harness.backing.lastScanError = safProviderReselectRequiredError(harness.backing.context)
+        harness.backing.scanError = SafProviderReselectRequired
 
         harness.orchestrator.executeAutoSyncShadowForDiagnostics(
             ScheduledLibraryOperation(
@@ -3101,28 +3101,44 @@ class LibraryOperationExecutorTest {
         assertTrue(scanner.folderMetadataRequests.isEmpty())
         assertTrue(store.autoSyncStateMutations.isEmpty())
         assertEquals(LibraryAccessState.TEMP_UNAVAILABLE, harness.backing.accessState)
-        assertEquals(safProviderReselectRequiredError(harness.backing.context), harness.backing.lastScanError)
+        assertEquals(SafProviderReselectRequired, harness.backing.scanError)
+        val originalLocale = org.robolectric.RuntimeEnvironment.getQualifiers()
+        try {
+            org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+            val chinese = harness.backing.lastScanError
+            org.robolectric.RuntimeEnvironment.setQualifiers("en-rUS")
+            assertTrue(chinese != harness.backing.lastScanError)
+            assertEquals(SafProviderReselectRequired, harness.backing.scanError)
 
-        // Foreground/user access refresh re-arms the source and clears the in-memory breaker.
-        environment.treeReadable = true
-        environment.treeProviderAcquirable = true
-        scanner.folderMetadataSnapshot = SafTreeMetadataSnapshot(
-            entries = emptyList(),
-            discoveryReport = DiscoveryReport.of(
-                DiscoveryPartitionStatus(
-                    partitionKey = DiscoveryPartitions.SAF_TREE,
-                    completeness = DiscoveryCompleteness.COMPLETE,
+            // Foreground/user access refresh re-arms the source and clears the in-memory breaker.
+            environment.treeReadable = true
+            environment.treeProviderAcquirable = true
+            scanner.folderMetadataSnapshot = SafTreeMetadataSnapshot(
+                entries = emptyList(),
+                discoveryReport = DiscoveryReport.of(
+                    DiscoveryPartitionStatus(
+                        partitionKey = DiscoveryPartitions.SAF_TREE,
+                        completeness = DiscoveryCompleteness.COMPLETE,
+                    ),
                 ),
-            ),
-        )
-        harness.backing.folder.updatePermission(false)
-        runCurrent()
-        assertEquals(LibraryAccessState.AVAILABLE, harness.backing.accessState)
+            )
+            harness.backing.folder.updatePermission(false)
+            runCurrent()
+            assertEquals(LibraryAccessState.AVAILABLE, harness.backing.accessState)
 
-        runAttempt(1975L)
-        assertEquals(listOf(tree), scanner.folderMetadataRequests)
-        assertNull(harness.backing.lastScanError)
+            runAttempt(1975L)
+            assertEquals(listOf(tree), scanner.folderMetadataRequests)
+            assertNull(harness.backing.lastScanError)
 
+            // A different error with identical text must not be cleared by provider recovery.
+            val other = SafProviderReselectRequired.asString(harness.backing.context)
+            harness.backing.lastScanError = other
+            nowMs += 86_400_000L
+            runAttempt(1976L)
+            assertEquals(other, harness.backing.lastScanError)
+        } finally {
+            org.robolectric.RuntimeEnvironment.setQualifiers(originalLocale)
+        }
         clearFolderPrefs(harness.backing)
         harness.backing.release()
         runCurrent()

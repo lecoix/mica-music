@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.mica.music.R
 import com.mica.music.data.remote.RemoteCatalogRepository
+import com.mica.music.data.remote.remoteTrackCount
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,7 @@ internal class SmbFolderLibraryLoader(
     private val context: Context? = null,
 ) {
     private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
-        context?.getString(id, *args) ?: fallback
+        context?.getString(id, *args) ?: fallback.format(java.util.Locale.ROOT, *args)
 
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(SmbFolderLoadingState())
@@ -73,7 +74,7 @@ internal class SmbFolderLibraryLoader(
                             update(next) {
                                 it.copy(
                                     entriesReady = true,
-                                    message = str(R.string.smb_loader_added_probing, "Added $count tracks, fetching metadata…", count),
+                                    message = str(R.string.smb_loader_added_probing, "Added %s, fetching metadata…", context.remoteTrackCount(count)),
                                 )
                             }
                         },
@@ -83,8 +84,8 @@ internal class SmbFolderLibraryLoader(
                                     entriesReady = true,
                                     message = str(
                                         R.string.smb_loader_added_probing_progress,
-                                        "Added $entriesCount tracks, fetching metadata ($probed/$total)…",
-                                        entriesCount,
+                                        "Added %s, fetching metadata (%d/%d)…",
+                                        context.remoteTrackCount(entriesCount),
                                         probed,
                                         total,
                                     ),
@@ -98,14 +99,14 @@ internal class SmbFolderLibraryLoader(
                             !result.published -> str(R.string.smb_loader_stale_refresh, "Connection changed. Refresh folder to try again.")
                             result.metadataFailedCount > 0 -> str(
                                 R.string.smb_loader_partial_failed,
-                                "Added ${result.trackCount} tracks, ${result.metadataFailedCount} missing metadata; refresh folder to retry",
-                                result.trackCount,
+                                "Added %s. Missing metadata for %d. Refresh the folder to try again.",
+                                context.remoteTrackCount(result.trackCount),
                                 result.metadataFailedCount,
                             )
                             else -> str(
                                 R.string.smb_loader_updated,
-                                "Track info updated (${result.trackCount} tracks)",
-                                result.trackCount,
+                                "Track info updated (%s)",
+                                context.remoteTrackCount(result.trackCount),
                             )
                         })
                     }

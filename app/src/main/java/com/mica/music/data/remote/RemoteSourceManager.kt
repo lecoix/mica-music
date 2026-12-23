@@ -77,7 +77,7 @@ internal class RemoteSourceManager internal constructor(
     private val context: Context? = null,
 ) {
     private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
-        context?.getString(id, *args) ?: fallback
+        context?.getString(id, *args) ?: fallback.format(java.util.Locale.ROOT, *args)
 
     private class SourceSyncCancelledException(cause: Throwable? = null) :
         CancellationException("Remote source sync cancelled by source lifecycle change") {
@@ -393,8 +393,8 @@ internal class RemoteSourceManager internal constructor(
                         if (previous.entriesPublished) {
                             str(
                                 R.string.remote_sync_stopped_partial,
-                                "Sync stopped. ${previous.discoveredTracks} imported tracks kept; sync again later to finish metadata.",
-                                previous.discoveredTracks,
+                                "Sync stopped. Kept %s. Sync again later to finish fetching metadata.",
+                                context.remoteTrackCount(previous.discoveredTracks),
                             )
                         } else {
                             str(R.string.remote_sync_stopped, "Sync stopped")
@@ -533,9 +533,9 @@ internal class RemoteSourceManager internal constructor(
             }
             result to str(
                 R.string.remote_sync_complete,
-                "${source.displayName} sync complete (${result.trackCount} tracks)",
+                "%s sync complete (%s)",
                 source.displayName,
-                result.trackCount,
+                context.remoteTrackCount(result.trackCount),
             )
         }
     }
@@ -566,9 +566,9 @@ internal class RemoteSourceManager internal constructor(
             }
             result to str(
                 R.string.remote_sync_complete,
-                "${source.displayName} sync complete (${result.trackCount} tracks)",
+                "%s sync complete (%s)",
                 source.displayName,
-                result.trackCount,
+                context.remoteTrackCount(result.trackCount),
             )
         }
     }
@@ -601,9 +601,9 @@ internal class RemoteSourceManager internal constructor(
                         is WebDavSyncProgress.Discovering -> current.copy(
                             phase = str(
                                 R.string.remote_sync_phase_scanning_progress,
-                                "Scanning folders (${progress.visitedDirectories} visited, ${progress.discoveredTracks} tracks found)…",
+                                "Scanning folders (%d visited, %s found)…",
                                 progress.visitedDirectories,
-                                progress.discoveredTracks,
+                                context.remoteTrackCount(progress.discoveredTracks),
                             ),
                             discoveredTracks = progress.discoveredTracks,
                         )
@@ -613,15 +613,15 @@ internal class RemoteSourceManager internal constructor(
                             phase = if (progress.probeTotal > 0) {
                                 str(
                                     R.string.remote_sync_phase_probing_start,
-                                    "${progress.trackCount} tracks imported, fetching metadata (0/${progress.probeTotal})…",
-                                    progress.trackCount,
+                                    "%s imported, fetching metadata (0/%d)…",
+                                    context.remoteTrackCount(progress.trackCount),
                                     progress.probeTotal,
                                 )
                             } else {
                                 str(
                                     R.string.remote_sync_phase_imported,
-                                    "${progress.trackCount} tracks imported…",
-                                    progress.trackCount,
+                                    "%s imported…",
+                                    context.remoteTrackCount(progress.trackCount),
                                 )
                             },
                         )
@@ -630,8 +630,8 @@ internal class RemoteSourceManager internal constructor(
                             discoveredTracks = progress.trackCount,
                             phase = str(
                                 R.string.remote_sync_phase_probing_progress,
-                                "${progress.trackCount} tracks imported, fetching metadata (${progress.probedCount}/${progress.probeTotal})…",
-                                progress.trackCount,
+                                "%s imported, fetching metadata (%d/%d)…",
+                                context.remoteTrackCount(progress.trackCount),
                                 progress.probedCount,
                                 progress.probeTotal,
                             ),
@@ -648,32 +648,32 @@ internal class RemoteSourceManager internal constructor(
                 incompleteMetadata > 0 && result.truncated ->
                     str(
                         R.string.remote_sync_complete_dir_limit_incomplete,
-                        "${source.displayName} imported ${result.trackCount} tracks (folder limit reached, $incompleteMetadata missing metadata; point URL to a specific music subfolder)",
+                        "%s imported %s. Folder limit reached. Missing metadata for %d. Set the URL to a music subfolder.",
                         source.displayName,
-                        result.trackCount,
+                        context.remoteTrackCount(result.trackCount),
                         incompleteMetadata,
                     )
                 incompleteMetadata > 0 ->
                     str(
                         R.string.remote_sync_complete_incomplete,
-                        "${source.displayName} imported ${result.trackCount} tracks ($incompleteMetadata missing metadata; sync again later)",
+                        "%s imported %s. Missing metadata for %d. Sync again later.",
                         source.displayName,
-                        result.trackCount,
+                        context.remoteTrackCount(result.trackCount),
                         incompleteMetadata,
                     )
                 result.truncated ->
                     str(
                         R.string.remote_sync_complete_dir_limit,
-                        "${source.displayName} synced ${result.trackCount} tracks (scan limit reached; point URL to a specific music subfolder)",
+                        "%s synced %s. Scan limit reached. Set the URL to a music subfolder.",
                         source.displayName,
-                        result.trackCount,
+                        context.remoteTrackCount(result.trackCount),
                     )
                 else ->
                     str(
                         R.string.remote_sync_complete,
-                        "${source.displayName} sync complete (${result.trackCount} tracks)",
+                        "%s sync complete (%s)",
                         source.displayName,
-                        result.trackCount,
+                        context.remoteTrackCount(result.trackCount),
                     )
             }
             result to message
@@ -756,23 +756,23 @@ internal class RemoteSourceManager internal constructor(
                             if (prev?.entriesPublished == true) {
                                 str(
                                     R.string.remote_sync_stopped_partial,
-                                    "Sync stopped. ${prev.discoveredTracks} imported tracks kept; sync again later to finish metadata.",
-                                    prev.discoveredTracks,
+                                    "Sync stopped. Kept %s. Sync again later to finish fetching metadata.",
+                                    context.remoteTrackCount(prev.discoveredTracks),
                                 )
                             } else {
                                 str(R.string.remote_sync_stopped, "Sync stopped")
                             }
                         } else {
-                            val detail = failure.message?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName
+                            val detail = failure.remoteFailureDetail(context)
                             if (prev?.entriesPublished == true) {
                                 str(
                                     R.string.remote_sync_interrupted,
-                                    "${prev.discoveredTracks} tracks imported, metadata fetch interrupted: $detail",
-                                    prev.discoveredTracks,
+                                    "Imported %s. Couldn’t finish fetching metadata. %s",
+                                    context.remoteTrackCount(prev.discoveredTracks),
                                     detail,
                                 )
                             } else {
-                                str(R.string.remote_sync_failed, "Sync failed: $detail", detail)
+                                str(R.string.remote_sync_failed, "Sync failed: %s", detail)
                             }
                         }
                         mutableSyncStatuses.value = mutableSyncStatuses.value + (

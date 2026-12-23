@@ -36,6 +36,8 @@ import com.mica.music.data.remote.RemoteSourceInstance
 import com.mica.music.data.remote.RemoteSourceManager
 import com.mica.music.data.remote.RemoteSourceStatus
 import com.mica.music.data.remote.RemoteSourceType
+import com.mica.music.data.remote.remoteFailureDetail
+import com.mica.music.data.remote.remoteTrackCount
 import com.mica.music.ui.components.SettingsActionRow
 import com.mica.music.ui.components.SettingsSectionTitle
 import com.mica.music.ui.components.SettingsTipRow
@@ -610,7 +612,7 @@ private fun buildSourceSubtitle(context: Context, status: RemoteSourceStatus): S
     return context.getString(
         R.string.settings_remote_source_subtitle,
         typeLabel,
-        status.trackCount,
+        context.remoteTrackCount(status.trackCount),
         syncLabel,
         source.endpoint,
     )
@@ -626,7 +628,7 @@ internal inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
     }
 
 private fun Throwable.remoteSettingsMessage(context: Context, @StringRes prefixRes: Int): String {
-    val detail = message?.takeIf(String::isNotBlank) ?: javaClass.simpleName
+    val detail = remoteFailureDetail(context)
     return context.getString(R.string.settings_remote_error_format, context.getString(prefixRes), detail)
 }
 

@@ -53,7 +53,8 @@ data class ArtistSplitConfig(
 )
 
 internal fun ArtistSplitConfig.cacheKey(): String = buildString {
-    append("v1;separators:")
+    // v2 drops language-dependent album artist summaries from the browse cache.
+    append("v2;separators:")
     enabledSeparators.map(ArtistSeparator::storageValue).sorted().forEach { value ->
         append(value.length).append(':').append(value)
     }

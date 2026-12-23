@@ -141,7 +141,7 @@
 | --- | --- | --- | --- |
 | `widget_no_playback_history` | 暂无播放记录 | No playback history | 同时修复 `MicaPlaybackWidget.kt` 原有 UTF-8 乱码 |
 | `external_audio_unreadable` | 无法读取所选音乐文件 | Unable to read the selected audio file | 外部音频打开失败提示 |
-| `song_action_share_chooser` | 分享歌曲 | Share Song | 系统分享选择器标题 |
+| `song_action_share_chooser` | 分享歌曲 | Share Track | 系统分享选择器标题 |
 | `song_action_edit_tags_chooser` | 编辑音乐标签 | Edit Music Tags | 外部标签编辑器选择器标题 |
 | `song_delete_file_and_lib` | 已从设备删除 | Deleted from device | 删除文件并移除曲库 |
 | `song_delete_lib_only` | 已从曲库移除（无法删除文件） | Removed from library (unable to delete file) | 仅从曲库移除 |
@@ -212,8 +212,8 @@
 ### 播放队列、调速/音高、歌词偏移与睡眠定时
 | Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
 | --- | --- | --- | --- |
-| `queue_title` | 播放列表 | Up Next | 底部队列 Sheet 标题 |
-| `queue_pane_title` | 播放队列 | Playback Queue | 宽屏侧边栏队列标题 |
+| `queue_title` | 播放列表 | Queue | 底部队列 Sheet 标题 |
+| `queue_pane_title` | 播放队列 | Queue | 宽屏侧边栏队列标题 |
 | `queue_mode_sequential` / `repeat_all` / `repeat_one` / `shuffle` | 顺序播放 / 列表循环 / 单曲循环 / 随机播放 | Sequential / Repeat All / Repeat One / Shuffle | 四态循环模式 |
 | `tuning_title` | 速度 / 音高 | Speed / Pitch | 播放微调面板标题 |
 | `lyrics_offset_song_title` | 单曲歌词偏移 | Track Lyrics Offset | 单曲偏移面板 |
@@ -241,6 +241,7 @@
 | `snackbar_title_scan_complete` | 曲库扫描完成 | Library Scan Complete | Snackbar 标题 |
 | `snackbar_title_sleep_active` / `ended` / `off` | 睡眠定时已生效 / 已结束 / 已关闭 | Sleep Timer Active / Ended / Off | 睡眠定时反馈 |
 | `snackbar_title_error` | 操作未完成 | Action Incomplete | 错误类 Snackbar 标题 |
+| `snackbar_title_partial` | 部分完成 | Partially Completed | 文件已删除但曲库或歌单尚未更新 |
 | `cd_lyrics_interlude` | 间奏 | Interlude | 桌面歌词间奏无障碍标签 |
 
 ## 批 5：`ui/screens/home/` 与浏览/歌单/SMB 浏览器（`strings_home.xml`）
@@ -313,9 +314,9 @@
 | `letter_lyrics_view_overview` / `back_to_current` | 查看信纸总览 / 回到当前信纸 | View letter overview / Return to current sheet | 信纸歌词视图切换 |
 | `letter_lyrics_sheet_number` | `第 %1$d 页` | `Sheet %1$d` | 信纸页码标签 |
 | `cd_enter_cover_flow_immersive` | 进入 Cover Flow 沉浸模式 | Enter Cover Flow immersive mode | 横屏封面流入口无障碍标签 |
-| `sleep_timer_set_toast` | `%1$s后将停止播放` | `Will stop playback after %1$s` | 睡眠定时生效提示（含 `stop playback after` 供 Snackbar 关键词匹配） |
-| `sleep_timer_set_extend_toast` | `%1$s后播完当前曲停止播放` | `Will finish current track and stop playback after %1$s` | 延长到当前曲结束提示 |
-| `sleep_timer_off_toast` / `ended_toast` | 睡眠定时已关闭 / 睡眠定时结束，已暂停播放 | Sleep timer turned off / Sleep timer ended; playback paused | 睡眠定时状态反馈 |
+| `sleep_timer_set_toast` | `%1$s后将停止播放` | `Playback will stop in %1$s.` | 睡眠定时生效提示 |
+| `sleep_timer_set_extend_toast` | `%1$s后播完当前曲停止播放` | `Timer set for %1$s. When time’s up, Mica will let the track finish before pausing.` | 延长到当前曲结束提示 |
+| `sleep_timer_ended_toast` | 播放已暂停 | Playback paused | 睡眠定时状态反馈 |
 | `custom_player_restore` | 恢复 | Restore | 自定义播放页布局恢复默认 |
 | `custom_player_cover_tap` / `swipe_skip` / `cover_shadow` | 点击封面 / 滑动切歌 / 封面阴影 | Tap Cover / Swipe to Skip / Cover Shadow | 自定义面板封面选项 |
 | `custom_player_auto_distribute` / `keep_slots` | 自动分布 / 保留空位 | Auto Space / Keep Slots | 隐藏按钮后的排布策略 |

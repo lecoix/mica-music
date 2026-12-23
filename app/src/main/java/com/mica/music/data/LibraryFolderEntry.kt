@@ -94,7 +94,7 @@ internal object LibraryFolderSet {
         2 -> context?.getString(R.string.folder_summary_two, entries[0].label, entries[1].label)
             ?: "${entries[0].label}, ${entries[1].label}"
         else -> context?.getString(R.string.folder_summary_many, entries[0].label, entries[1].label, entries.size)
-            ?: "${entries[0].label}, ${entries[1].label} & ${entries.size} folders"
+            ?: "${entries[0].label}, ${entries[1].label} (${entries.size} folders total)"
     }
 
     /**

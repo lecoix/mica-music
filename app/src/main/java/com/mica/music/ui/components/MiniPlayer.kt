@@ -1,5 +1,6 @@
 package com.mica.music.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -70,6 +72,7 @@ import com.mica.music.ui.theme.FloatingIslandShadowVerticalExtra
 import com.mica.music.ui.theme.MicaCustomWallpaperSlice
 import com.mica.music.ui.theme.MicaMaterialBackdrop
 import com.mica.music.ui.theme.FloatingIslandShadowHalo
+import com.mica.music.util.MetadataSentinels
 
 private val FloatingCoverSize = 48.dp
 private val FloatingCardHeight = 64.dp
@@ -196,6 +199,7 @@ fun MiniPlayer(
     }
     val displayText = resolvedText ?: miniPlayerText(
         song = song,
+        context = LocalContext.current,
         lyricsSession = checkNotNull(lyricsSession),
         isPlaying = isPlaying,
         positionMs = stablePositionMs,
@@ -256,17 +260,21 @@ internal fun miniPlayerText(
     isPlaying: Boolean,
     enabled: Boolean,
     lyricText: String?,
+    context: Context? = null,
 ): MiniPlayerText {
-    val artist = ArtistNames.normalizeDisplay(song.artist)
-    val fallback = MiniPlayerText(primary = song.title, secondary = artist)
+    val normalized = ArtistNames.normalizeDisplay(song.artist)
+    val artist = context?.let { MetadataSentinels.displayArtist(it, normalized) } ?: normalized
+    val title = context?.let { MetadataSentinels.displayTitle(it, song.title) } ?: song.title
+    val fallback = MiniPlayerText(primary = title, secondary = artist)
     if (!enabled || !isPlaying || lyricText == null) return fallback
     return MiniPlayerText(
         primary = lyricText,
-        secondary = LyricsDisplayProjection.subtitle(song.title, artist),
+        secondary = LyricsDisplayProjection.subtitle(title, artist),
     )
 }
 
 private fun miniPlayerText(
+    context: Context,
     song: Song,
     lyricsSession: LyricsSession,
     isPlaying: Boolean,
@@ -275,10 +283,10 @@ private fun miniPlayerText(
     lyricSplitEnabled: Boolean,
     lyricsBilingualDisplayMode: LyricsBilingualDisplayMode,
 ): MiniPlayerText {
-    if (!enabled || !isPlaying) return miniPlayerText(song, isPlaying, enabled, lyricText = null)
+    if (!enabled || !isPlaying) return miniPlayerText(song, isPlaying, enabled, null, context)
 
     val lyricIndex = LyricsDisplayProjection.lyricIndexForPosition(lyricsSession, positionMs)
-    if (lyricIndex < 0) return miniPlayerText(song, isPlaying, enabled, lyricText = null)
+    if (lyricIndex < 0) return miniPlayerText(song, isPlaying, enabled, null, context)
 
     val lyric = LyricsDisplayProjection.lyricLineText(
         session = lyricsSession,
@@ -288,7 +296,7 @@ private fun miniPlayerText(
             bilingualMode = lyricsBilingualDisplayMode,
         ),
     )
-    return miniPlayerText(song, isPlaying, enabled, lyric)
+    return miniPlayerText(song, isPlaying, enabled, lyric, context)
 }
 
 @Composable
@@ -446,7 +454,7 @@ private fun FloatingIslandMiniPlayer(
                 isDark = colors.isDark,
                 modifier = cardModifier,
             )
-            val expandCd = stringResource(R.string.cd_expand_player, song.title)
+            val expandCd = stringResource(R.string.cd_expand_player, MetadataSentinels.displayTitle(song.title))
             Box(
                 modifier = cardModifier
                     .semantics {
@@ -472,7 +480,7 @@ private fun FloatingIslandMiniPlayer(
                 SongCover(
                     albumArtUri = song.albumArtUri,
                     fallbackColor = song.coverColor,
-                    contentDescription = song.title,
+                    contentDescription = MetadataSentinels.displayTitle(song.title),
                     noCoverPlaceholderResId = R.drawable.no_cover_placeholder_small,
                     decodeTarget = CoverDecodeTarget.forCompactCover(),
                     allowPreviousImageUnderlay = true,
@@ -551,7 +559,7 @@ private fun AudiophileMiniPlayer(
                     .height(AudiophileBarHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                val expandCd = stringResource(R.string.cd_expand_player, song.title)
+                val expandCd = stringResource(R.string.cd_expand_player, MetadataSentinels.displayTitle(song.title))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier

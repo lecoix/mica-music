@@ -90,8 +90,7 @@
     <string name="cd_enter_cover_flow_immersive">进入封面流沉浸模式</string>
     <string name="sleep_timer_set_extend_toast">将在 %1$s 后等待当前曲结束并停止播放</string>
     <string name="sleep_timer_set_toast">将在 %1$s 后停止播放</string>
-    <string name="sleep_timer_off_toast">已关闭睡眠定时</string>
-    <string name="sleep_timer_ended_toast">睡眠定时已结束，播放已暂停</string>
+    <string name="sleep_timer_ended_toast">播放已暂停</string>
 
     <!-- Library analysis screen -->
     <string name="analysis_scan_hint">请先在设置中扫描本地音乐</string>

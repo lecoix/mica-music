@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="playback_buffering">缓冲中…</string>
     <!-- External audio open & widget -->
     <string name="external_audio_unreadable">无法读取所选音乐文件</string>
     <string name="widget_no_playback_history">暂无播放记录</string>
@@ -88,7 +89,7 @@
     <!-- Loudness scan -->
     <string name="loudness_error_song_changed">歌曲已变更或曲库已刷新，响度结果未写入</string>
     <string name="loudness_error_library_only">仅曲库歌曲支持响度分析</string>
-    <string name="loudness_error_dsf_only">仅 DSF 支持响度分析；DFF/DSDIFF 暂不支持</string>
+    <string name="loudness_error_dsf_only">DSD 音频仅支持分析 DSF 文件的响度，暂不支持 DFF/DSDIFF。</string>
     <string name="loudness_error_insufficient_audio">有效音频不足，无法计算响度</string>
 
     <!-- Playback capability diagnostics -->

@@ -62,6 +62,16 @@ class LibraryBrowseTest {
     }
 
     @Test
+    fun manyArtistsSummaryCountsOnlyAdditionalArtists() {
+        val songs = listOf("E", "D", "A", "C", "B", "C").mapIndexed { index, artist ->
+            SongFixtures.song(id = "track-$index").copy(artist = artist)
+        }
+        val album = LibraryBrowse.groupByAlbum(songs).single()
+        assertEquals("A + 4", album.artist)
+        assertEquals(6, album.songCount)
+    }
+
+    @Test
     fun albumGroupsKeepSameTitleSeparateByAlbumArtist() {
         val groups = LibraryBrowse.groupByAlbum(
             listOf(

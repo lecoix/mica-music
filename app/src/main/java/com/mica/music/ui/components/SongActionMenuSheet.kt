@@ -65,6 +65,7 @@ import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.coverColor
+import com.mica.music.util.MetadataSentinels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -225,8 +226,8 @@ internal fun SongMenuHeader(
     onArtistClick: (String) -> Unit,
     onAlbumClick: (AlbumBrowseKey) -> Unit,
 ) {
-    val artistDisplay = ArtistNames.normalizeDisplay(song.artist)
-    val albumDisplay = song.album.ifBlank { stringResource(R.string.unknown_album) }
+    val artistDisplay = MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(song.artist))
+    val albumDisplay = MetadataSentinels.displayAlbum(song.album)
 
     Row(
         modifier = Modifier
@@ -238,13 +239,13 @@ internal fun SongMenuHeader(
         SongCover(
             albumArtUri = song.albumArtUri,
             fallbackColor = song.coverColor,
-            contentDescription = song.title,
+            contentDescription = MetadataSentinels.displayTitle(song.title),
             decodeTarget = CoverDecodeTarget.forCompactCover(),
             modifier = Modifier.size(HifiSize.coverMd),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = song.title,
+                text = MetadataSentinels.displayTitle(song.title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
                 maxLines = 2,
@@ -259,7 +260,7 @@ internal fun SongMenuHeader(
                 modifier = Modifier
                     .padding(top = HifiSpacing.xxs)
                     .clickable {
-                        val name = ArtistNames.split(song.artist).firstOrNull() ?: artistDisplay
+                        val name = ArtistNames.split(song.artist).firstOrNull() ?: song.artist
                         onArtistClick(name)
                     },
             )
@@ -481,7 +482,7 @@ fun AddToPlaylistSheet(
     val playlists = playlistStore.playlists
     val songIds = songs.map { it.id }
     val subtitle = when (songs.size) {
-        1 -> songs.first().title
+        1 -> MetadataSentinels.displayTitle(songs.first().title)
         else -> pluralStringResource(R.plurals.selected_track_count, songs.size, songs.size)
     }
     fun addToPlaylist(playlistId: String, playlistName: String) {

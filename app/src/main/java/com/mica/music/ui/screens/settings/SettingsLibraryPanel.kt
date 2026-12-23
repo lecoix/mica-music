@@ -1,6 +1,7 @@
 package com.mica.music.ui.screens.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mica.music.R
 import com.mica.music.data.ArtistSplitConfig
@@ -41,7 +42,7 @@ internal fun LibraryScanSettingsPanel(
     SettingsActionRow(
         title = stringResource(R.string.settings_detail_remote),
         modifier = settingsSearchAnchor("library.remote"),
-        subtitle = "Navidrome / OpenSubsonic, WebDAV, SMB",
+        subtitle = "Navidrome / OpenSubsonic, Emby, WebDAV, SMB",
         onClick = onOpenRemoteMusic,
         enabled = !library.isUserVisibleScanning,
     )
@@ -72,7 +73,11 @@ internal fun LibraryScanSettingsPanel(
             !library.hasAudioReadPermission() && !library.hasLibraryFolder() ->
                 stringResource(R.string.settings_library_need_permission)
             library.lastScanAtMs == null -> stringResource(R.string.settings_library_never_scanned)
-            else -> stringResource(R.string.settings_library_scan_stats, library.songs.size, library.totalSizeMb)
+            else -> stringResource(
+                R.string.settings_library_scan_stats,
+                pluralStringResource(R.plurals.track_count_short, library.songs.size, library.songs.size),
+                library.totalSizeMb,
+            )
         },
         onClick = onRescan,
         enabled = !library.isUserVisibleScanning,

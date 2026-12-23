@@ -363,14 +363,14 @@
     <string name="settings_usb_strategy">USB 输出策略</string>
     <string name="settings_usb_tip_single_dac">同时只会自动选择一个 USB Audio 输出设备；检测到多个 DAC 时会拒绝猜测，请只保留目标设备。</string>
     <string name="settings_usb_tip_explicit_dsd">DoP 与 Native DSD 必须显式选择，任一模式失败都会停止，不自动切换到其他输出。</string>
-    <string name="settings_usb_tip_bypass">USB 独占禁用软件音量、ReplayGain、EQ、变速和重采样；请使用 DAC 硬件音量。</string>
+    <string name="settings_usb_tip_bypass">USB 独占会绕过 ReplayGain、均衡器、变速和重采样。PCM 可使用数字音量，DSD 请使用 DAC 硬件音量。</string>
     <string name="settings_usb_section_volume">音量</string>
     <string name="settings_usb_volume_control">音量控制</string>
     <string name="settings_usb_vol_auto">自动</string>
     <string name="settings_usb_vol_dac">DAC 硬件音量</string>
     <string name="settings_usb_vol_digital">数字音量</string>
     <string name="settings_usb_vol_raw">原始数字电平</string>
-    <string name="settings_usb_vol_auto_desc">优先使用可验证的 DAC 硬件音量；PCM 不可用时回退数字音量</string>
+    <string name="settings_usb_vol_auto_desc">优先使用可验证的 DAC 硬件音量。若不可用，PCM 会回退到数字音量。</string>
     <string name="settings_usb_vol_dac_desc">使用 DAC 硬件音量；DSD 要求可读回验证</string>
     <string name="settings_usb_vol_digital_desc">仅 PCM 使用数字音量；DSD 不做数字衰减</string>
     <string name="settings_usb_vol_raw_desc">原始数字电平，满幅直通；应用音量不改变 USB 信号</string>
@@ -417,7 +417,7 @@
     <string name="settings_library_will_scan">将扫描「%1$s」</string>
     <string name="settings_library_need_permission">需要授予读取音频权限，或先选择曲库文件夹</string>
     <string name="settings_library_never_scanned">尚未扫描</string>
-    <string name="settings_library_scan_stats">共 %1$d 首 · %2$s MB</string>
+    <string name="settings_library_scan_stats">共 %1$s · %2$s MB</string>
     <string name="settings_library_scan_system">扫描系统音乐库</string>
     <string name="settings_library_scan_system_desc">读取系统媒体库已收录音乐 · 新下载漏扫时请改用上方曲库文件夹</string>
     <string name="settings_library_excluded">排除目录</string>
@@ -522,7 +522,7 @@
     <string name="settings_remote_test_emby">使用 API Key 读取一条 Audio，验证曲库权限</string>
     <string name="settings_remote_reauth_required">请更新登录信息以重新授权</string>
     <string name="settings_remote_never_synced">尚未同步</string>
-    <string name="settings_remote_source_subtitle">%1$s · %2$d 首 · %3$s\n%4$s</string>
+    <string name="settings_remote_source_subtitle">%1$s · %2$s · %3$s\n%4$s</string>
 
     <!-- Diagnostics & advanced settings panel -->
     <string name="settings_diag_offload">音频硬件卸载（Offload）</string>
@@ -664,7 +664,7 @@
     <string name="settings_search_kw_lyrics_classic_line_spacing">行距 间距</string>
     <string name="settings_search_kw_lyrics_classic_immersive">沉浸 全屏</string>
     <string name="settings_search_kw_lyrics_font">字体 TTF OTF 系统默认 导入 重新导入</string>
-    <string name="settings_search_kw_library_remote">Navidrome OpenSubsonic WebDAV SMB 网络音乐 远程来源 自动同步 后台同步</string>
+    <string name="settings_search_kw_library_remote">Emby Navidrome OpenSubsonic WebDAV SMB 网络音乐 远程来源 自动同步 后台同步</string>
     <string name="settings_search_kw_library_remote_sidebar">侧栏 启用 远程曲库</string>
     <string name="settings_search_kw_library_folder">文件夹 目录 SAF</string>
     <string name="settings_search_kw_library_rescan">扫描 刷新</string>

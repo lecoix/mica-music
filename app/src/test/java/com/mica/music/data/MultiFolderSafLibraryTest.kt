@@ -94,7 +94,7 @@ class MultiFolderSafLibraryTest {
             ),
         )
         assertEquals(
-            "Music, Download & 3 folders",
+            "Music, Download (3 folders total)",
             LibraryFolderSet.formatLabel(
                 listOf(
                     LibraryFolderEntry(URI_MUSIC, "Music"),

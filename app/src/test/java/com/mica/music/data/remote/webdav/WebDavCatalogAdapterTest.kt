@@ -781,6 +781,7 @@ class WebDavCatalogAdapterTest {
 
             assertTrue(failure is WebDavException)
             assertEquals(WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED, (failure as WebDavException).kind)
+            assertEquals(1, failure.directoryLimit)
             assertEquals(SyncFailure.PERMANENT, failure.syncFailure())
             assertEquals(listOf("A.flac"), catalog.tracksForSource(sourceId).map { it.fileName })
             val after = requireNotNull(database.remoteSourceDao().getById(sourceId))

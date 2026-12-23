@@ -34,9 +34,9 @@
     <string name="about_export_diagnostics_desc">Includes crashes, track-switch stages, frame drops, and cover draw timings</string>
     <string name="about_section_project">Project</string>
     <string name="about_github_repo">GitHub Repository</string>
-    <string name="about_ai_disclaimer">This player was made 99.9% with AI. No guarantee everything works perfectly, or that every bug can be fixed.</string>
+    <string name="about_ai_disclaimer">AI did almost all the work on this player (99.9%). Things may break, and some bugs may be here to stay.</string>
     <string name="about_tagline">Minimal · Sharp · Customizable</string>
-    <string name="about_subtitle">An unprofessional local music player</string>
+    <string name="about_subtitle">A little music player for your local collection.</string>
 
     <!-- Custom player lower panel -->
     <string name="custom_player_restore">Restore</string>
@@ -88,10 +88,9 @@
     <string name="letter_lyrics_sheet_number">Sheet %1$d</string>
     <string name="lyrics_empty">No lyrics</string>
     <string name="cd_enter_cover_flow_immersive">Enter Cover Flow immersive mode</string>
-    <string name="sleep_timer_set_extend_toast">Will finish current track and stop playback after %1$s</string>
-    <string name="sleep_timer_set_toast">Will stop playback after %1$s</string>
-    <string name="sleep_timer_off_toast">Sleep timer turned off</string>
-    <string name="sleep_timer_ended_toast">Sleep timer ended; playback paused</string>
+    <string name="sleep_timer_set_extend_toast">Timer set for %1$s. When time’s up, Mica will let the track finish before pausing.</string>
+    <string name="sleep_timer_set_toast">Playback will stop in %1$s.</string>
+    <string name="sleep_timer_ended_toast">Playback paused</string>
 
     <!-- Library analysis screen -->
     <string name="analysis_scan_hint">Please scan local music in Settings first</string>
@@ -125,11 +124,11 @@
     <!-- Sound FX screen -->
     <string name="sound_fx_title">Sound FX Lab</string>
     <string name="sound_fx_status_active">Processing current playback in software · Hardware offload disabled</string>
-    <string name="sound_fx_status_neutral">Enabled with neutral settings; output remains bypassed</string>
+    <string name="sound_fx_status_neutral">Sound FX is on. With all controls at neutral, audio bypasses the effects.</string>
     <string name="sound_fx_status_off">Disabled. When enabled, only non-default parameters enter software processing</string>
     <string name="sound_fx_section_stereo">Stereo</string>
     <string name="sound_fx_stereo_width_title">Stereo Width</string>
-    <string name="sound_fx_stereo_width_desc" formatted="false">100% is original. Below 100% narrows the image; 0% is mono.</string>
+    <string name="sound_fx_stereo_width_desc" formatted="false">For the original stereo width, set this to 100%. Lower values narrow the soundstage down to mono at 0%.</string>
     <string name="sound_fx_section_tone">Tone</string>
     <string name="sound_fx_bass_title">Bass</string>
     <string name="sound_fx_bass_desc">100 Hz low shelf</string>
@@ -202,21 +201,21 @@
     <string name="tutorial_locate_instruction">Long-press the mini player at the bottom.</string>
     <string name="tutorial_locate_detail">If the current track is in your library, Mica jumps back to the list and scrolls to it. The active track stays highlighted.</string>
     <string name="tutorial_locate_result">Current track located</string>
-    <string name="tutorial_menu_title">More actions inside the cover</string>
+    <string name="tutorial_menu_title">Long-press the cover for more options</string>
     <string name="tutorial_menu_instruction">Long-press the album art on the Now Playing screen to open the menu.</string>
     <string name="tutorial_menu_detail">Sleep timer, speed / pitch, and more live here. Shown below with the standard cover.</string>
     <string name="tutorial_menu_result">More playback tools right in the cover menu</string>
     <string name="tutorial_folders_title">Swipe sideways to change folder depth</string>
-    <string name="tutorial_folders_instruction">Swipe left or right on the aggregated folder page in Hierarchy mode.</string>
-    <string name="tutorial_folders_detail">Available in Hierarchy mode only; switches across depth levels when more than one level exists.</string>
-    <string name="tutorial_folders_result">Hierarchy view: step deeper across folder levels</string>
+    <string name="tutorial_folders_instruction">In Hierarchical view, swipe left or right on the folder overview to switch levels.</string>
+    <string name="tutorial_folders_detail">This works when there’s more than one folder level.</string>
+    <string name="tutorial_folders_result">Explore folder levels in Hierarchical view</string>
     <string name="tutorial_sort_title">Reorder tracks, then lock</string>
     <string name="tutorial_sort_instruction">Choose “Custom”, then drag handles to reorder tracks.</string>
     <string name="tutorial_sort_detail">Tap “Custom” again to switch to “Custom · Locked” and hide drag handles; tap again to unlock.</string>
     <string name="tutorial_sort_result">Custom order locked; drag handles hidden</string>
     <string name="tutorial_demo_cd">%1$s %2$s Live UI component preview, no interaction needed.</string>
     <string name="tutorial_scan_invite_prompt">Scanning… Open usage tips?</string>
-    <string name="tutorial_folder_hierarchy_caption">Hierarchy View · Aggregated Folders</string>
+    <string name="tutorial_folder_hierarchy_caption">Hierarchical View · Folder Overview</string>
     <string name="tutorial_folder_albums">Albums</string>
     <string name="tutorial_folder_favorites">Favorites</string>
     <string name="tutorial_folder_live">Live</string>
@@ -234,8 +233,8 @@
     <string name="tutorial_locate_song_2">After Rain</string>
     <string name="tutorial_locate_song_3">Distant Hills</string>
     <string name="tutorial_locate_song_4">Sea Breeze</string>
-    <string name="tutorial_locate_song_5">Way Home</string>
+    <string name="tutorial_locate_song_5">Homeward</string>
     <string name="tutorial_locate_song_6">Afternoon</string>
-    <string name="tutorial_locate_song_7">Star River</string>
+    <string name="tutorial_locate_song_7">River of Stars</string>
     <string name="tutorial_locate_song_8">Sunset Glow</string>
 </resources>

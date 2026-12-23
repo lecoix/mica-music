@@ -88,7 +88,7 @@
     <string name="playlist_cover_use_default">Use Default Cover</string>
     <string name="playlist_cover_clear_custom">Clear current custom cover</string>
     <string name="playlist_import_unreadable">Unable to read playlist JSON</string>
-    <string name="playlist_import_success">Imported %1$s: %2$d tracks added, %3$d skipped</string>
+    <string name="playlist_import_success">Imported “%1$s” · Added %2$d · Skipped %3$d</string>
     <string name="playlist_import_failed">Failed to import playlist JSON</string>
     <string name="playlist_export_success">Playlist exported</string>
     <string name="playlist_export_failed">Failed to export playlist JSON</string>
@@ -102,7 +102,7 @@
 
     <!-- Remote library & SMB browser -->
     <string name="remote_empty_title">No synced remote tracks</string>
-    <string name="remote_empty_hint">Browse SMB folders directly; add and sync Navidrome / WebDAV in Settings first</string>
+    <string name="remote_empty_hint">Browse SMB folders here. For Navidrome, Emby or WebDAV, add and sync a source in Settings first.</string>
     <string name="remote_sync_in_progress">Syncing…</string>
     <string name="remote_sync_status">%1$s: %2$s</string>
     <string name="action_stop">Stop</string>
@@ -134,12 +134,12 @@
     <string name="smb_playlist_add_failed">Failed to add; playlist unchanged</string>
     <string name="smb_connections_title">SMB Connections</string>
     <string name="smb_connections_desc">Folders are loaded on demand as you open them. Existing track info is kept; SMB no longer scans the entire share in the background.</string>
-    <string name="smb_connections_empty">Add an SMB connection in Settings → Library → Remote Library</string>
+    <string name="smb_connections_empty">Add an SMB connection in Settings → Library &amp; Scan → Remote Library.</string>
     <string name="smb_browse_folder_subtitle">Browse folders</string>
     <string name="smb_source_disabled">Disabled</string>
     <string name="smb_source_unavailable">Connection disabled or removed. Go back to choose another.</string>
     <string name="smb_loading_folder">Loading current folder…</string>
-    <string name="smb_folder_truncated">Folder is too large; showing partial items. Open a subfolder or select specific tracks.</string>
+    <string name="smb_folder_truncated">This folder is too large to show everything. Open a subfolder or select individual tracks.</string>
     <string name="smb_action_play_folder">Play Folder</string>
     <string name="smb_action_select_all_level">Select All Here</string>
     <string name="smb_action_add_to_library">Add to Library</string>
@@ -158,6 +158,6 @@
     <string name="smb_add_to_playlist_title">Add to Playlist</string>
     <string name="smb_new_playlist_name_label">New playlist name</string>
     <string name="smb_add_folder_dialog_title">Add Current Folder to Library</string>
-    <string name="smb_add_folder_dialog_desc">Processes only the selected folder and reads its track tags; enable “Include subfolders” to recurse downward. Other share folders are not scanned, and lyrics or online artwork are not fetched automatically. Your existing library is untouched if listing is incomplete.</string>
+    <string name="smb_add_folder_dialog_desc">Mica reads track tags in this folder only. Turn on “Include subfolders” to scan them too. Mica won’t scan other folders on the share or automatically fetch lyrics or online artwork. If the scan is incomplete, your library stays unchanged.</string>
     <string name="smb_include_subfolders">Include subfolders</string>
 </resources>

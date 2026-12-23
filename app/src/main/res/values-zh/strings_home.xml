@@ -95,7 +95,7 @@
 
     <!-- Remote library & SMB browser -->
     <string name="remote_empty_title">暂无已同步的远程歌曲</string>
-    <string name="remote_empty_hint">SMB 可直接浏览文件夹；Navidrome / WebDAV 请先在设置中添加并同步</string>
+    <string name="remote_empty_hint">可直接浏览 SMB 文件夹。使用 Navidrome、Emby 或 WebDAV 时，请先在设置中添加并同步来源。</string>
     <string name="remote_sync_in_progress">正在同步…</string>
     <string name="remote_sync_status">%1$s：%2$s</string>
     <string name="action_stop">停止</string>

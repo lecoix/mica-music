@@ -66,6 +66,7 @@ import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.PlayerContentColors
 import com.mica.music.ui.theme.coverColor
+import com.mica.music.util.MetadataSentinels
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -182,6 +183,7 @@ fun PlaybackQueueSheet(
                     )
                     Text(
                         text = stringResource(R.string.queue_drag_hint_inline),
+                        modifier = Modifier.padding(start = HifiSpacing.sm),
                         style = MicaTheme.typography.caption,
                         color = contentColors.secondary,
                     )
@@ -462,14 +464,14 @@ private fun QueueSongRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = song.title,
+                    text = MetadataSentinels.displayTitle(song.title),
                     style = MicaTheme.typography.bodyLg,
                     color = if (isCurrent) MicaTheme.colors.accent else colors.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${ArtistNames.normalizeDisplay(song.artist)} · ${song.durationLabel}",
+                    text = "${MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(song.artist))} · ${song.durationLabel}",
                     style = MicaTheme.typography.bodySm,
                     color = colors.secondary,
                     maxLines = 1,

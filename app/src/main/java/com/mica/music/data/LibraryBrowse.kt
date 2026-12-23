@@ -463,7 +463,7 @@ object LibraryBrowse {
             sorted.isEmpty() -> MetadataSentinels.PERSISTED_UNKNOWN_ARTIST_ALT
             sorted.size == 1 -> sorted.first()
             sorted.size <= 4 -> sorted.joinToString(" / ")
-            else -> "${sorted.first()} & ${sorted.size} artists"
+            else -> "${sorted.first()} + ${sorted.size - 1}"
         }
     }
 

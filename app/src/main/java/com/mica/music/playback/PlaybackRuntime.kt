@@ -539,7 +539,7 @@ internal class PlaybackRuntime(
         listenerFactory = ::createPlayerListener,
         onConnected = ::onConnected,
         onDisconnected = ::onControllerDisconnected,
-        onFailure = { postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_connect_failed)) },
+        onFailure = { postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_connect_failed), isError = true) },
         onPlaybackBoundary = ::onConfirmedPlaybackBoundary,
         onPlaybackStackRebuilt = ::onPlaybackStackRebuilt,
     )
@@ -620,7 +620,7 @@ internal class PlaybackRuntime(
                     ?.let {
                         notifiedMusicVideoFallbackKey = it
                         playbackError = null
-                        postUserMessage(context.getString(com.mica.music.R.string.playback_msg_mv_fallback))
+                        postUserMessage(context.getString(com.mica.music.R.string.playback_msg_mv_fallback), isError = true)
                     }
                 if (isQueueMirrorAligned(c)) {
                     syncQueueIndexFromPlayer(c)
@@ -656,7 +656,7 @@ internal class PlaybackRuntime(
                     PlaybackRouter.unsupportedMessage(context, it)
                 }
                 if (unsupportedMessage != null) {
-                    if (playbackError != unsupportedMessage) postUserMessage(unsupportedMessage)
+                    if (playbackError != unsupportedMessage) postUserMessage(unsupportedMessage, isError = true)
                     playbackError = unsupportedMessage
                 } else playbackError = null
                 val transitionKind = reason.toPlaybackMediaTransition()
@@ -702,7 +702,9 @@ internal class PlaybackRuntime(
                 clearPendingMediaSelection()
                 isBuffering = false
                 playbackError = presentation.inlineMessage.asString(context)
-                playbackErrorUserMessageId = presentation.snackbarMessage?.asString(context)?.let(::postUserMessage)?.id
+                playbackErrorUserMessageId = presentation.snackbarMessage?.let {
+                    postUserMessage(it.asString(context), isError = true).id
+                }
                 syncIndexFromPlayer(c)
                 publishPlaybackStates()
             }
@@ -1503,7 +1505,7 @@ internal class PlaybackRuntime(
         val c = controller
         if (c == null) {
             connectIfNeeded()
-            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready))
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready), isError = true)
             return
         }
         playbackError = null
@@ -1627,7 +1629,7 @@ internal class PlaybackRuntime(
         invalidateQueueIntent(invalidateOrderCommand = false)
         val c = controller ?: run {
             connectIfNeeded()
-            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready))
+            postUserMessage(context.getString(com.mica.music.R.string.playback_msg_service_not_ready), isError = true)
             return
         }
         var safe = index.coerceIn(0, songQueue.lastIndex)
@@ -1637,7 +1639,7 @@ internal class PlaybackRuntime(
         queueCoordinator.replaceOrder(playbackOrderState.moveTo(song.id))
         PlaybackRouter.unsupportedMessage(context, song)?.let { message ->
             playbackError = message
-            postUserMessage(message)
+            postUserMessage(message, isError = true)
         }
         if (safe != previousIndex) {
             TrackSwitchPerformance.begin(previousIndex, safe, song.id, songQueue.size)
@@ -2042,8 +2044,8 @@ internal class PlaybackRuntime(
         publishSurfaceState()
     }
 
-    private fun postUserMessage(text: String): UserMessage {
-        val message = UserMessage(text)
+    private fun postUserMessage(text: String, isError: Boolean = false): UserMessage {
+        val message = UserMessage(text, isError = isError)
         userMessage = message
         publishSnapshot()
         return message

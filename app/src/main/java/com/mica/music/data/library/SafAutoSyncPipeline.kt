@@ -111,7 +111,7 @@ internal class SafAutoSyncPipeline(
                 precheckOutcome.providerClientUnavailable &&
                 failure.failureCount >= SAF_PROVIDER_RESELECT_FAILURE_THRESHOLD
             ) {
-                backing.lastScanError = safProviderReselectRequiredError(backing.context)
+                backing.scanError = SafProviderReselectRequired
                 backing.launchAccessStateUpdate(LibraryAccessState.TEMP_UNAVAILABLE)
                 DiagnosticLog.event(
                     "LibraryAutoSync",
@@ -254,7 +254,7 @@ internal class SafAutoSyncPipeline(
             return
         }
         if (snapshot.discoveryReport.isComplete(DiscoveryPartitions.SAF_TREE)) {
-            if (backing.lastScanError == safProviderReselectRequiredError(backing.context)) {
+            if (backing.scanError == SafProviderReselectRequired) {
                 backing.lastScanError = null
             }
             if (targetedInitialFolderPaths == null) {

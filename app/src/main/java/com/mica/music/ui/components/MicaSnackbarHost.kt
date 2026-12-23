@@ -1,6 +1,5 @@
 package com.mica.music.ui.components
 
-import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,79 +20,57 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mica.music.R
+import com.mica.music.actions.DeleteSongResult
 import com.mica.music.ui.theme.HifiPalette
 import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.MicaTheme
 
-internal enum class MicaSnackbarKind {
-    ScanComplete,
-    SleepTimer,
-    Error,
-    Info,
+internal enum class MicaSnackbarKind(@get:StringRes val titleRes: Int) {
+    ScanComplete(R.string.snackbar_title_scan_complete),
+    SleepActive(R.string.snackbar_title_sleep_active),
+    SleepEnded(R.string.snackbar_title_sleep_ended),
+    SleepOff(R.string.snackbar_title_sleep_off),
+    Error(R.string.snackbar_title_error),
+    Partial(R.string.snackbar_title_partial),
+    Info(R.string.snackbar_title_info),
 }
 
-internal data class MicaSnackbarRules(
-    val scanCompletePrefix: String = "Scan complete",
-    val sleepTimerKeywords: List<String> = listOf("sleep timer", "stop playback", "stop after"),
-    val errorKeywords: List<String> = listOf(
-        "failed",
-        "unable",
-        "cannot",
-        "error",
-        "not supported",
-        "unsupported",
-        "not found",
-    ),
-    val sleepEndedKeyword: String = "ended",
-    val sleepOffKeywords: List<String> = listOf("turned off", "disabled", "cancelled", "canceled"),
-) {
-    companion object {
-        val Default = MicaSnackbarRules()
+// Titles are selected by the operation, never by translated text or user-provided names.
+internal data class MicaSnackbarVisuals(
+    override val message: String,
+    val kind: MicaSnackbarKind = MicaSnackbarKind.Info,
+) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction = false
+    override val duration = SnackbarDuration.Short
+}
 
-        fun fromContext(context: Context): MicaSnackbarRules = MicaSnackbarRules(
-            scanCompletePrefix = context.getString(R.string.snackbar_prefix_scan_complete),
-            sleepTimerKeywords = context.getString(R.string.snackbar_kw_sleep_timer)
-                .split('|').filter { it.isNotBlank() },
-            errorKeywords = context.getString(R.string.snackbar_kw_error)
-                .split('|').filter { it.isNotBlank() },
-            sleepEndedKeyword = context.getString(R.string.snackbar_kw_sleep_ended),
-            sleepOffKeywords = context.getString(R.string.snackbar_kw_sleep_off)
-                .split('|').filter { it.isNotBlank() },
-        )
+internal val DeleteSongResult.snackbarKind: MicaSnackbarKind
+    get() = when {
+        !fileDeleted && !libraryRemoved -> MicaSnackbarKind.Error
+        !fileDeleted || !libraryRemoved || !playlistCleanupSucceeded -> MicaSnackbarKind.Partial
+        else -> MicaSnackbarKind.Info
     }
-}
 
-internal data class MicaSnackbarCopy(
-    @get:StringRes val titleRes: Int,
-    val detail: String,
-)
-
-internal fun micaSnackbarKind(
-    message: String,
-    rules: MicaSnackbarRules = MicaSnackbarRules.Default,
-): MicaSnackbarKind = when {
-    message.contains(rules.scanCompletePrefix, ignoreCase = true) -> MicaSnackbarKind.ScanComplete
-    rules.sleepTimerKeywords.any { message.contains(it, ignoreCase = true) } -> MicaSnackbarKind.SleepTimer
-    rules.errorKeywords.any { message.contains(it, ignoreCase = true) } -> MicaSnackbarKind.Error
-    else -> MicaSnackbarKind.Info
-}
+internal suspend fun SnackbarHostState.showMicaSnackbar(message: String, kind: MicaSnackbarKind) =
+    showSnackbar(MicaSnackbarVisuals(message, kind))
 
 @Composable
 fun MicaSnackbarHost(
@@ -110,23 +87,20 @@ fun MicaSnackbarHost(
 
 @Composable
 private fun MicaSnackbar(data: SnackbarData) {
-    val context = LocalContext.current
-    val rules = remember(context) { MicaSnackbarRules.fromContext(context) }
-    val kind = micaSnackbarKind(data.visuals.message, rules)
+    val kind = (data.visuals as? MicaSnackbarVisuals)?.kind ?: MicaSnackbarKind.Info
     val colors = MicaTheme.colors
     val accent = when (kind) {
         MicaSnackbarKind.ScanComplete -> HifiPalette.SuccessGreen
-        MicaSnackbarKind.SleepTimer -> colors.accent
-        MicaSnackbarKind.Error -> HifiPalette.LikeRed
+        MicaSnackbarKind.SleepActive, MicaSnackbarKind.SleepEnded, MicaSnackbarKind.SleepOff -> colors.accent
+        MicaSnackbarKind.Error, MicaSnackbarKind.Partial -> HifiPalette.LikeRed
         MicaSnackbarKind.Info -> colors.accent
     }
-    val copy = micaSnackbarCopy(data.visuals.message, kind, rules)
-    val title = stringResource(copy.titleRes)
-    val detail = copy.detail
+    val title = stringResource(kind.titleRes)
+    val detail = data.visuals.message
     val icon = when (kind) {
         MicaSnackbarKind.ScanComplete -> Icons.Outlined.LibraryMusic
-        MicaSnackbarKind.SleepTimer -> Icons.Outlined.Bedtime
-        MicaSnackbarKind.Error -> Icons.Outlined.ErrorOutline
+        MicaSnackbarKind.SleepActive, MicaSnackbarKind.SleepEnded, MicaSnackbarKind.SleepOff -> Icons.Outlined.Bedtime
+        MicaSnackbarKind.Error, MicaSnackbarKind.Partial -> Icons.Outlined.ErrorOutline
         MicaSnackbarKind.Info -> Icons.Outlined.Info
     }
 
@@ -176,7 +150,7 @@ private fun MicaSnackbar(data: SnackbarData) {
                         text = detail,
                         style = MicaTheme.typography.bodySm,
                         color = colors.textSecondary,
-                        maxLines = 2,
+                        maxLines = if (kind == MicaSnackbarKind.Error || kind == MicaSnackbarKind.Partial) 4 else 2,
                     )
                 }
             }
@@ -193,38 +167,4 @@ private fun MicaSnackbar(data: SnackbarData) {
             }
         }
     }
-}
-
-internal fun micaSnackbarCopy(
-    message: String,
-    kind: MicaSnackbarKind = micaSnackbarKind(message),
-    rules: MicaSnackbarRules = MicaSnackbarRules.Default,
-): MicaSnackbarCopy = when (kind) {
-    MicaSnackbarKind.ScanComplete -> {
-        val stripped = if (message.startsWith(rules.scanCompletePrefix, ignoreCase = true)) {
-            message.substring(rules.scanCompletePrefix.length)
-        } else {
-            message
-        }
-        MicaSnackbarCopy(
-            titleRes = R.string.snackbar_title_scan_complete,
-            detail = stripped.trimStart('，', ',', ':', '：', ' '),
-        )
-    }
-    MicaSnackbarKind.SleepTimer -> when {
-        message.contains(rules.sleepEndedKeyword, ignoreCase = true) -> {
-            val detail = when {
-                message.contains('，') -> message.substringAfter('，').trim()
-                message.contains(',') -> message.substringAfter(',').trim()
-                message.contains(';') -> message.substringAfter(';').trim()
-                else -> message
-            }
-            MicaSnackbarCopy(R.string.snackbar_title_sleep_ended, detail)
-        }
-        rules.sleepOffKeywords.any { message.contains(it, ignoreCase = true) } ->
-            MicaSnackbarCopy(R.string.snackbar_title_sleep_off, "")
-        else -> MicaSnackbarCopy(R.string.snackbar_title_sleep_active, message)
-    }
-    MicaSnackbarKind.Error -> MicaSnackbarCopy(R.string.snackbar_title_error, message)
-    MicaSnackbarKind.Info -> MicaSnackbarCopy(R.string.snackbar_title_info, message)
 }

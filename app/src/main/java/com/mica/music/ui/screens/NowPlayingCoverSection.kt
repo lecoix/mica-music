@@ -96,6 +96,7 @@ import com.mica.music.ui.theme.MicaTheme
 import com.mica.music.ui.theme.PlayerContentColors
 import com.mica.music.ui.theme.artworkCoverScrimStops
 import com.mica.music.ui.theme.artworkGradientScrimColors
+import com.mica.music.util.MetadataSentinels
 import com.mica.music.util.TrackSwitchPerformance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -164,7 +165,7 @@ internal fun NowPlayingCoverSection(
     val standardCoverRequestHeightPx = with(density) { standardCoverRequestHeight.toPx() }
     val coverStartPaddingPx = with(density) { cover.startPadding.toPx() }
     val particleFrame = frame.particleCover
-    val displayTitle = SongTitleDisplay.displayTitle(song.title, stripSongTitleParentheses)
+    val displayTitle = SongTitleDisplay.displayTitle(MetadataSentinels.displayTitle(song.title), stripSongTitleParentheses)
     val particleNormalLayerVisible = particleFrame.normalLayerVisible
     val coverSlotVisible = !particleFrame.lyricsBackgroundVisible || particleFrame.enabled
     // Lyrics focus lerps the slot toward the mini cover. Pin decode size so portrait
@@ -694,7 +695,7 @@ private fun LyricsFocusHeaderOverlay(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = ArtistNames.normalizeDisplay(artist),
+                text = MetadataSentinels.displayArtist(ArtistNames.normalizeDisplay(artist)),
                 style = MicaTheme.typography.bodySm,
                 color = colors.secondary,
                 maxLines = 1,

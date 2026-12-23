@@ -234,7 +234,6 @@
     <plurals name="browse_song_count">
         <item quantity="other">%1$d 首</item>
     </plurals>
-    <string name="browse_artists_many">%1$s 等 %2$d 位艺术家</string>
     <string name="quality_tier_other">其他</string>
 
     <!-- Batch 8: Local Library Scan & Sync -->
@@ -260,19 +259,19 @@
     <string name="remote_track_unavailable_artist">来源不可用或曲目信息未加载</string>
     <string name="remote_error_smb_endpoint_change">更换 SMB 地址请添加新连接，以保留旧歌单的来源身份</string>
     <string name="remote_sync_phase_connecting">正在连接…</string>
-    <string name="remote_sync_stopped_partial">同步已停止，已入库的 %1$d 首歌曲保留；可稍后重新同步补齐信息</string>
+    <string name="remote_sync_stopped_partial">同步已停止，已入库的 %1$s歌曲保留；可稍后重新同步补齐信息</string>
     <string name="remote_sync_stopped">同步已停止</string>
     <string name="remote_sync_phase_library">正在同步曲库…</string>
-    <string name="remote_sync_complete">%1$s 同步完成，共 %2$d 首</string>
+    <string name="remote_sync_complete">%1$s 同步完成，共 %2$s</string>
     <string name="remote_sync_phase_scanning_dirs">正在扫描目录…</string>
-    <string name="remote_sync_phase_scanning_progress">正在扫描目录（已扫 %1$d 个，发现 %2$d 首）…</string>
-    <string name="remote_sync_phase_probing_start">已入库 %1$d 首，正在补齐歌曲信息（0/%2$d）…</string>
-    <string name="remote_sync_phase_imported">已入库 %1$d 首…</string>
-    <string name="remote_sync_phase_probing_progress">已入库 %1$d 首，正在补齐歌曲信息（%2$d/%3$d）…</string>
-    <string name="remote_sync_complete_dir_limit_incomplete">%1$s 已入库 %2$d 首（达到目录上限，且 %3$d 首信息未补齐；建议改填具体音乐子目录）</string>
-    <string name="remote_sync_complete_incomplete">%1$s 已入库 %2$d 首，%3$d 首信息未补齐；可稍后重新同步</string>
-    <string name="remote_sync_complete_dir_limit">%1$s 已同步 %2$d 首（达到扫描上限，建议将地址指向具体音乐子目录）</string>
-    <string name="remote_sync_interrupted">已入库 %1$d 首，补齐信息中断：%2$s</string>
+    <string name="remote_sync_phase_scanning_progress">正在扫描目录（已扫 %1$d 个，发现 %2$s）…</string>
+    <string name="remote_sync_phase_probing_start">已入库 %1$s，正在补齐歌曲信息（0/%2$d）…</string>
+    <string name="remote_sync_phase_imported">已入库 %1$s…</string>
+    <string name="remote_sync_phase_probing_progress">已入库 %1$s，正在补齐歌曲信息（%2$d/%3$d）…</string>
+    <string name="remote_sync_complete_dir_limit_incomplete">%1$s 已入库 %2$s（达到目录上限，且 %3$d 首信息未补齐；建议改填具体音乐子目录）</string>
+    <string name="remote_sync_complete_incomplete">%1$s 已入库 %2$s，%3$d 首信息未补齐；可稍后重新同步</string>
+    <string name="remote_sync_complete_dir_limit">%1$s 已同步 %2$s（达到扫描上限，建议将地址指向具体音乐子目录）</string>
+    <string name="remote_sync_interrupted">已入库 %1$s，补齐信息中断：%2$s</string>
     <string name="remote_sync_failed">同步失败：%1$s</string>
     <string name="smb_error_auth">登录失败，请检查账号或匿名访问权限</string>
     <string name="smb_error_stale">连接配置已改变，请刷新</string>
@@ -281,11 +280,11 @@
     <string name="smb_loader_unavailable">连接不可用，请检查后重试</string>
     <string name="smb_loader_reading">正在读取目录…</string>
     <string name="smb_loader_stale_refresh">连接已改变，请刷新目录重试</string>
-    <string name="smb_loader_added_probing">已加入 %1$d 首，正在补齐歌曲信息…</string>
-    <string name="smb_loader_added_probing_progress">已加入 %1$d 首，正在补齐歌曲信息（%2$d/%3$d）…</string>
+    <string name="smb_loader_added_probing">已加入 %1$s，正在补齐歌曲信息…</string>
+    <string name="smb_loader_added_probing_progress">已加入 %1$s，正在补齐歌曲信息（%2$d/%3$d）…</string>
     <string name="smb_loader_incomplete">目录读取不完整，未修改曲库</string>
-    <string name="smb_loader_partial_failed">已加入 %1$d 首，%2$d 首信息未补齐；可刷新目录重试</string>
-    <string name="smb_loader_updated">歌曲信息已更新，共 %1$d 首</string>
+    <string name="smb_loader_partial_failed">已加入 %1$s，%2$d 首信息未补齐；可刷新目录重试</string>
+    <string name="smb_loader_updated">歌曲信息已更新，共 %1$s</string>
     <string name="smb_loader_stopped_partial">信息补齐已停止，已加入条目保留；可刷新目录重试</string>
     <string name="smb_loader_stopped_read">目录读取已停止，请检查连接后重试</string>
     <string name="smb_loader_cancelled">已停止；已加入条目保留，可刷新目录补齐信息</string>

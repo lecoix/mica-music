@@ -2,6 +2,7 @@ package com.mica.music.data
 
 import android.content.Context
 import com.mica.music.R
+import com.mica.music.util.MetadataSentinels
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,9 +17,9 @@ object SongDetails {
 
     fun buildRows(context: Context, song: Song, library: MusicLibrary): List<SongDetailRow> = buildList {
         addAll(listOf(
-        SongDetailRow(context.getString(R.string.song_detail_title), song.title),
-        SongDetailRow(context.getString(R.string.song_detail_artist), ArtistNames.normalizeDisplay(song.artist)),
-        SongDetailRow(context.getString(R.string.song_detail_album), song.album.ifBlank { "—" }),
+        SongDetailRow(context.getString(R.string.song_detail_title), MetadataSentinels.displayTitle(context, song.title)),
+        SongDetailRow(context.getString(R.string.song_detail_artist), MetadataSentinels.displayArtist(context, ArtistNames.normalizeDisplay(song.artist))),
+        SongDetailRow(context.getString(R.string.song_detail_album), MetadataSentinels.displayAlbum(context, song.album)),
         SongDetailRow(context.getString(R.string.song_detail_album_artist), song.albumArtist.ifBlank { "—" }),
         SongDetailRow(context.getString(R.string.song_detail_disc_number), trackNumberLabel(song.discNumber)),
         SongDetailRow(context.getString(R.string.song_detail_track_number), trackNumberLabel(song.trackNumber)),

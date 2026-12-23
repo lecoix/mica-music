@@ -95,6 +95,7 @@ internal class WebDavException(
     cause: Throwable? = null,
     val httpStatusCode: Int? = null,
     val retryAfterMs: Long? = null,
+    val directoryLimit: Int? = null,
 ) : IOException(message, cause)
 
 /**
@@ -420,6 +421,7 @@ internal class WebDavSourceSync internal constructor(
                 )
                 throw WebDavException(
                     kind = WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED,
+                    directoryLimit = maxVisitedDirectories,
                     message = "WebDAV folder limit exceeded ($maxVisitedDirectories). Point the URL to a specific music subfolder.",
                 )
             }
