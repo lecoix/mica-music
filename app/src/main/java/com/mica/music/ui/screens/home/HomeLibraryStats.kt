@@ -141,7 +141,7 @@ internal fun resolveLibraryStatsBarModel(
         return null
     }
 
-    val scanSegments = libraryScanSegments(library)
+    val scanSegments = libraryScanSegments(context, library)
 
     return when (section) {
         HomeSection.Songs -> LibraryStatsBarModel(
@@ -154,7 +154,11 @@ internal fun resolveLibraryStatsBarModel(
         )
         HomeSection.Remote -> LibraryStatsBarModel(
             segments = listOfNotNull(
-                if (remoteSongs.isEmpty()) "暂无远程歌曲" else "${remoteSongs.size} 首",
+                if (remoteSongs.isEmpty()) {
+                    context.getString(R.string.stats_no_remote_songs)
+                } else {
+                    context.resources.getQuantityString(R.plurals.track_count_short, remoteSongs.size, remoteSongs.size)
+                },
                 formatSortLabel(context, remoteSortField, remoteSortDirection).takeIf { remoteSongs.isNotEmpty() },
             ),
             showSortAction = remoteSongs.isNotEmpty(),
@@ -163,8 +167,12 @@ internal fun resolveLibraryStatsBarModel(
             val count = recentSongCount ?: library.recentSongs().size
             LibraryStatsBarModel(
                 segments = listOfNotNull(
-                    if (count == 0) "暂无播放记录" else "$count 首",
-                    if (count > 0) "按最近播放" else null,
+                    if (count == 0) {
+                        context.getString(R.string.home_empty_recent)
+                    } else {
+                        context.resources.getQuantityString(R.plurals.track_count_short, count, count)
+                    },
+                    if (count > 0) context.getString(R.string.stats_sorted_by_recent) else null,
                 ),
             )
         }
@@ -172,11 +180,11 @@ internal fun resolveLibraryStatsBarModel(
             val count = library.songs.size
             LibraryStatsBarModel(
                 segments = when {
-                    count == 0 -> listOf("暂无曲库数据")
+                    count == 0 -> listOf(context.getString(R.string.stats_no_library_data))
                     else -> listOfNotNull(
-                        songCountLabel(count, library.lastScanAtMs),
+                        songCountLabel(context, count, library.lastScanAtMs),
                         formatSize(library.totalSizeMb),
-                    ) + libraryScanSegments(library)
+                    ) + libraryScanSegments(context, library)
                 },
             )
         }
@@ -184,7 +192,11 @@ internal fun resolveLibraryStatsBarModel(
             if (activePlaylistId == null) return null
             LibraryStatsBarModel(
                 segments = listOfNotNull(
-                    if (playlistSongCount == 0) "歌单为空" else "$playlistSongCount 首",
+                    if (playlistSongCount == 0) {
+                        context.getString(R.string.stats_playlist_empty)
+                    } else {
+                        context.resources.getQuantityString(R.plurals.track_count_short, playlistSongCount, playlistSongCount)
+                    },
                     if (playlistSongCount > 0 && playlistSortField != null && playlistSortDirection != null) {
                         formatSortLabel(context, playlistSortField, playlistSortDirection)
                     } else {
@@ -199,17 +211,18 @@ internal fun resolveLibraryStatsBarModel(
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
                     if (browseListInfoVisibility.showArtistCount) {
-                        "${artistGroupCount(library, browseSongs(), remoteSongs.isEmpty(), artistSortField, artistSortDirection)} 位艺术家"
+                        val count = artistGroupCount(library, browseSongs(), remoteSongs.isEmpty(), artistSortField, artistSortDirection)
+                        context.resources.getQuantityString(R.plurals.artist_count, count, count)
                     } else {
                         null
                     },
                     formatBrowseSortLabel(context, artistSortField, artistSortDirection)
                         .takeIf { browseListInfoVisibility.showArtistSortOrder },
-                    formatGridColumnsLabel(artistGridColumns)
+                    formatGridColumnsLabel(context, artistGridColumns)
                         .takeIf { browseListInfoVisibility.showArtistGridColumns },
                     browseListInfoVisibility.artistCustomText.trim()
                         .takeIf { browseListInfoVisibility.showArtistCustomText && it.isNotEmpty() },
-                ) + browseScanSegments(library, browseListInfoVisibility.showArtistLastScanTime),
+                ) + browseScanSegments(context, library, browseListInfoVisibility.showArtistLastScanTime),
                 isScanning = library.isUserVisibleScanning,
                 scanProgressLabel = library.scanProgressLabel,
                 scanError = library.lastScanError,
@@ -223,17 +236,18 @@ internal fun resolveLibraryStatsBarModel(
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
                     if (browseListInfoVisibility.showAlbumCount) {
-                        "${albumGroupCount(library, browseSongs(), remoteSongs.isEmpty(), albumSortField, albumSortDirection)} 张专辑"
+                        val count = albumGroupCount(library, browseSongs(), remoteSongs.isEmpty(), albumSortField, albumSortDirection)
+                        context.resources.getQuantityString(R.plurals.album_count, count, count)
                     } else {
                         null
                     },
                     formatBrowseSortLabel(context, albumSortField, albumSortDirection)
                         .takeIf { browseListInfoVisibility.showAlbumSortOrder },
-                    formatGridColumnsLabel(albumGridColumns)
+                    formatGridColumnsLabel(context, albumGridColumns)
                         .takeIf { browseListInfoVisibility.showAlbumGridColumns },
                     browseListInfoVisibility.albumCustomText.trim()
                         .takeIf { browseListInfoVisibility.showAlbumCustomText && it.isNotEmpty() },
-                ) + browseScanSegments(library, browseListInfoVisibility.showAlbumLastScanTime),
+                ) + browseScanSegments(context, library, browseListInfoVisibility.showAlbumLastScanTime),
                 isScanning = library.isUserVisibleScanning,
                 scanProgressLabel = library.scanProgressLabel,
                 scanError = library.lastScanError,
@@ -246,7 +260,7 @@ internal fun resolveLibraryStatsBarModel(
         HomeSection.Folders -> when (browseDestination) {
             BrowseDestination.Root -> LibraryStatsBarModel(
                 segments = listOfNotNull(
-                    folderRootCountLabel(library, folderBrowseMode),
+                    folderRootCountLabel(context, library, folderBrowseMode),
                     context.getString(folderBrowseMode.labelRes),
                 ) + scanSegments,
                 isScanning = library.isUserVisibleScanning,
@@ -260,7 +274,7 @@ internal fun resolveLibraryStatsBarModel(
                 if (scope.isEmpty()) {
                     return LibraryStatsBarModel(
                         segments = listOf(
-                            folderRootCountLabel(library, folderBrowseMode),
+                            folderRootCountLabel(context, library, folderBrowseMode),
                             context.getString(folderBrowseMode.labelRes),
                         ) + scanSegments,
                         isScanning = library.isUserVisibleScanning,
@@ -283,8 +297,8 @@ internal fun resolveLibraryStatsBarModel(
                 } else {
                     LibraryStatsBarModel(
                         segments = listOfNotNull(
-                            "${groups.size} 个文件夹",
-                            "${songs.size} 首歌曲",
+                            context.resources.getQuantityString(R.plurals.folder_count, groups.size, groups.size),
+                            context.resources.getQuantityString(R.plurals.track_count_full, songs.size, songs.size),
                         ),
                         showRescanAction = true,
                     )
@@ -319,11 +333,13 @@ private fun albumGroupCount(
 } else {
     LibraryBrowse.albumGroupPresentation(songs, field, direction).groups.size
 }
-private fun folderRootCountLabel(library: MusicLibrary, mode: FolderBrowseMode): String =
-    when (mode) {
-        FolderBrowseMode.HIERARCHY -> "${library.folderGroupsAtDepth(0).size} 个文件夹"
-        FolderBrowseMode.MUSIC_FOLDERS -> "${library.musicFolderGroups().size} 个文件夹"
+private fun folderRootCountLabel(context: Context, library: MusicLibrary, mode: FolderBrowseMode): String {
+    val count = when (mode) {
+        FolderBrowseMode.HIERARCHY -> library.folderGroupsAtDepth(0).size
+        FolderBrowseMode.MUSIC_FOLDERS -> library.musicFolderGroups().size
     }
+    return context.resources.getQuantityString(R.plurals.folder_count, count, count)
+}
 
 private fun buildSongListSegments(
     context: Context,
@@ -332,7 +348,7 @@ private fun buildSongListSegments(
 ): List<String> {
     val segments = mutableListOf<String>()
     if (visibility.showSongCount) {
-        segments += songCountLabel(library.songs.size, library.lastScanAtMs)
+        segments += songCountLabel(context, library.songs.size, library.lastScanAtMs)
     }
     if (visibility.showLibrarySize) {
         segments += formatSize(library.totalSizeMb)
@@ -340,18 +356,18 @@ private fun buildSongListSegments(
     if (visibility.showSortOrder) {
         segments += sortSegment(context, library)
     }
-    segments += songListScanSegments(library, visibility.showLastScanTime)
+    segments += songListScanSegments(context, library, visibility.showLastScanTime)
     if (visibility.showCustomText) {
         visibility.customText.trim().takeIf { it.isNotEmpty() }?.let { segments += it }
     }
     return segments
 }
 
-private fun songListScanSegments(library: MusicLibrary, showLastScanTime: Boolean): List<String> =
+private fun songListScanSegments(context: Context, library: MusicLibrary, showLastScanTime: Boolean): List<String> =
     when {
-        library.isUserVisibleScanning -> listOf("扫描中")
+        library.isUserVisibleScanning -> listOf(context.getString(R.string.stats_scanning))
         !library.scanProgressLabel.isNullOrBlank() -> listOf(library.scanProgressLabel!!)
-        showLastScanTime && library.lastScanAtMs != null -> listOf(formatLastScan(library.lastScanAtMs))
+        showLastScanTime && library.lastScanAtMs != null -> listOf(formatLastScan(context, library.lastScanAtMs))
         else -> emptyList()
     }
 
@@ -359,7 +375,7 @@ private fun subsetStats(context: Context, songs: List<Song>, library: MusicLibra
     val sizeMb = songs.totalSizeMb()
     return LibraryStatsBarModel(
         segments = listOfNotNull(
-            "${songs.size} 首歌曲",
+            context.resources.getQuantityString(R.plurals.track_count_full, songs.size, songs.size),
             if (sizeMb > 0) formatSize(sizeMb) else null,
             if (songs.isNotEmpty()) sortSegment(context, library) else null,
         ),
@@ -367,19 +383,19 @@ private fun subsetStats(context: Context, songs: List<Song>, library: MusicLibra
     )
 }
 
-private fun libraryScanSegments(library: MusicLibrary): List<String> =
+private fun libraryScanSegments(context: Context, library: MusicLibrary): List<String> =
     when {
-        library.isUserVisibleScanning -> listOf("扫描中")
+        library.isUserVisibleScanning -> listOf(context.getString(R.string.stats_scanning))
         !library.scanProgressLabel.isNullOrBlank() -> listOf(library.scanProgressLabel!!)
-        library.lastScanAtMs != null -> listOf(formatLastScan(library.lastScanAtMs))
+        library.lastScanAtMs != null -> listOf(formatLastScan(context, library.lastScanAtMs))
         else -> emptyList()
     }
 
-private fun browseScanSegments(library: MusicLibrary, showLastScanTime: Boolean): List<String> =
+private fun browseScanSegments(context: Context, library: MusicLibrary, showLastScanTime: Boolean): List<String> =
     when {
-        library.isUserVisibleScanning -> listOf("扫描中")
+        library.isUserVisibleScanning -> listOf(context.getString(R.string.stats_scanning))
         !library.scanProgressLabel.isNullOrBlank() -> listOf(library.scanProgressLabel!!)
-        showLastScanTime && library.lastScanAtMs != null -> listOf(formatLastScan(library.lastScanAtMs))
+        showLastScanTime && library.lastScanAtMs != null -> listOf(formatLastScan(context, library.lastScanAtMs))
         else -> emptyList()
     }
 
@@ -401,11 +417,15 @@ private fun formatBrowseSortLabel(
     context.getString(direction.labelRes),
 ).joinToString(" · ")
 
-private fun formatGridColumnsLabel(columns: Int): String =
-    "${columns.coerceIn(1, 4)}列"
+private fun formatGridColumnsLabel(context: Context, columns: Int): String =
+    context.getString(R.string.grid_columns_option, columns.coerceIn(1, 4))
 
-private fun songCountLabel(count: Int, lastScanAtMs: Long?): String =
-    if (count == 0 && lastScanAtMs == null) "未扫描" else "$count 首歌曲"
+private fun songCountLabel(context: Context, count: Int, lastScanAtMs: Long?): String =
+    if (count == 0 && lastScanAtMs == null) {
+        context.getString(R.string.stats_not_scanned)
+    } else {
+        context.resources.getQuantityString(R.plurals.track_count_full, count, count)
+    }
 
 private fun List<Song>.totalSizeMb(): Int =
     (sumOf { it.sizeBytes.coerceAtLeast(0L) } / (1024 * 1024)).toInt().coerceAtLeast(0)
@@ -416,13 +436,22 @@ private fun formatSize(totalMb: Int): String = when {
     else -> "%.1f GB".format(totalMb / 1024f)
 }
 
-private fun formatLastScan(scanAtMs: Long?): String {
-    if (scanAtMs == null) return "未扫描"
+private fun formatLastScan(context: Context, scanAtMs: Long?): String {
+    if (scanAtMs == null) return context.getString(R.string.stats_not_scanned)
     val mins = (System.currentTimeMillis() - scanAtMs) / 60_000
     return when {
-        mins < 1L -> "刚刚扫描"
-        mins < 60L -> "${mins} 分钟前"
-        mins < 24L * 60L -> "${mins / 60L} 小时前"
-        else -> "${mins / (24L * 60L)} 天前"
+        mins < 1L -> context.getString(R.string.stats_scanned_just_now)
+        mins < 60L -> {
+            val value = mins.toInt()
+            context.resources.getQuantityString(R.plurals.stats_scanned_minutes_ago, value, value)
+        }
+        mins < 24L * 60L -> {
+            val value = (mins / 60L).toInt()
+            context.resources.getQuantityString(R.plurals.stats_scanned_hours_ago, value, value)
+        }
+        else -> {
+            val value = (mins / (24L * 60L)).toInt()
+            context.resources.getQuantityString(R.plurals.stats_scanned_days_ago, value, value)
+        }
     }
 }

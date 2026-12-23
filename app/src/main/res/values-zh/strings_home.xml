@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home browse & empty states -->
+    <string name="home_loading_cached_library">正在加载本地曲库…</string>
+    <string name="home_scan_library_first">请先扫描曲库</string>
+    <string name="home_empty_songs">暂无歌曲</string>
+    <string name="home_empty_artist_songs">该歌手下暂无歌曲</string>
+    <string name="home_empty_album_songs">该专辑下暂无歌曲</string>
+    <string name="home_empty_recent">暂无播放记录</string>
+    <string name="home_empty_music_folders">暂无音乐文件夹</string>
+    <string name="home_empty_folder_songs">该文件夹下暂无歌曲</string>
+    <string name="home_empty_folders">暂无文件夹</string>
+    <string name="home_empty_artists">暂无艺术家</string>
+    <string name="home_empty_albums">暂无专辑</string>
+    <string name="home_action_play_all">播放全部</string>
+    <string name="home_action_add_to_playlist">加入歌单</string>
+    <string name="home_action_add_to_queue">加入队列</string>
+
+    <!-- Counts -->
+    <plurals name="track_count_full">
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+    <plurals name="artist_count">
+        <item quantity="other">%1$d 位艺术家</item>
+    </plurals>
+    <plurals name="album_count">
+        <item quantity="other">%1$d 张专辑</item>
+    </plurals>
+    <plurals name="folder_count">
+        <item quantity="other">%1$d 个文件夹</item>
+    </plurals>
+
+    <!-- Home stats bar & scan status -->
+    <string name="stats_no_remote_songs">暂无远程歌曲</string>
+    <string name="stats_sorted_by_recent">按最近播放</string>
+    <string name="stats_no_library_data">暂无曲库数据</string>
+    <string name="stats_playlist_empty">歌单为空</string>
+    <string name="stats_scanning">扫描中</string>
+    <string name="stats_not_scanned">未扫描</string>
+    <string name="stats_scanned_just_now">刚刚扫描</string>
+    <plurals name="stats_scanned_minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="stats_scanned_hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="stats_scanned_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <string name="multi_select_all">全选</string>
+    <string name="multi_select_invert">反选</string>
+    <string name="multi_select_clear">清空</string>
+    <string name="cd_sort">排序</string>
+    <string name="cd_folder_view_mode">文件夹显示模式</string>
+    <string name="cd_scan">扫描</string>
+    <string name="cd_delete_playlist">删除歌单</string>
+    <string name="stats_scan_failed">扫描失败：%1$s</string>
+
+    <!-- Home top bar -->
+    <string name="top_bar_folder_depth">第 %1$d 层文件夹</string>
+    <string name="cd_menu">菜单</string>
+    <string name="cd_clear">清除</string>
+    <string name="home_search_placeholder">搜索歌曲、艺术家、专辑</string>
+
+    <!-- Playlists & dialogs -->
+    <string name="playlist_not_found">歌单不存在</string>
+    <string name="playlist_empty_hint">歌单为空\n长按歌曲可添加到此歌单</string>
+    <string name="playlist_overview_empty">还没有歌单</string>
+    <string name="playlist_action_import">导入歌单</string>
+    <string name="playlist_action_open">打开歌单</string>
+    <string name="playlist_action_rename">重命名</string>
+    <string name="playlist_action_choose_song_cover">选择歌曲封面</string>
+    <string name="playlist_action_import_cover">导入封面</string>
+    <string name="playlist_action_export">导出歌单</string>
+    <string name="playlist_action_delete">删除歌单</string>
+    <string name="playlist_create_confirm">创建</string>
+    <string name="playlist_rename_title">重命名歌单</string>
+    <string name="playlist_default_name">歌单</string>
+    <string name="confirm_delete_song_message">确定从设备删除「%1$s」？此操作不可撤销。</string>
+    <string name="confirm_delete_playlist_message">确定删除歌单「%1$s」？歌单内的歌曲不会被删除。</string>
+    <string name="playlist_cover_use_default">使用默认封面</string>
+    <string name="playlist_cover_clear_custom">清除当前自定义封面</string>
+    <string name="playlist_import_unreadable">无法读取歌单 JSON</string>
+    <string name="playlist_import_success">已导入 %1$s：%2$d 首歌曲，跳过 %3$d 首</string>
+    <string name="playlist_import_failed">歌单 JSON 导入失败</string>
+    <string name="playlist_export_success">歌单已导出</string>
+    <string name="playlist_export_failed">歌单 JSON 导出失败</string>
+    <string name="playlist_renamed_toast">歌单已重命名</string>
+    <string name="playlist_deleted_toast">已删除「%1$s」</string>
+    <string name="playlist_create_failed_short">创建失败</string>
+    <string name="home_current_song_not_in_list">当前播放歌曲不在歌曲列表中</string>
+    <string name="home_share_song_failed">无法分享此歌曲</string>
+    <string name="home_tag_editor_not_found">未找到可用的标签编辑应用</string>
+    <string name="home_removed_from_playlist">已从歌单移除</string>
+
+    <!-- Remote library & SMB browser -->
+    <string name="remote_empty_title">暂无已同步的远程歌曲</string>
+    <string name="remote_empty_hint">SMB 可直接浏览文件夹；Navidrome / WebDAV 请先在设置中添加并同步</string>
+    <string name="remote_sync_in_progress">正在同步…</string>
+    <string name="remote_sync_status">%1$s：%2$s</string>
+    <string name="action_stop">停止</string>
+    <string name="smb_browse_folders_action">浏览 SMB 文件夹</string>
+    <string name="smb_refresh_folder_action">刷新本目录</string>
+    <string name="smb_back_to_remote">返回远程歌曲</string>
+    <string name="smb_back_up">返回上级</string>
+    <string name="smb_error_changed_retry">目录或连接已改变，请重试</string>
+    <string name="smb_error_save_playback_retry">保存播放记录失败，请重试</string>
+    <string name="smb_error_index_failed">目录建库失败，请检查连接后重试</string>
+    <plurals name="smb_library_refreshed">
+        <item quantity="other">曲库已刷新，共 %1$d 首</item>
+    </plurals>
+    <plurals name="smb_library_added">
+        <item quantity="other">已加入曲库，共 %1$d 首</item>
+    </plurals>
+    <string name="smb_error_incomplete_listing">目录读取不完整，未修改曲库</string>
+    <string name="smb_error_connection_changed">连接已改变，未修改曲库</string>
+    <string name="smb_removed_folder_scope">已从曲库移除此目录</string>
+    <string name="smb_folder_scope_changed">目录建库状态已改变，请刷新</string>
+    <string name="smb_error_remove_retry">移除失败，请重试</string>
+    <plurals name="smb_playlist_added_count">
+        <item quantity="other">已添加 %1$d 首歌曲</item>
+    </plurals>
+    <string name="smb_playlist_changed_retry">歌单或连接已改变，请重新选择</string>
+    <string name="smb_playlist_add_failed">添加失败，原歌单已保留</string>
+    <string name="smb_connections_title">SMB 连接</string>
+    <string name="smb_connections_desc">打开哪一层，就读取哪一层。已有歌曲信息保留；SMB 不再后台扫描整库。</string>
+    <string name="smb_connections_empty">请在设置 → 曲库 → 远程曲库中添加 SMB 连接</string>
+    <string name="smb_browse_folder_subtitle">浏览文件夹</string>
+    <string name="smb_source_disabled">已停用</string>
+    <string name="smb_source_unavailable">连接已停用或删除，请返回选择连接</string>
+    <string name="smb_loading_folder">正在读取当前目录…</string>
+    <string name="smb_folder_truncated">目录过大，仅显示部分内容；请进入子目录或选择具体歌曲。</string>
+    <string name="smb_action_play_folder">播放本目录</string>
+    <string name="smb_action_select_all_level">全选本层</string>
+    <string name="smb_action_add_to_library">加入曲库</string>
+    <string name="smb_indexed_with_subdirs">已建库 · 包含子目录</string>
+    <string name="smb_indexed_current_only">已建库 · 仅本层</string>
+    <string name="smb_action_refresh_library">刷新曲库</string>
+    <string name="smb_action_remove_from_library">移出曲库</string>
+    <plurals name="smb_action_add_selected_to_playlist">
+        <item quantity="other">添加 %1$d 首到歌单</item>
+    </plurals>
+    <string name="smb_action_clear_selection">取消选择</string>
+    <string name="smb_folder_empty">此目录没有可显示的音乐或文件夹</string>
+    <string name="smb_entry_folder">文件夹</string>
+    <string name="cd_smb_select_entry">选择 %1$s</string>
+    <string name="smb_add_to_playlist_title">添加到普通歌单</string>
+    <string name="smb_new_playlist_name_label">新歌单名称</string>
+    <string name="smb_add_folder_dialog_title">加入当前目录到曲库</string>
+    <string name="smb_add_folder_dialog_desc">只处理你选择的目录，并读取其中歌曲的标签信息；开启“包含子目录”后才会继续进入下面的文件夹。不会扫描共享里的其他目录，也不会自动抓取歌词或在线封面；发现不完整时不会修改已有曲库。</string>
+    <string name="smb_include_subfolders">包含子目录</string>
+</resources>

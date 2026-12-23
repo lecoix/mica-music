@@ -2,6 +2,7 @@ package com.mica.music.ui.screens.home
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.SongSource
@@ -128,7 +129,7 @@ class HomeScreenControllerTest {
             song = song,
         )
 
-        assertEquals("已从歌单移除", outcome.snackbarMessage)
+        assertEquals(context.getString(R.string.home_removed_from_playlist), outcome.snackbarMessage)
         assertFalse(playlistStore.playlistById(playlist.id)!!.songIds.contains(song.id))
     }
 
@@ -137,6 +138,7 @@ class HomeScreenControllerTest {
         val playlist = playlistStore.createPlaylist("Mine")
 
         val outcome = controller.deletePlaylist(
+            context = context,
             playlistId = playlist.id,
             section = HomeSection.Playlist,
             activePlaylistId = playlist.id,
@@ -153,6 +155,7 @@ class HomeScreenControllerTest {
         val playlist = playlistStore.createPlaylist("Other")
 
         val outcome = controller.deletePlaylist(
+            context = context,
             playlistId = playlist.id,
             section = HomeSection.Songs,
             activePlaylistId = null,
@@ -165,7 +168,7 @@ class HomeScreenControllerTest {
 
     @Test
     fun createPlaylistSuccess() = runTest {
-        val outcome = controller.createPlaylist("  New List  ")
+        val outcome = controller.createPlaylist(context, "  New List  ")
 
         assertEquals(HomeSection.Playlist, outcome.section)
         assertEquals("New List", playlistStore.playlistById(outcome.activePlaylistId!!)?.name)
@@ -174,7 +177,7 @@ class HomeScreenControllerTest {
 
     @Test
     fun createPlaylistEmptyNameFails() = runTest {
-        val outcome = controller.createPlaylist("   ")
+        val outcome = controller.createPlaylist(context, "   ")
 
         assertNull(outcome.section)
         assertNull(outcome.activePlaylistId)

@@ -31,8 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.data.UserPlaylist
 import com.mica.music.ui.components.SongCover
@@ -69,7 +72,7 @@ internal fun HomePlaylistOverviewContent(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "还没有歌单",
+                text = stringResource(R.string.playlist_overview_empty),
                 style = MicaTheme.typography.bodyLg,
                 color = MicaTheme.colors.textSecondary,
             )
@@ -128,12 +131,12 @@ private fun PlaylistOverviewActions(
     ) {
         OverviewAction(
             icon = Icons.Outlined.Add,
-            label = "新建歌单",
+            label = stringResource(R.string.drawer_item_new_playlist),
             onClick = onCreatePlaylist,
         )
         OverviewAction(
             icon = Icons.Outlined.FileDownload,
-            label = "导入歌单",
+            label = stringResource(R.string.playlist_action_import),
             onClick = onImportPlaylist,
         )
     }
@@ -208,7 +211,11 @@ private fun PlaylistOverviewRow(
                     maxLines = 1,
                 )
                 Text(
-                    text = "${playlist.songIds.size} 首",
+                    text = pluralStringResource(
+                        R.plurals.track_count_short,
+                        playlist.songIds.size,
+                        playlist.songIds.size,
+                    ),
                     style = MicaTheme.typography.monoSm,
                     color = MicaTheme.colors.textTertiary,
                     modifier = Modifier.padding(top = HifiSpacing.xxs),
@@ -230,7 +237,7 @@ private fun PlaylistOverviewRow(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = action.label,
+                            text = stringResource(action.labelRes),
                             style = MicaTheme.typography.bodyMd,
                         )
                     },
@@ -244,12 +251,12 @@ private fun PlaylistOverviewRow(
     }
 }
 
-private val PlaylistOverviewAction.label: String
+private val PlaylistOverviewAction.labelRes: Int
     get() = when (this) {
-        PlaylistOverviewAction.OPEN -> "打开歌单"
-        PlaylistOverviewAction.RENAME -> "重命名"
-        PlaylistOverviewAction.CHOOSE_SONG_COVER -> "选择歌曲封面"
-        PlaylistOverviewAction.IMPORT_COVER -> "导入封面"
-        PlaylistOverviewAction.EXPORT -> "导出歌单"
-        PlaylistOverviewAction.DELETE -> "删除歌单"
+        PlaylistOverviewAction.OPEN -> R.string.playlist_action_open
+        PlaylistOverviewAction.RENAME -> R.string.playlist_action_rename
+        PlaylistOverviewAction.CHOOSE_SONG_COVER -> R.string.playlist_action_choose_song_cover
+        PlaylistOverviewAction.IMPORT_COVER -> R.string.playlist_action_import_cover
+        PlaylistOverviewAction.EXPORT -> R.string.playlist_action_export
+        PlaylistOverviewAction.DELETE -> R.string.playlist_action_delete
     }

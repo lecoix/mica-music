@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home browse & empty states -->
+    <string name="home_loading_cached_library">Loading local library…</string>
+    <string name="home_scan_library_first">Please scan your library first</string>
+    <string name="home_empty_songs">No tracks</string>
+    <string name="home_empty_artist_songs">No tracks for this artist</string>
+    <string name="home_empty_album_songs">No tracks in this album</string>
+    <string name="home_empty_recent">No playback history</string>
+    <string name="home_empty_music_folders">No music folders</string>
+    <string name="home_empty_folder_songs">No tracks in this folder</string>
+    <string name="home_empty_folders">No folders</string>
+    <string name="home_empty_artists">No artists</string>
+    <string name="home_empty_albums">No albums</string>
+    <string name="home_action_play_all">Play All</string>
+    <string name="home_action_add_to_playlist">Add to Playlist</string>
+    <string name="home_action_add_to_queue">Add to Queue</string>
+
+    <!-- Counts -->
+    <plurals name="track_count_full">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="artist_count">
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
+    </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+
+    <!-- Home stats bar & scan status -->
+    <string name="stats_no_remote_songs">No remote tracks</string>
+    <string name="stats_sorted_by_recent">Recently played</string>
+    <string name="stats_no_library_data">No library data</string>
+    <string name="stats_playlist_empty">Playlist is empty</string>
+    <string name="stats_scanning">Scanning</string>
+    <string name="stats_not_scanned">Not scanned</string>
+    <string name="stats_scanned_just_now">Just scanned</string>
+    <plurals name="stats_scanned_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="stats_scanned_hours_ago">
+        <item quantity="one">%1$d hr ago</item>
+        <item quantity="other">%1$d hr ago</item>
+    </plurals>
+    <plurals name="stats_scanned_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="multi_select_all">All</string>
+    <string name="multi_select_invert">Invert</string>
+    <string name="multi_select_clear">Clear</string>
+    <string name="cd_sort">Sort</string>
+    <string name="cd_folder_view_mode">Folder view mode</string>
+    <string name="cd_scan">Scan</string>
+    <string name="cd_delete_playlist">Delete playlist</string>
+    <string name="stats_scan_failed">Scan failed: %1$s</string>
+
+    <!-- Home top bar -->
+    <string name="top_bar_folder_depth">Level %1$d Folder</string>
+    <string name="cd_menu">Menu</string>
+    <string name="cd_clear">Clear</string>
+    <string name="home_search_placeholder">Search tracks, artists, albums</string>
+
+    <!-- Playlists & dialogs -->
+    <string name="playlist_not_found">Playlist not found</string>
+    <string name="playlist_empty_hint">Playlist is empty\nLong-press a track to add it here</string>
+    <string name="playlist_overview_empty">No playlists yet</string>
+    <string name="playlist_action_import">Import Playlist</string>
+    <string name="playlist_action_open">Open Playlist</string>
+    <string name="playlist_action_rename">Rename</string>
+    <string name="playlist_action_choose_song_cover">Choose Track Cover</string>
+    <string name="playlist_action_import_cover">Import Cover</string>
+    <string name="playlist_action_export">Export Playlist</string>
+    <string name="playlist_action_delete">Delete Playlist</string>
+    <string name="playlist_create_confirm">Create</string>
+    <string name="playlist_rename_title">Rename Playlist</string>
+    <string name="playlist_default_name">Playlist</string>
+    <string name="confirm_delete_song_message">Delete “%1$s” from this device? This cannot be undone.</string>
+    <string name="confirm_delete_playlist_message">Delete playlist “%1$s”? Tracks inside will not be deleted.</string>
+    <string name="playlist_cover_use_default">Use Default Cover</string>
+    <string name="playlist_cover_clear_custom">Clear current custom cover</string>
+    <string name="playlist_import_unreadable">Unable to read playlist JSON</string>
+    <string name="playlist_import_success">Imported %1$s: %2$d tracks added, %3$d skipped</string>
+    <string name="playlist_import_failed">Failed to import playlist JSON</string>
+    <string name="playlist_export_success">Playlist exported</string>
+    <string name="playlist_export_failed">Failed to export playlist JSON</string>
+    <string name="playlist_renamed_toast">Playlist renamed</string>
+    <string name="playlist_deleted_toast">Deleted “%1$s”</string>
+    <string name="playlist_create_failed_short">Creation failed</string>
+    <string name="home_current_song_not_in_list">Current track is not in the track list</string>
+    <string name="home_share_song_failed">Unable to share this track</string>
+    <string name="home_tag_editor_not_found">No tag editor app found</string>
+    <string name="home_removed_from_playlist">Removed from playlist</string>
+
+    <!-- Remote library & SMB browser -->
+    <string name="remote_empty_title">No synced remote tracks</string>
+    <string name="remote_empty_hint">Browse SMB folders directly; add and sync Navidrome / WebDAV in Settings first</string>
+    <string name="remote_sync_in_progress">Syncing…</string>
+    <string name="remote_sync_status">%1$s: %2$s</string>
+    <string name="action_stop">Stop</string>
+    <string name="smb_browse_folders_action">Browse SMB Folders</string>
+    <string name="smb_refresh_folder_action">Refresh Folder</string>
+    <string name="smb_back_to_remote">Back to Remote</string>
+    <string name="smb_back_up">Up One Level</string>
+    <string name="smb_error_changed_retry">Folder or connection changed. Please try again.</string>
+    <string name="smb_error_save_playback_retry">Failed to save playback record. Please try again.</string>
+    <string name="smb_error_index_failed">Failed to add folder to library. Check connection and try again.</string>
+    <plurals name="smb_library_refreshed">
+        <item quantity="one">Library refreshed (%1$d track)</item>
+        <item quantity="other">Library refreshed (%1$d tracks)</item>
+    </plurals>
+    <plurals name="smb_library_added">
+        <item quantity="one">Added to library (%1$d track)</item>
+        <item quantity="other">Added to library (%1$d tracks)</item>
+    </plurals>
+    <string name="smb_error_incomplete_listing">Incomplete folder listing; library unchanged</string>
+    <string name="smb_error_connection_changed">Connection changed; library unchanged</string>
+    <string name="smb_removed_folder_scope">Folder removed from library</string>
+    <string name="smb_folder_scope_changed">Folder library state changed. Please refresh.</string>
+    <string name="smb_error_remove_retry">Failed to remove. Please try again.</string>
+    <plurals name="smb_playlist_added_count">
+        <item quantity="one">Added %1$d track</item>
+        <item quantity="other">Added %1$d tracks</item>
+    </plurals>
+    <string name="smb_playlist_changed_retry">Playlist or connection changed. Please select again.</string>
+    <string name="smb_playlist_add_failed">Failed to add; playlist unchanged</string>
+    <string name="smb_connections_title">SMB Connections</string>
+    <string name="smb_connections_desc">Folders are loaded on demand as you open them. Existing track info is kept; SMB no longer scans the entire share in the background.</string>
+    <string name="smb_connections_empty">Add an SMB connection in Settings → Library → Remote Library</string>
+    <string name="smb_browse_folder_subtitle">Browse folders</string>
+    <string name="smb_source_disabled">Disabled</string>
+    <string name="smb_source_unavailable">Connection disabled or removed. Go back to choose another.</string>
+    <string name="smb_loading_folder">Loading current folder…</string>
+    <string name="smb_folder_truncated">Folder is too large; showing partial items. Open a subfolder or select specific tracks.</string>
+    <string name="smb_action_play_folder">Play Folder</string>
+    <string name="smb_action_select_all_level">Select All Here</string>
+    <string name="smb_action_add_to_library">Add to Library</string>
+    <string name="smb_indexed_with_subdirs">Indexed · Includes subfolders</string>
+    <string name="smb_indexed_current_only">Indexed · Current folder only</string>
+    <string name="smb_action_refresh_library">Refresh Library</string>
+    <string name="smb_action_remove_from_library">Remove from Library</string>
+    <plurals name="smb_action_add_selected_to_playlist">
+        <item quantity="one">Add %1$d track to playlist</item>
+        <item quantity="other">Add %1$d tracks to playlist</item>
+    </plurals>
+    <string name="smb_action_clear_selection">Clear Selection</string>
+    <string name="smb_folder_empty">No displayable tracks or folders here</string>
+    <string name="smb_entry_folder">Folder</string>
+    <string name="cd_smb_select_entry">Select %1$s</string>
+    <string name="smb_add_to_playlist_title">Add to Playlist</string>
+    <string name="smb_new_playlist_name_label">New playlist name</string>
+    <string name="smb_add_folder_dialog_title">Add Current Folder to Library</string>
+    <string name="smb_add_folder_dialog_desc">Processes only the selected folder and reads its track tags; enable “Include subfolders” to recurse downward. Other share folders are not scanned, and lyrics or online artwork are not fetched automatically. Your existing library is untouched if listing is incomplete.</string>
+    <string name="smb_include_subfolders">Include subfolders</string>
+</resources>

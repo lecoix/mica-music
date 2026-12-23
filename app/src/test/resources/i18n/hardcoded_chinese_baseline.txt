@@ -1,5 +1,5 @@
 # Auto-generated hardcoded Chinese literal baseline (path=count)
-# Total files: 88, Total literals: 1660
+# Total files: 74, Total literals: 1480
 com/mica/music/ExternalAudioOpen.kt=2
 com/mica/music/data/AppFontImporter.kt=7
 com/mica/music/data/AppHiResBadgeImporter.kt=5
@@ -33,8 +33,6 @@ com/mica/music/data/update/AppUpdate.kt=1
 com/mica/music/ui/screens/AboutScreen.kt=40
 com/mica/music/ui/screens/CustomPlayerLowerPanel.kt=26
 com/mica/music/ui/screens/EqualizerScreen.kt=23
-com/mica/music/ui/screens/HomeBrowseContent.kt=19
-com/mica/music/ui/screens/HomePlaylistContent.kt=4
 com/mica/music/ui/screens/LetterLyricsPrototype.kt=7
 com/mica/music/ui/screens/LibraryAnalysisScreen.kt=13
 com/mica/music/ui/screens/MetadataDebugScreen.kt=7
@@ -47,18 +45,6 @@ com/mica/music/ui/screens/SongDetailScreen.kt=9
 com/mica/music/ui/screens/SoundFxScreen.kt=27
 com/mica/music/ui/screens/SpatialAudioScreen.kt=18
 com/mica/music/ui/screens/VersionUpdateScreen.kt=15
-com/mica/music/ui/screens/home/HomeLibraryPane.kt=2
-com/mica/music/ui/screens/home/HomeLibraryStats.kt=26
-com/mica/music/ui/screens/home/HomeOverlays.kt=13
-com/mica/music/ui/screens/home/HomePlaylistOverviewContent.kt=10
-com/mica/music/ui/screens/home/HomeScreen.kt=16
-com/mica/music/ui/screens/home/HomeScreenController.kt=7
-com/mica/music/ui/screens/home/HomeStatsBar.kt=11
-com/mica/music/ui/screens/home/HomeTopBar.kt=17
-com/mica/music/ui/screens/home/PlaylistCoverSongSheet.kt=3
-com/mica/music/ui/screens/home/RemoteLibraryPane.kt=3
-com/mica/music/ui/screens/home/SmbBrowserPane.kt=48
-com/mica/music/ui/screens/home/SmbFolderLoadingStatus.kt=1
 com/mica/music/ui/screens/player/view/ParticleCoverRenderer.kt=1
 com/mica/music/ui/screens/settings/ArtistSplitSettingsDialog.kt=7
 com/mica/music/ui/screens/settings/CustomWallpaperCropDialog.kt=6

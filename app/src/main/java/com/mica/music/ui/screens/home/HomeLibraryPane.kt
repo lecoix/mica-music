@@ -3,8 +3,10 @@ package com.mica.music.ui.screens.home
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.LazyListState
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
@@ -46,7 +48,7 @@ internal fun HomeLibraryPane(
             EmptyStatePresets.Scanning(progressLabel = library.scanProgressLabel)
         }
         library.isLoadingCachedLibrary && library.songs.isEmpty() -> {
-            EmptyStatePresets.Scanning(progressLabel = "正在加载本地曲库...")
+            EmptyStatePresets.Scanning(progressLabel = stringResource(R.string.home_loading_cached_library))
         }
         !library.hasScanned && !library.permissionGranted && !library.hasLibraryFolder() -> {
             EmptyStatePresets.InitialLibrarySetup(
@@ -77,7 +79,7 @@ internal fun HomeLibraryPane(
                     onQueueSongClick(library.songs, songId)
                 },
                 onSongOpenMenu = onSongOpenMenu,
-                emptyMessage = "暂无歌曲",
+                emptyMessage = stringResource(R.string.home_empty_songs),
                 listState = listState,
                 fastScrollLabels = library.songFastScrollLabels,
                 fastScrollSectionTargets = library.songFastScrollSectionTargets,

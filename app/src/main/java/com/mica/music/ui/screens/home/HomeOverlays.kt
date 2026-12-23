@@ -3,6 +3,8 @@ package com.mica.music.ui.screens.home
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.AlbumBrowseKey
 import com.mica.music.data.Song
@@ -67,9 +69,9 @@ internal fun HomeOverlays(
 
     MicaTextInputDialog(
         visible = overlay.showCreatePlaylistDialog,
-        title = "新建歌单",
-        hint = "歌单名称",
-        confirmLabel = "创建",
+        title = stringResource(R.string.drawer_item_new_playlist),
+        hint = stringResource(R.string.playlist_name_hint),
+        confirmLabel = stringResource(R.string.playlist_create_confirm),
         onConfirm = onCreatePlaylist,
         onDismiss = onDismissCreatePlaylist,
     )
@@ -78,10 +80,10 @@ internal fun HomeOverlays(
         val playlist = playlistStore.playlistById(playlistId)
         MicaTextInputDialog(
             visible = playlist != null,
-            title = "重命名歌单",
-            hint = "歌单名称",
+            title = stringResource(R.string.playlist_rename_title),
+            hint = stringResource(R.string.playlist_name_hint),
             initialValue = playlist?.name.orEmpty(),
-            confirmLabel = "保存",
+            confirmLabel = stringResource(R.string.action_save),
             onConfirm = onRenamePlaylist,
             onDismiss = onDismissRenamePlaylist,
         )
@@ -90,9 +92,9 @@ internal fun HomeOverlays(
     overlay.pendingDeleteSong?.let { song ->
         MicaConfirmDialog(
             visible = true,
-            title = "删除音乐",
-            message = "确定从设备删除「${song.title}」？此操作不可撤销。",
-            confirmLabel = "删除",
+            title = stringResource(R.string.song_menu_delete_track),
+            message = stringResource(R.string.confirm_delete_song_message, song.title),
+            confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = { onConfirmDeleteSong(song) },
             onDismiss = onDismissDeleteSong,
@@ -100,12 +102,13 @@ internal fun HomeOverlays(
     }
 
     overlay.pendingDeletePlaylistId?.let { playlistId ->
-        val playlistName = playlistStore.playlistById(playlistId)?.name ?: "歌单"
+        val playlistName = playlistStore.playlistById(playlistId)?.name
+            ?: stringResource(R.string.playlist_default_name)
         MicaConfirmDialog(
             visible = true,
-            title = "删除歌单",
-            message = "确定删除歌单「$playlistName」？歌单内的歌曲不会被删除。",
-            confirmLabel = "删除",
+            title = stringResource(R.string.playlist_action_delete),
+            message = stringResource(R.string.confirm_delete_playlist_message, playlistName),
+            confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = { onConfirmDeletePlaylist(playlistId) },
             onDismiss = onDismissDeletePlaylist,

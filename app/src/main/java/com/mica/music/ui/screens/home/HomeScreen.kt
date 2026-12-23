@@ -3,6 +3,7 @@ package com.mica.music.ui.screens.home
 import com.mica.music.ui.screens.HomeBrowseContent
 import com.mica.music.ui.screens.HomePlaylistContent
 import com.mica.music.ui.screens.LibraryAnalysisContent
+import androidx.compose.ui.res.pluralStringResource
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -221,17 +222,24 @@ fun HomeScreen(
             val result = runCatching {
                 val raw = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                } ?: error("无法读取歌单 JSON")
+                } ?: error(context.getString(R.string.playlist_import_unreadable))
                 playlistStore.importPlaylistJson(raw, shell.playlistSongs)
             }
             result.fold(
                 onSuccess = { imported ->
                     snackbarHostState.showSnackbar(
-                        "已导入 ${imported.playlist.name}：${imported.importedSongCount} 首歌曲，跳过 ${imported.skippedSongCount} 首",
+                        context.getString(
+                            R.string.playlist_import_success,
+                            imported.playlist.name,
+                            imported.importedSongCount,
+                            imported.skippedSongCount,
+                        ),
                     )
                 },
                 onFailure = { error ->
-                    snackbarHostState.showSnackbar(error.message ?: "歌单 JSON 导入失败")
+                    snackbarHostState.showSnackbar(
+                        error.message ?: context.getString(R.string.playlist_import_failed),
+                    )
                 },
             )
         }
@@ -255,7 +263,11 @@ fun HomeScreen(
                     true
                 }
             }
-            snackbarHostState.showSnackbar(if (saved) "歌单已导出" else "歌单 JSON 导出失败")
+            snackbarHostState.showSnackbar(
+                context.getString(
+                    if (saved) R.string.playlist_export_success else R.string.playlist_export_failed,
+                ),
+            )
         }
     }
 
@@ -311,7 +323,7 @@ fun HomeScreen(
 
     fun confirmDeletePlaylist(playlistId: String) {
         scope.launch {
-            val outcome = homeController.deletePlaylist(playlistId, uiState.section, uiState.activePlaylistId)
+            val outcome = homeController.deletePlaylist(context, playlistId, uiState.section, uiState.activePlaylistId)
             if (outcome.section != null) {
                 uiState = uiState.copy(
                     section = outcome.section,
@@ -326,7 +338,7 @@ fun HomeScreen(
     fun createPlaylist(name: String) {
         overlay = homeController.dismissCreatePlaylistDialog(overlay)
         scope.launch {
-            val outcome = homeController.createPlaylist(name)
+            val outcome = homeController.createPlaylist(context, name)
             if (outcome.section != null) {
                 uiState = uiState.copy(
                     section = outcome.section,
@@ -344,7 +356,7 @@ fun HomeScreen(
         scope.launch {
             val renamed = runCatching { playlistStore.renamePlaylist(playlistId, name) }
                 .getOrDefault(false)
-            if (renamed) snackbarHostState.showSnackbar("歌单已重命名")
+            if (renamed) snackbarHostState.showSnackbar(context.getString(R.string.playlist_renamed_toast))
         }
     }
 
@@ -504,7 +516,7 @@ fun HomeScreen(
         val song = playbackState.currentSong ?: return
         val targetSection = locateSectionForSong(song.id, library.songs, remoteSongs)
         if (targetSection == null) {
-            scope.launch { snackbarHostState.showSnackbar("当前播放歌曲不在歌曲列表中") }
+            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_current_song_not_in_list)) }
             return
         }
         drawerOpen = false
@@ -654,11 +666,11 @@ fun HomeScreen(
         searchOpen = uiState.searchOpen,
         browseDestination = visibleBrowseDestination,
         folderBrowseMode = uiState.browseSort.folderBrowseMode,
-    )
+    ).asString()
 
     val statsBarModel = if (uiState.searchOpen) {
         LibraryStatsBarModel(
-            segments = listOf("${searchResults.size} 首"),
+            segments = listOf(pluralStringResource(R.plurals.track_count_short, searchResults.size, searchResults.size)),
             showMultiSelectAction = searchResults.isNotEmpty(),
         )
     } else {
@@ -703,16 +715,16 @@ fun HomeScreen(
             }
     val activePlaylistActions: List<Pair<String, () -> Unit>> = activePlaylist?.let { playlist ->
         listOf(
-            "导入歌单" to {
+            stringResource(R.string.playlist_action_import) to {
                 playlistImportLauncher.launch(arrayOf("application/json", "text/plain"))
             },
-            "重命名" to { handlePlaylistAction(playlist, PlaylistOverviewAction.RENAME) },
-            "选择歌曲封面" to {
+            stringResource(R.string.playlist_action_rename) to { handlePlaylistAction(playlist, PlaylistOverviewAction.RENAME) },
+            stringResource(R.string.playlist_action_choose_song_cover) to {
                 handlePlaylistAction(playlist, PlaylistOverviewAction.CHOOSE_SONG_COVER)
             },
-            "导入封面" to { handlePlaylistAction(playlist, PlaylistOverviewAction.IMPORT_COVER) },
-            "导出歌单" to { handlePlaylistAction(playlist, PlaylistOverviewAction.EXPORT) },
-            "删除歌单" to { handlePlaylistAction(playlist, PlaylistOverviewAction.DELETE) },
+            stringResource(R.string.playlist_action_import_cover) to { handlePlaylistAction(playlist, PlaylistOverviewAction.IMPORT_COVER) },
+            stringResource(R.string.playlist_action_export) to { handlePlaylistAction(playlist, PlaylistOverviewAction.EXPORT) },
+            stringResource(R.string.playlist_action_delete) to { handlePlaylistAction(playlist, PlaylistOverviewAction.DELETE) },
         )
     } ?: emptyList()
 
@@ -1024,8 +1036,8 @@ fun HomeScreen(
                                 },
                                 primaryTextAction = when {
                                     !remoteInfoBar -> null
-                                    remoteBrowserOpen -> remoteBrowserInfoActions.backLabel
-                                    else -> "浏览 SMB 文件夹"
+                                    remoteBrowserOpen -> stringResource(remoteBrowserInfoActions.backLabelRes)
+                                    else -> stringResource(R.string.smb_browse_folders_action)
                                 },
                                 onPrimaryTextActionClick = {
                                     if (remoteBrowserOpen) {
@@ -1037,7 +1049,7 @@ fun HomeScreen(
                                         remoteBrowserOpen = true
                                     }
                                 },
-                                secondaryTextAction = "刷新本目录".takeIf {
+                                secondaryTextAction = stringResource(R.string.smb_refresh_folder_action).takeIf {
                                     remoteInfoBar && remoteBrowserOpen && remoteBrowserInfoActions.showRefresh
                                 },
                                 secondaryTextActionEnabled = remoteBrowserInfoActions.refreshEnabled,

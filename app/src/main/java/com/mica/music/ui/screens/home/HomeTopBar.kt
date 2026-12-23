@@ -31,15 +31,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import com.mica.music.R
 import com.mica.music.ui.motion.MicaMotion
 import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.data.FolderBrowseMode
 import com.mica.music.ui.theme.MicaTheme
+import com.mica.music.util.UiText
 import kotlinx.coroutines.delay
 
 internal fun resolveTopBarTitle(
@@ -49,30 +52,33 @@ internal fun resolveTopBarTitle(
     searchOpen: Boolean,
     browseDestination: BrowseDestination,
     folderBrowseMode: FolderBrowseMode = FolderBrowseMode.HIERARCHY,
-): String = when {
-    searchOpen -> "搜索"
-    browseDestination is BrowseDestination.Album -> "专辑"
+): UiText = when {
+    searchOpen -> UiText.res(R.string.action_search)
+    browseDestination is BrowseDestination.Album -> UiText.res(R.string.drawer_item_albums)
     browseDestination is BrowseDestination.Folder -> when {
         browseDestination.scopePathSegments.isNotEmpty() ->
-            if (folderBrowseMode == FolderBrowseMode.MUSIC_FOLDERS) {
-                browseDestination.scopePathSegments.last()
-            } else {
-                browseDestination.scopePathSegments.joinToString(" / ")
-            }
-        browseDestination.depth > 0 -> "第 ${browseDestination.depth + 1} 层文件夹"
-        else -> "文件夹"
+            UiText.dynamic(
+                if (folderBrowseMode == FolderBrowseMode.MUSIC_FOLDERS) {
+                    browseDestination.scopePathSegments.last()
+                } else {
+                    browseDestination.scopePathSegments.joinToString(" / ")
+                },
+            )
+        browseDestination.depth > 0 ->
+            UiText.res(R.string.top_bar_folder_depth, browseDestination.depth + 1)
+        else -> UiText.res(R.string.drawer_item_folders)
     }
-    section == HomeSection.Playlist && playlistName != null -> playlistName
+    section == HomeSection.Playlist && playlistName != null -> UiText.dynamic(playlistName)
     else -> when (section) {
-        HomeSection.Songs -> appName
-        HomeSection.Artists -> "艺术家"
-        HomeSection.Albums -> "专辑"
-        HomeSection.Folders -> "文件夹"
-        HomeSection.Remote -> "远程曲库"
-        HomeSection.Recent -> "最近播放"
-        HomeSection.LibraryAnalysis -> "音乐库分析"
-        HomeSection.Settings -> "设置"
-        HomeSection.Playlist -> "歌单"
+        HomeSection.Songs -> UiText.dynamic(appName)
+        HomeSection.Artists -> UiText.res(R.string.drawer_item_artists)
+        HomeSection.Albums -> UiText.res(R.string.drawer_item_albums)
+        HomeSection.Folders -> UiText.res(R.string.drawer_item_folders)
+        HomeSection.Remote -> UiText.res(R.string.drawer_item_remote)
+        HomeSection.Recent -> UiText.res(R.string.drawer_item_recent)
+        HomeSection.LibraryAnalysis -> UiText.res(R.string.drawer_item_library_analysis)
+        HomeSection.Settings -> UiText.res(R.string.drawer_item_settings)
+        HomeSection.Playlist -> UiText.res(R.string.drawer_item_playlists)
     }
 }
 
@@ -116,7 +122,7 @@ internal fun HomeTopBar(
                     } else {
                         Icons.Outlined.Menu
                     },
-                    contentDescription = if (back) "返回" else "菜单",
+                    contentDescription = stringResource(if (back) R.string.action_back else R.string.cd_menu),
                     tint = MicaTheme.colors.textPrimary,
                     modifier = Modifier.size(HifiSize.iconLg),
                 )
@@ -143,7 +149,7 @@ internal fun HomeTopBar(
                         .focusRequester(searchFocusRequester),
                     placeholder = {
                         Text(
-                            text = "搜索歌曲、艺术家、专辑",
+                            text = stringResource(R.string.home_search_placeholder),
                             style = MicaTheme.typography.bodyMd,
                             color = MicaTheme.colors.textTertiary,
                         )
@@ -165,7 +171,7 @@ internal fun HomeTopBar(
                             IconButton(onClick = { onSearchQueryChange("") }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "清除",
+                                    contentDescription = stringResource(R.string.cd_clear),
                                     tint = MicaTheme.colors.textSecondary,
                                 )
                             }
@@ -198,7 +204,7 @@ internal fun HomeTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Search,
-                                contentDescription = "搜索",
+                                contentDescription = stringResource(R.string.action_search),
                                 tint = MicaTheme.colors.textPrimary,
                                 modifier = Modifier.size(HifiSize.iconLg),
                             )

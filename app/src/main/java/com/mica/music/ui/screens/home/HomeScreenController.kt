@@ -3,6 +3,7 @@ package com.mica.music.ui.screens.home
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
@@ -78,14 +79,18 @@ class HomeScreenController(
             )
             SongMenuAction.Share -> SongMenuActionOutcome(
                 overlay = dismissActionMenu(overlay),
-                snackbarMessage = if (shareSong(context, song)) null else "无法分享此歌曲",
+                snackbarMessage = if (shareSong(context, song)) {
+                    null
+                } else {
+                    context.getString(R.string.home_share_song_failed)
+                },
             )
             SongMenuAction.EditTags -> SongMenuActionOutcome(
                 overlay = dismissActionMenu(overlay),
                 snackbarMessage = if (openSongInTagEditor(context, song)) {
                     null
                 } else {
-                    "未找到可用的标签编辑应用"
+                    context.getString(R.string.home_tag_editor_not_found)
                 },
             )
             SongMenuAction.SongInfo -> SongMenuActionOutcome(
@@ -100,7 +105,11 @@ class HomeScreenController(
                     playlistStore.removeSongFromPlaylist(fromPlaylistId, song.id)
                 SongMenuActionOutcome(
                     overlay = dismissActionMenu(overlay),
-                    snackbarMessage = if (removed) "已从歌单移除" else null,
+                    snackbarMessage = if (removed) {
+                        context.getString(R.string.home_removed_from_playlist)
+                    } else {
+                        null
+                    },
                 )
             }
             SongMenuAction.Delete -> SongMenuActionOutcome(
@@ -154,24 +163,27 @@ class HomeScreenController(
         ).message(context)
 
     suspend fun deletePlaylist(
+        context: Context,
         playlistId: String,
         section: HomeSection,
         activePlaylistId: String?,
     ): PlaylistDeleteOutcome {
-        val name = playlistStore.playlistById(playlistId)?.name ?: "歌单"
+        val name = playlistStore.playlistById(playlistId)?.name
+            ?: context.getString(R.string.playlist_default_name)
         playlistStore.deletePlaylist(playlistId)
+        val message = context.getString(R.string.playlist_deleted_toast, name)
         return if (section == HomeSection.Playlist && activePlaylistId == playlistId) {
             PlaylistDeleteOutcome(
-                snackbarMessage = "已删除「$name」",
+                snackbarMessage = message,
                 section = HomeSection.Songs,
                 activePlaylistId = null,
             )
         } else {
-            PlaylistDeleteOutcome(snackbarMessage = "已删除「$name」")
+            PlaylistDeleteOutcome(snackbarMessage = message)
         }
     }
 
-    suspend fun createPlaylist(name: String): CreatePlaylistOutcome =
+    suspend fun createPlaylist(context: Context, name: String): CreatePlaylistOutcome =
         runCatching { playlistStore.createPlaylist(name) }
             .fold(
                 onSuccess = { playlist ->
@@ -182,7 +194,8 @@ class HomeScreenController(
                 },
                 onFailure = { error ->
                     CreatePlaylistOutcome(
-                        snackbarMessage = error.message ?: "创建失败",
+                        snackbarMessage = error.message
+                            ?: context.getString(R.string.playlist_create_failed_short),
                     )
                 },
             )

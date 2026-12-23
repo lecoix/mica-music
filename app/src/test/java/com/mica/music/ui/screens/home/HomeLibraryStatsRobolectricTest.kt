@@ -2,6 +2,7 @@ package com.mica.music.ui.screens.home
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.BrowseListInfoVisibility
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.FolderBrowseMode
@@ -95,12 +96,18 @@ class HomeLibraryStatsRobolectricTest {
         )
 
         assertEquals(
-            listOf("0 个文件夹", context.getString(FolderBrowseMode.HIERARCHY.labelRes)),
+            listOf(
+                context.resources.getQuantityString(R.plurals.folder_count, 0, 0),
+                context.getString(FolderBrowseMode.HIERARCHY.labelRes),
+            ),
             hierarchy?.segments,
         )
         assertEquals(true, hierarchy?.showFolderModeAction)
         assertEquals(
-            listOf("0 个文件夹", context.getString(FolderBrowseMode.MUSIC_FOLDERS.labelRes)),
+            listOf(
+                context.resources.getQuantityString(R.plurals.folder_count, 0, 0),
+                context.getString(FolderBrowseMode.MUSIC_FOLDERS.labelRes),
+            ),
             flat?.segments,
         )
         assertEquals(true, flat?.showFolderModeAction)
@@ -123,7 +130,13 @@ class HomeLibraryStatsRobolectricTest {
             playlistSortDirection = null,
         )
 
-        assertEquals(listOf("7 首", "按最近播放"), recent?.segments)
+        assertEquals(
+            listOf(
+                context.resources.getQuantityString(R.plurals.track_count_short, 7, 7),
+                context.getString(R.string.stats_sorted_by_recent),
+            ),
+            recent?.segments,
+        )
     }
 
     @Test
@@ -147,7 +160,10 @@ class HomeLibraryStatsRobolectricTest {
         )
 
         assertEquals(
-            listOf("2 首", formatSortLabel(context, SongSortField.TITLE, SortDirection.ASC)),
+            listOf(
+                context.resources.getQuantityString(R.plurals.track_count_short, 2, 2),
+                formatSortLabel(context, SongSortField.TITLE, SortDirection.ASC),
+            ),
             remote?.segments,
         )
         assertFalse(remote?.showMultiSelectAction == true)
@@ -189,8 +205,12 @@ class HomeLibraryStatsRobolectricTest {
             playlistSortDirection = null,
         )
 
-        assertTrue(artists?.segments?.contains("2 位艺术家") == true)
-        assertTrue(albums?.segments?.contains("2 张专辑") == true)
+        assertTrue(
+            artists?.segments?.contains(context.resources.getQuantityString(R.plurals.artist_count, 2, 2)) == true,
+        )
+        assertTrue(
+            albums?.segments?.contains(context.resources.getQuantityString(R.plurals.album_count, 2, 2)) == true,
+        )
     }
     @Test
     fun musicFolderDetailUsesDirectSongStatsNotHierarchyGroups() {

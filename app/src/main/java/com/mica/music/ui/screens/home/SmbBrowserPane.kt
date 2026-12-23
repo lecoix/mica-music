@@ -12,12 +12,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mica.music.MicaApp
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.data.remote.RemoteSourceType
 import com.mica.music.data.remote.toPlaybackSong
@@ -59,7 +62,7 @@ internal fun SmbBrowserPane(
 }
 
 internal data class SmbBrowserInfoActions(
-    val backLabel: String = "返回远程歌曲",
+    val backLabelRes: Int = R.string.smb_back_to_remote,
     val showRefresh: Boolean = false,
     val refreshEnabled: Boolean = false,
 )
@@ -81,6 +84,7 @@ internal fun SmbBrowserContent(
     refreshRequestKey: Int = 0,
     onInfoActionsChange: (SmbBrowserInfoActions) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val sources by remember(repo) { repo.observeSources() }.collectAsState(emptyList())
     var sourceId by rememberSaveable { mutableStateOf(initialSourceId) }
     var path by rememberSaveable { mutableStateOf("") }
@@ -142,7 +146,7 @@ internal fun SmbBrowserContent(
     LaunchedEffect(sourceId, path, state.loading, busy) {
         onInfoActionsChange(
             SmbBrowserInfoActions(
-                backLabel = if (sourceId == null) "返回远程歌曲" else "返回上级",
+                backLabelRes = if (sourceId == null) R.string.smb_back_to_remote else R.string.smb_back_up,
                 showRefresh = source != null,
                 refreshEnabled = source != null && !state.loading && !busy,
             ),
@@ -174,10 +178,10 @@ internal fun SmbBrowserContent(
                         }
                     }
                 }
-                if (!played) message = "目录或连接已改变，请重试"
+                if (!played) message = context.getString(R.string.smb_error_changed_retry)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                message = "保存播放记录失败，请重试"
+                message = context.getString(R.string.smb_error_save_playback_retry)
             } finally { actionBusy = false }
         }
     }
@@ -193,7 +197,7 @@ internal fun SmbBrowserContent(
                     pendingImport = folderLoader.start(activeSource.id, directory, includeChildren)
                 } catch (failure: Exception) {
                     if (failure is CancellationException) throw failure
-                    message = "目录建库失败，请检查连接后重试"
+                    message = context.getString(R.string.smb_error_index_failed)
                 } finally {
                     actionBusy = false
                     choosingLibraryMode = false
@@ -212,15 +216,23 @@ internal fun SmbBrowserContent(
                     includeSubdirectories = includeChildren,
                 )
                 message = when {
-                    result.published && refreshing -> "曲库已刷新，共 ${result.trackCount} 首"
-                    result.published -> "已加入曲库，共 ${result.trackCount} 首"
-                    !result.complete -> "目录读取不完整，未修改曲库"
-                    else -> "连接已改变，未修改曲库"
+                    result.published && refreshing -> context.resources.getQuantityString(
+                        R.plurals.smb_library_refreshed,
+                        result.trackCount,
+                        result.trackCount,
+                    )
+                    result.published -> context.resources.getQuantityString(
+                        R.plurals.smb_library_added,
+                        result.trackCount,
+                        result.trackCount,
+                    )
+                    !result.complete -> context.getString(R.string.smb_error_incomplete_listing)
+                    else -> context.getString(R.string.smb_error_connection_changed)
                 }
                 if (result.published) libraryRevision++
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                message = "目录建库失败，请检查连接后重试"
+                message = context.getString(R.string.smb_error_index_failed)
             } finally {
                 actionBusy = false
                 choosingLibraryMode = false
@@ -236,11 +248,13 @@ internal fun SmbBrowserContent(
         scope.launch {
             try {
                 val removed = repo.removeSmbFolderScope(activeSource.id, managed.id)
-                message = if (removed) "已从曲库移除此目录" else "目录建库状态已改变，请刷新"
+                message = context.getString(
+                    if (removed) R.string.smb_removed_folder_scope else R.string.smb_folder_scope_changed,
+                )
                 if (removed) libraryRevision++
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
-                message = "移除失败，请重试"
+                message = context.getString(R.string.smb_error_remove_retry)
             } finally {
                 actionBusy = false
             }
@@ -255,44 +269,55 @@ internal fun SmbBrowserContent(
         actionBusy = true
         try {
             val success = playlists.addRemoteSongsToPlaylist(id, tracks, captured.token, repo, revision)
-            message = if (success) "已添加 ${tracks.size} 首歌曲" else "歌单或连接已改变，请重新选择"
+            message = if (success) {
+                context.resources.getQuantityString(
+                    R.plurals.smb_playlist_added_count,
+                    tracks.size,
+                    tracks.size,
+                )
+            } else {
+                context.getString(R.string.smb_playlist_changed_retry)
+            }
             choosing = false
         } catch (failure: Exception) {
             if (failure is CancellationException) throw failure
-            message = "添加失败，原歌单已保留"
+            message = context.getString(R.string.smb_playlist_add_failed)
         } finally { actionBusy = false }
     }
 
     Column(modifier.fillMaxSize()) {
         if (folderLoader != null) SmbFolderLoadingStatus(folderLoader)
         if (sourceId == null) {
-            Text("SMB 连接", style = MicaTheme.typography.titleMd, modifier = Modifier.padding(16.dp))
-            Text("打开哪一层，就读取哪一层。已有歌曲信息保留；SMB 不再后台扫描整库。",
+            Text(stringResource(R.string.smb_connections_title), style = MicaTheme.typography.titleMd, modifier = Modifier.padding(16.dp))
+            Text(stringResource(R.string.smb_connections_desc),
                 style = MicaTheme.typography.bodySm, modifier = Modifier.padding(horizontal = 16.dp))
             val smbSources = sources.filter { it.type == RemoteSourceType.SMB }
-            if (smbSources.isEmpty()) Text("请在设置 → 曲库 → 远程曲库中添加 SMB 连接", modifier = Modifier.padding(16.dp))
+            if (smbSources.isEmpty()) Text(stringResource(R.string.smb_connections_empty), modifier = Modifier.padding(16.dp))
             LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
                 items(smbSources, key = { it.id }) { item ->
                     Column(Modifier.fillMaxWidth().clickable(enabled = item.enabled) { sourceId = item.id; path = "" }
                         .heightIn(min = 64.dp).padding(16.dp)) {
                         Text(item.displayName, style = MicaTheme.typography.bodyLg)
-                        Text(if (item.enabled) "浏览文件夹" else "已停用", style = MicaTheme.typography.bodySm)
+                        Text(
+                            stringResource(if (item.enabled) R.string.smb_browse_folder_subtitle else R.string.smb_source_disabled),
+                            style = MicaTheme.typography.bodySm,
+                        )
                     }
                 }
             }
         } else if (source == null) {
-            Text("连接已停用或删除，请返回选择连接", modifier = Modifier.padding(16.dp))
+            Text(stringResource(R.string.smb_source_unavailable), modifier = Modifier.padding(16.dp))
         } else {
             Text("${source.displayName} / $path", style = MicaTheme.typography.bodyLg,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(16.dp))
-            if (state.loading) Text("正在读取当前目录…", modifier = Modifier.padding(horizontal = 16.dp))
+            if (state.loading) Text(stringResource(R.string.smb_loading_folder), modifier = Modifier.padding(horizontal = 16.dp))
             state.error?.let { Text(it, modifier = Modifier.padding(horizontal = 16.dp)) }
-            if (snapshot != null && !snapshot.complete) Text("目录过大，仅显示部分内容；请进入子目录或选择具体歌曲。",
+            if (snapshot != null && !snapshot.complete) Text(stringResource(R.string.smb_folder_truncated),
                 modifier = Modifier.padding(horizontal = 16.dp))
             Row {
-                TextButton(onClick = { play(true) }, enabled = snapshot?.complete == true && !state.loading && !busy) { Text("播放本目录") }
+                TextButton(onClick = { play(true) }, enabled = snapshot?.complete == true && !state.loading && !busy) { Text(stringResource(R.string.smb_action_play_folder)) }
                 TextButton(onClick = { selected = snapshot?.entries?.mapNotNull { it.track?.ref?.opaqueTrackId }?.toSet().orEmpty() },
-                    enabled = snapshot?.complete == true && !state.loading && !busy) { Text("全选本层") }
+                    enabled = snapshot?.complete == true && !state.loading && !busy) { Text(stringResource(R.string.smb_action_select_all_level)) }
             }
             if (folderIndexer != null || folderLoader != null) {
                 if (currentFolderScope == null) {
@@ -302,10 +327,16 @@ internal fun SmbBrowserContent(
                             choosingLibraryMode = true
                         },
                         enabled = !state.loading && !busy,
-                    ) { Text("加入曲库") }
+                    ) { Text(stringResource(R.string.smb_action_add_to_library)) }
                 } else {
                     Text(
-                        text = if (currentFolderScope.includeSubdirectories) "已建库 · 包含子目录" else "已建库 · 仅本层",
+                        text = stringResource(
+                            if (currentFolderScope.includeSubdirectories) {
+                                R.string.smb_indexed_with_subdirs
+                            } else {
+                                R.string.smb_indexed_current_only
+                            },
+                        ),
                         style = MicaTheme.typography.bodySm,
                         color = MicaTheme.colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -314,20 +345,22 @@ internal fun SmbBrowserContent(
                         TextButton(
                             onClick = { indexCurrentFolder(currentFolderScope.includeSubdirectories) },
                             enabled = !state.loading && !busy,
-                        ) { Text("刷新曲库") }
+                        ) { Text(stringResource(R.string.smb_action_refresh_library)) }
                         TextButton(
                             onClick = ::removeCurrentFolderScope,
                             enabled = !busy,
-                        ) { Text("移出曲库") }
+                        ) { Text(stringResource(R.string.smb_action_remove_from_library)) }
                     }
                 }
             }
             if (selected.isNotEmpty()) Row {
-                TextButton(onClick = { selectionRevision = playlists.revision; choosing = true }, enabled = !busy && !state.loading) { Text("添加 ${selected.size} 首到歌单") }
-                TextButton(onClick = { selected = emptySet() }, enabled = !busy) { Text("取消选择") }
+                TextButton(onClick = { selectionRevision = playlists.revision; choosing = true }, enabled = !busy && !state.loading) {
+                    Text(pluralStringResource(R.plurals.smb_action_add_selected_to_playlist, selected.size, selected.size))
+                }
+                TextButton(onClick = { selected = emptySet() }, enabled = !busy) { Text(stringResource(R.string.smb_action_clear_selection)) }
             }
             message?.let { Text(it, modifier = Modifier.padding(horizontal = 16.dp)) }
-            if (snapshot?.entries?.isEmpty() == true && !state.loading && state.error == null) Text("此目录没有可显示的音乐或文件夹", modifier = Modifier.padding(16.dp))
+            if (snapshot?.entries?.isEmpty() == true && !state.loading && state.error == null) Text(stringResource(R.string.smb_folder_empty), modifier = Modifier.padding(16.dp))
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = bottomPadding), modifier = Modifier.weight(1f)) {
                 items(snapshot?.entries.orEmpty(), key = { it.path }) { entry ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !state.loading && !busy) {
@@ -335,11 +368,12 @@ internal fun SmbBrowserContent(
                     }.padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                             Text(entry.name, style = MicaTheme.typography.bodyLg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (entry.directory) "文件夹" else "${entry.track?.suffix?.uppercase()} · —",
+                            Text(if (entry.directory) stringResource(R.string.smb_entry_folder) else "${entry.track?.suffix?.uppercase()} · —",
                                 style = MicaTheme.typography.bodySm, color = MicaTheme.colors.textSecondary)
                         }
+                        val selectCd = stringResource(R.string.cd_smb_select_entry, entry.name)
                         if (!entry.directory) Checkbox(checked = entry.path in selected, enabled = !state.loading && !busy,
-                            modifier = Modifier.semantics { contentDescription = "选择 ${entry.name}" },
+                            modifier = Modifier.semantics { contentDescription = selectCd },
                             onCheckedChange = { checked -> selected = if (checked) selected + entry.path else selected - entry.path })
                     }
                 }
@@ -348,7 +382,7 @@ internal fun SmbBrowserContent(
     }
     if (choosing) AlertDialog(
         onDismissRequest = { if (!busy) choosing = false }, shape = RectangleShape,
-        title = { Text("添加到普通歌单") },
+        title = { Text(stringResource(R.string.smb_add_to_playlist_title)) },
         text = {
             Column(Modifier.width(240.dp)) {
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
@@ -356,9 +390,10 @@ internal fun SmbBrowserContent(
                         TextButton(enabled = !busy, onClick = { scope.launch { addToPlaylist(playlist.id, selectionRevision) } }) { Text(playlist.name) }
                     }
                 }
-                Text("新歌单名称", style = MicaTheme.typography.bodySm)
+                val newPlaylistLabel = stringResource(R.string.smb_new_playlist_name_label)
+                Text(newPlaylistLabel, style = MicaTheme.typography.bodySm)
                 OutlinedTextField(value = newPlaylistName, onValueChange = { newPlaylistName = it },
-                    modifier = Modifier.width(240.dp).semantics { contentDescription = "新歌单名称" },
+                    modifier = Modifier.width(240.dp).semantics { contentDescription = newPlaylistLabel },
                     enabled = !busy, singleLine = true)
             }
         },
@@ -370,20 +405,20 @@ internal fun SmbBrowserContent(
                     addToPlaylist(playlist.id, playlists.revision)
                 } catch (failure: Exception) {
                     if (failure is CancellationException) throw failure
-                    message = "创建歌单失败，请重试"
+                    message = context.getString(R.string.playlist_create_failed)
                 } finally { actionBusy = false }
             }
-        }) { Text("创建并添加") } },
-        dismissButton = { TextButton(enabled = !busy, onClick = { choosing = false }) { Text("取消") } },
+        }) { Text(stringResource(R.string.playlist_create_and_add)) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = { choosing = false }) { Text(stringResource(R.string.action_cancel)) } },
     )
     if (choosingLibraryMode) AlertDialog(
         onDismissRequest = { if (!busy) choosingLibraryMode = false },
         shape = RectangleShape,
-        title = { Text("加入当前目录到曲库") },
+        title = { Text(stringResource(R.string.smb_add_folder_dialog_title)) },
         text = {
             Column(Modifier.width(260.dp)) {
                 Text(
-                    "只处理你选择的目录，并读取其中歌曲的标签信息；开启“包含子目录”后才会继续进入下面的文件夹。不会扫描共享里的其他目录，也不会自动抓取歌词或在线封面；发现不完整时不会修改已有曲库。",
+                    stringResource(R.string.smb_add_folder_dialog_desc),
                     style = MicaTheme.typography.bodySm,
                     color = MicaTheme.colors.textSecondary,
                 )
@@ -399,7 +434,7 @@ internal fun SmbBrowserContent(
                         onCheckedChange = { includeSubdirectories = it },
                         enabled = !busy,
                     )
-                    Text("包含子目录")
+                    Text(stringResource(R.string.smb_include_subfolders))
                 }
             }
         },
@@ -407,13 +442,13 @@ internal fun SmbBrowserContent(
             TextButton(
                 enabled = !busy,
                 onClick = { indexCurrentFolder(includeSubdirectories) },
-            ) { Text("加入曲库") }
+            ) { Text(stringResource(R.string.smb_action_add_to_library)) }
         },
         dismissButton = {
             TextButton(
                 enabled = !busy,
                 onClick = { choosingLibraryMode = false },
-            ) { Text("取消") }
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

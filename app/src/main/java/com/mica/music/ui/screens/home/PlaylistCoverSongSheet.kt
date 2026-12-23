@@ -17,7 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.ui.components.SongCover
 import com.mica.music.ui.theme.HifiPalette
@@ -48,14 +50,14 @@ internal fun PlaylistCoverSongSheet(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "选择歌曲封面",
+                text = stringResource(R.string.playlist_action_choose_song_cover),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
                 modifier = Modifier.padding(horizontal = HifiSpacing.lg),
             )
             CoverSongChoiceRow(
-                title = "使用默认封面",
-                subtitle = "清除当前自定义封面",
+                title = stringResource(R.string.playlist_cover_use_default),
+                subtitle = stringResource(R.string.playlist_cover_clear_custom),
                 selected = selectedSongId == null,
                 onClick = onClear,
             )

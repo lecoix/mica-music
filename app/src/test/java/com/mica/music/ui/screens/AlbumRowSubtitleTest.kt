@@ -18,7 +18,7 @@ class AlbumRowSubtitleTest {
     @Test
     fun `default album subtitle keeps current artist date and count`() {
         assertEquals(
-            "Artist · 2024-06-07 · 12 首",
+            "Artist · 2024-06-07 · 12 tracks",
             albumRowSubtitle(album, BrowseListInfoVisibility()),
         )
     }
@@ -26,7 +26,7 @@ class AlbumRowSubtitleTest {
     @Test
     fun `album subtitle fields can be selected independently`() {
         assertEquals(
-            "Artist · 12 首",
+            "Artist · 12 tracks",
             albumRowSubtitle(
                 album,
                 BrowseListInfoVisibility(showAlbumSubtitleReleaseDate = false),

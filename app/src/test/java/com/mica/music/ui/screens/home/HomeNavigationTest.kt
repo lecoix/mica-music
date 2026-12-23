@@ -1,7 +1,9 @@
 package com.mica.music.ui.screens.home
 
 import com.mica.music.data.Song
+import com.mica.music.R
 import com.mica.music.testutil.SongFixtures
+import com.mica.music.util.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -171,7 +173,7 @@ class HomeNavigationTest {
     @Test
     fun remoteRootTitleIsExplicit() {
         assertEquals(
-            "远程曲库",
+            UiText.res(R.string.drawer_item_remote),
             resolveTopBarTitle(
                 appName = "Mica",
                 section = HomeSection.Remote,

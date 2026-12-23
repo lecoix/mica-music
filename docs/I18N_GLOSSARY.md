@@ -243,5 +243,67 @@
 | `snackbar_title_error` | 操作未完成 | Action Incomplete | 错误类 Snackbar 标题 |
 | `cd_lyrics_interlude` | 间奏 | Interlude | 桌面歌词间奏无障碍标签 |
 
+## 批 5：`ui/screens/home/` 与浏览/歌单/SMB 浏览器（`strings_home.xml`）
+
+### 曲库浏览、空状态与计数复数
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `home_loading_cached_library` | 正在加载本地曲库… | Loading local library… | 启动缓存加载提示 |
+| `home_scan_library_first` | 请先扫描曲库 | Please scan your library first | 未扫描引导提示 |
+| `home_action_play_all` | 播放全部 | Play All | 专辑/艺术家/文件夹主按钮 |
+| `home_action_add_to_playlist` | 加入歌单 | Add to Playlist | 批量/二级页操作 |
+| `home_action_add_to_queue` | 加入队列 | Add to Queue | 批量/二级页操作 |
+| `track_count_full` | `%1$d 首歌曲` | `%1$d track` / `%1$d tracks` | 完整曲目复数计数 |
+| `artist_count` | `%1$d 位艺术家` | `%1$d artist` / `%1$d artists` | 艺术家复数计数 |
+| `album_count` | `%1$d 张专辑` | `%1$d album` / `%1$d albums` | 专辑复数计数 |
+| `folder_count` | `%1$d 个文件夹` | `%1$d folder` / `%1$d folders` | 文件夹复数计数 |
+
+### 状态栏、顶栏导航与多选操作
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `stats_no_remote_songs` | 暂无远程歌曲 | No remote tracks | 远程页统计空态 |
+| `stats_sorted_by_recent` | 按最近播放 | Recently played | 最近播放页排序说明 |
+| `stats_no_library_data` | 暂无曲库数据 | No library data | 曲库分析空态 |
+| `stats_playlist_empty` | 歌单为空 | Playlist is empty | 歌单统计空态 |
+| `stats_scanning` | 扫描中 | Scanning | 扫描状态标签 |
+| `stats_not_scanned` | 未扫描 | Not scanned | 未扫描状态标签 |
+| `stats_scanned_just_now` | 刚刚扫描 | Just scanned | 刚完成扫描时间标签 |
+| `multi_select_all` / `invert` / `clear` | 全选 / 反选 / 清空 | All / Invert / Clear | 多选栏三项操作 |
+| `top_bar_folder_depth` | `第 %1$d 层文件夹` | `Level %1$d Folder` | 文件夹浏览层级副标题 |
+| `home_search_placeholder` | 搜索歌曲、艺术家、专辑 | Search tracks, artists, albums | 主页搜索框占位提示 |
+
+### 歌单总览、封面与编辑反馈
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `playlist_overview_empty` | 还没有歌单 | No playlists yet | 歌单总览空状态 |
+| `playlist_action_import` / `open` / `rename` / `export` / `delete` | 导入歌单 / 打开歌单 / 重命名 / 导出歌单 / 删除歌单 | Import Playlist / Open Playlist / Rename / Export Playlist / Delete Playlist | 歌单操作菜单 |
+| `playlist_action_choose_song_cover` | 选择歌曲封面 | Choose Track Cover | 从歌单歌曲选取封面 |
+| `playlist_action_import_cover` | 导入封面 | Import Cover | 从相册导入封面 |
+| `playlist_cover_use_default` | 使用默认封面 | Use Default Cover | 恢复默认封面 |
+| `playlist_import_success` | `已导入 %1$s：%2$d 首歌曲，跳过 %3$d 首` | `Imported %1$s: %2$d tracks added, %3$d skipped` | 歌单导入结果反馈 |
+| `home_removed_from_playlist` | 已从歌单移除 | Removed from playlist | 移出歌单 Snackbar |
+| `home_tag_editor_not_found` | 未找到可用的标签编辑应用 | No tag editor app found | 外部标签编辑器缺失提示 |
+
+### 远程曲库与 SMB 目录浏览器
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `remote_empty_title` | 暂无已同步的远程歌曲 | No synced remote tracks | 远程曲库空状态 |
+| `remote_sync_in_progress` | 正在同步… | Syncing… | 远程同步状态 |
+| `action_stop` | 停止 | Stop | 停止同步按钮 |
+| `smb_browse_folders_action` | 浏览 SMB 文件夹 | Browse SMB Folders | 进入 SMB 目录浏览 |
+| `smb_refresh_folder_action` | 刷新本目录 | Refresh Folder | 刷新当前 SMB 目录 |
+| `smb_back_to_remote` | 返回远程歌曲 | Back to Remote | 返回远程歌曲列表 |
+| `smb_back_up` | 返回上级 | Up One Level | 返回上一级目录 |
+| `smb_connections_title` | SMB 连接 | SMB Connections | SMB 连接列表标题 |
+| `smb_action_play_folder` | 播放本目录 | Play Folder | 播放当前 SMB 目录 |
+| `smb_action_select_all_level` | 全选本层 | Select All Here | 选中当前层全部曲目 |
+| `smb_action_add_to_library` | 加入曲库 | Add to Library | 将 SMB 目录加入曲库 |
+| `smb_indexed_with_subdirs` | 已建库 · 包含子目录 | Indexed · Includes subfolders | SMB 建库状态（含子目录） |
+| `smb_indexed_current_only` | 已建库 · 仅本层 | Indexed · Current folder only | SMB 建库状态（仅本层） |
+| `smb_action_refresh_library` | 刷新曲库 | Refresh Library | 刷新已建库 SMB 目录 |
+| `smb_action_remove_from_library` | 移出曲库 | Remove from Library | 从曲库移除 SMB 目录 |
+| `smb_include_subfolders` | 包含子目录 | Include subfolders | 加入曲库弹窗勾选项 |
+
+
 
 

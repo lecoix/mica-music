@@ -1,6 +1,10 @@
 package com.mica.music.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -152,14 +156,14 @@ internal fun HomeBrowseContent(
         shell.requiresLocalLibrary(section, destination)
     }
     if (requiresLocalLibrary && library.isLoadingCachedLibrary && library.songs.isEmpty()) {
-        EmptyStatePresets.Scanning(progressLabel = "正在加载本地曲库…")
+        EmptyStatePresets.Scanning(progressLabel = stringResource(R.string.home_loading_cached_library))
         return
     }
 
     if (requiresLocalLibrary && !library.hasScanned && library.songs.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "请先扫描曲库",
+                text = stringResource(R.string.home_scan_library_first),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.textTertiary,
             )
@@ -210,7 +214,7 @@ internal fun HomeBrowseContent(
                             onAddSongsToPlaylist = onAddSongsToPlaylist,
                             onSongOpenMenu = onSongOpenMenu,
                             onAlbumClick = onAlbumClick,
-                            emptyMessage = "该歌手下暂无歌曲",
+                            emptyMessage = stringResource(R.string.home_empty_artist_songs),
                             listState = songListState,
                             listBottomPadding = listBottomPadding,
                             modifier = Modifier.fillMaxSize(),
@@ -262,7 +266,7 @@ internal fun HomeBrowseContent(
                             onAppendSongsToQueue = onAppendSongsToQueue,
                             onAddSongsToPlaylist = onAddSongsToPlaylist,
                             onSongOpenMenu = onSongOpenMenu,
-                            emptyMessage = "该专辑下暂无歌曲",
+                            emptyMessage = stringResource(R.string.home_empty_album_songs),
                             listState = songListState,
                             listBottomPadding = listBottomPadding,
                             modifier = Modifier.fillMaxSize(),
@@ -282,7 +286,7 @@ internal fun HomeBrowseContent(
                 onSongClick = { songId -> onQueueSongClick(songs, songId) },
                 onSongOpenMenu = onSongOpenMenu,
                 fastScrollSortField = null,
-                emptyMessage = "暂无播放记录",
+                emptyMessage = stringResource(R.string.home_empty_recent),
                 infoVisibility = recentInfoVisibility,
                 listBottomPadding = listBottomPadding,
                 zoomPage = LibraryZoomPage.RECENT,
@@ -344,7 +348,7 @@ private fun MusicFoldersBrowse(
     if (scopePathSegments.isEmpty()) {
         val groups = library.musicFolderGroups()
         if (groups.isEmpty()) {
-            EmptyBrowseHint("暂无音乐文件夹", modifier)
+            EmptyBrowseHint(stringResource(R.string.home_empty_music_folders), modifier)
             return
         }
         FolderContentList(
@@ -382,7 +386,7 @@ private fun MusicFoldersBrowse(
         isPlaying = isPlaying,
         onSongClick = { songId -> onQueueSongClick(songs, songId) },
         onSongOpenMenu = onSongOpenMenu,
-        emptyMessage = "该文件夹下暂无歌曲",
+        emptyMessage = stringResource(R.string.home_empty_folder_songs),
         infoVisibility = songInfoVisibility,
         listBottomPadding = listBottomPadding,
         zoomPage = LibraryZoomPage.FOLDERS,
@@ -664,7 +668,7 @@ private fun AlbumDetailHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = albumStatsLine(songs),
+                        text = albumStatsLine(LocalContext.current, songs),
                         style = MicaTheme.typography.monoSm,
                         color = MicaTheme.colors.textTertiary,
                         maxLines = 2,
@@ -681,13 +685,13 @@ private fun AlbumDetailHeader(
     }
 }
 
-private fun albumStatsLine(songs: List<Song>): String =
+private fun albumStatsLine(context: android.content.Context, songs: List<Song>): String =
     listOfNotNull(
         ReleaseDates.earliestFullDate(songs).let { releaseDate ->
             ReleaseDates.displayLabel(ReleaseDates.aggregateYear(songs, releaseDate), releaseDate)
                 .takeIf { it.isNotBlank() }
         },
-        "${songs.size} 首",
+        context.resources.getQuantityString(R.plurals.track_count_short, songs.size, songs.size),
         totalDurationLabel(songs.sumOf { it.durationSec.coerceAtLeast(0) }),
     ).joinToString(" · ")
 
@@ -1008,7 +1012,7 @@ private fun ArtistDetailHeader(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = artistStatsLine(songs, albumSections),
+                text = artistStatsLine(LocalContext.current, songs, albumSections),
                 style = MicaTheme.typography.monoSm,
                 color = MicaTheme.colors.textTertiary,
                 maxLines = 2,
@@ -1035,11 +1039,11 @@ private fun ArtistActionRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtistActionText("播放全部", emphasized = true, onClick = onPlayAll, modifier = Modifier.weight(1f))
+        ArtistActionText(stringResource(R.string.home_action_play_all), emphasized = true, onClick = onPlayAll, modifier = Modifier.weight(1f))
         ArtistActionDivider()
-        ArtistActionText("加入歌单", onClick = onAddToPlaylist, modifier = Modifier.weight(1f))
+        ArtistActionText(stringResource(R.string.home_action_add_to_playlist), onClick = onAddToPlaylist, modifier = Modifier.weight(1f))
         ArtistActionDivider()
-        ArtistActionText("加入队列", onClick = onAddToQueue, modifier = Modifier.weight(1f))
+        ArtistActionText(stringResource(R.string.home_action_add_to_queue), onClick = onAddToQueue, modifier = Modifier.weight(1f))
     }
 }
 
@@ -1111,7 +1115,7 @@ private fun ArtistAlbumHeader(
                     ReleaseDates.displayLabel(section.year, section.releaseDate)
                         .takeIf { it.isNotBlank() }
                         ?.let(::add)
-                    add("${section.songs.size} 首")
+                    add(pluralStringResource(R.plurals.track_count_short, section.songs.size, section.songs.size))
                 }.joinToString(" · "),
                 style = MicaTheme.typography.bodySm,
                 color = MicaTheme.colors.textTertiary,
@@ -1123,12 +1127,15 @@ private fun ArtistAlbumHeader(
 }
 
 private fun artistStatsLine(
+    context: android.content.Context,
     songs: List<Song>,
     albumSections: List<LibraryBrowseDetails.ArtistAlbumSection>,
 ): String {
     val totalSize = SongDetails.formatFileSize(songs.sumOf { it.sizeBytes.coerceAtLeast(0L) })
     val totalDuration = totalDurationLabel(songs.sumOf { it.durationSec.coerceAtLeast(0) })
-    return "${songs.size} 首歌曲 · ${albumSections.size} 张专辑 · $totalSize · $totalDuration"
+    val tracksLabel = context.resources.getQuantityString(R.plurals.track_count_full, songs.size, songs.size)
+    val albumsLabel = context.resources.getQuantityString(R.plurals.album_count, albumSections.size, albumSections.size)
+    return "$tracksLabel · $albumsLabel · $totalSize · $totalDuration"
 }
 
 @Composable
@@ -1192,14 +1199,14 @@ private fun FolderDepthPage(
                 isPlaying = isPlaying,
                 onSongClick = { songId -> onQueueSongClick(songs, songId) },
                 onSongOpenMenu = onSongOpenMenu,
-                emptyMessage = "该文件夹下暂无歌曲",
+                emptyMessage = stringResource(R.string.home_empty_folder_songs),
                 infoVisibility = songInfoVisibility,
                 listBottomPadding = listBottomPadding,
                 zoomPage = LibraryZoomPage.FOLDERS,
                 modifier = modifier,
             )
         }
-        else -> EmptyBrowseHint("暂无文件夹", modifier)
+        else -> EmptyBrowseHint(stringResource(R.string.home_empty_folders), modifier)
     }
 }
 
@@ -1231,7 +1238,7 @@ private fun ArtistGroupList(
     }
     val groups = presentation.groups
     if (groups.isEmpty()) {
-        EmptyBrowseHint("暂无艺术家", modifier)
+        EmptyBrowseHint(stringResource(R.string.home_empty_artists), modifier)
         return
     }
     val fastScrollLabels = presentation.fastScrollIndex?.labels
@@ -1282,11 +1289,12 @@ private fun AlbumGroupList(
     }
     val groups = presentation.groups
     if (groups.isEmpty()) {
-        EmptyBrowseHint("暂无专辑", modifier)
+        EmptyBrowseHint(stringResource(R.string.home_empty_albums), modifier)
         return
     }
     val fastScrollLabels = presentation.fastScrollIndex?.labels
     val fastScrollSectionTargets = presentation.fastScrollIndex?.sectionTargets
+    val resources = LocalContext.current.resources
     BrowseGroupList(
         groups = groups,
         listState = listState,
@@ -1300,7 +1308,13 @@ private fun AlbumGroupList(
                     ?: AlbumBrowseKey(group.title, group.artist),
             )
         },
-        rowSubtitle = { group -> albumRowSubtitle(group, infoVisibility) },
+        rowSubtitle = { group ->
+            albumRowSubtitle(
+                group = group,
+                visibility = infoVisibility,
+                trackCountLabel = { count -> resources.getQuantityString(R.plurals.track_count_short, count, count) },
+            )
+        },
         gridTitleMaxLines = 1,
         fastScrollLabels = fastScrollLabels,
         fastScrollSectionTargets = fastScrollSectionTargets,
@@ -1521,7 +1535,7 @@ private fun BrowseGroupGeometryLayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${group.songCount} 首",
+                        text = pluralStringResource(R.plurals.track_count_short, group.songCount, group.songCount),
                         style = MicaTheme.typography.bodySm,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1902,12 +1916,16 @@ private fun interpolateBrowseRect(
 private fun browseLerp(start: Float, end: Float, fraction: Float): Float =
     start + (end - start) * fraction.coerceIn(0f, 1f)
 
-internal fun albumRowSubtitle(group: BrowseGroup, visibility: BrowseListInfoVisibility): String =
+internal fun albumRowSubtitle(
+    group: BrowseGroup,
+    visibility: BrowseListInfoVisibility,
+    trackCountLabel: (Int) -> String = { count -> if (count == 1) "1 track" else "$count tracks" },
+): String =
     listOfNotNull(
         group.artist.takeIf { visibility.showAlbumSubtitleArtist && it.isNotBlank() },
         ReleaseDates.displayLabel(group.year, group.releaseDate)
             .takeIf { visibility.showAlbumSubtitleReleaseDate && it.isNotBlank() },
-        "${group.songCount} 首".takeIf { visibility.showAlbumSubtitleSongCount },
+        trackCountLabel(group.songCount).takeIf { visibility.showAlbumSubtitleSongCount },
     ).joinToString(" · ")
 
 @Composable

@@ -6,9 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
@@ -39,7 +41,7 @@ internal fun HomePlaylistContent(
     if (playlist == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "歌单不存在",
+                text = stringResource(R.string.playlist_not_found),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.textTertiary,
             )
@@ -52,7 +54,7 @@ internal fun HomePlaylistContent(
         library.songs.isEmpty() &&
         playlist.songIds.none(shell::hasRemoteSong)
     ) {
-        EmptyStatePresets.Scanning(progressLabel = "正在加载本地曲库…")
+        EmptyStatePresets.Scanning(progressLabel = stringResource(R.string.home_loading_cached_library))
         return
     }
 
@@ -63,7 +65,7 @@ internal fun HomePlaylistContent(
     if (songs.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "歌单为空\n长按歌曲可添加到此歌单",
+                text = stringResource(R.string.playlist_empty_hint),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.textTertiary,
             )
@@ -85,7 +87,7 @@ internal fun HomePlaylistContent(
         onMoveSong = onMoveSong,
         sortField = playlist.sortField,
         sortDirection = playlist.sortDirection,
-        emptyMessage = "歌单为空",
+        emptyMessage = stringResource(R.string.stats_playlist_empty),
         listBottomPadding = listBottomPadding,
         infoVisibility = infoVisibility,
         modifier = modifier,

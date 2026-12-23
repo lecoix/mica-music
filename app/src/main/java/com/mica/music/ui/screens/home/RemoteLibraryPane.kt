@@ -21,8 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.data.SongListInfoVisibility
 import com.mica.music.data.remote.RemoteSourceManager
@@ -91,12 +93,12 @@ internal fun RemoteLibraryPane(
                         modifier = Modifier.padding(HifiSpacing.xl),
                     ) {
                         Text(
-                            text = "暂无已同步的远程歌曲",
+                            text = stringResource(R.string.remote_empty_title),
                             style = MicaTheme.typography.bodyLg,
                             color = MicaTheme.colors.textPrimary,
                         )
                         Text(
-                            text = "SMB 可直接浏览文件夹；Navidrome / WebDAV 请先在设置中添加并同步",
+                            text = stringResource(R.string.remote_empty_hint),
                             style = MicaTheme.typography.bodySm,
                             color = MicaTheme.colors.textTertiary,
                         )
@@ -142,7 +144,11 @@ private fun RemoteSourceSyncStatusBar(manager: RemoteSourceManager) {
     val scope = rememberCoroutineScope()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(
-            text = "${active.displayName}：${active.phase.ifBlank { "正在同步…" }}",
+            text = stringResource(
+                R.string.remote_sync_status,
+                active.displayName,
+                active.phase.ifBlank { stringResource(R.string.remote_sync_in_progress) },
+            ),
             style = MicaTheme.typography.bodySm,
             color = MicaTheme.colors.textSecondary,
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
@@ -150,6 +156,6 @@ private fun RemoteSourceSyncStatusBar(manager: RemoteSourceManager) {
         TextButton(
             onClick = { scope.launch { manager.cancelSync(active.sourceInstanceId) } },
             modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text("停止") }
+        ) { Text(stringResource(R.string.action_stop)) }
     }
 }

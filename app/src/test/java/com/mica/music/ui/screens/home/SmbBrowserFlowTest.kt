@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.PlaylistStore
 import com.mica.music.data.Song
 import com.mica.music.data.local.MicaDatabase
@@ -83,29 +84,30 @@ class SmbBrowserFlowTest {
         } }
         waitText("Router")
         compose.runOnIdle {
-            assertEquals("返回远程歌曲", infoActions.backLabel)
+            assertEquals(R.string.smb_back_to_remote, infoActions.backLabelRes)
             assertFalse(infoActions.showRefresh)
         }
-        compose.onNodeWithText("返回远程歌曲").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.smb_back_to_remote)).assertDoesNotExist()
         compose.onNodeWithText("Router").performClick()
         waitText("Album")
         compose.runOnIdle {
-            assertEquals("返回上级", infoActions.backLabel)
+            assertEquals(R.string.smb_back_up, infoActions.backLabelRes)
             assertTrue(infoActions.showRefresh)
             assertTrue(infoActions.refreshEnabled)
         }
-        compose.onNodeWithText("刷新本目录").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.smb_refresh_folder_action)).assertDoesNotExist()
         compose.onNodeWithText("Album").performClick()
         waitText("Track1.flac")
         compose.onRoot().captureRoboImage("build/reports/smb-browser.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
         compose.onNodeWithText("Track1.flac").performClick()
         compose.waitUntil(10_000) { queue.isNotEmpty() }
         assertEquals(listOf("Track1.flac"), queue.map { it.fileName })
-        compose.onNodeWithText("全选本层").performClick()
-        compose.onNodeWithText("添加 2 首到歌单").performClick()
+        compose.onNodeWithText(context.getString(R.string.smb_action_select_all_level)).performClick()
+        val addTwoLabel = context.resources.getQuantityString(R.plurals.smb_action_add_selected_to_playlist, 2, 2)
+        compose.onNodeWithText(addTwoLabel).performClick()
         compose.onNode(isDialog()).captureRoboImage("build/reports/smb-playlist-dialog.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
         compose.onNodeWithText("Travel").performClick()
-        waitText("已添加 2 首歌曲")
+        waitText(context.resources.getQuantityString(R.plurals.smb_playlist_added_count, 2, 2))
         assertEquals(listOf("", "Album"), listed.toList())
         runBlocking {
             val cold = PlaylistStore(context)
@@ -114,9 +116,9 @@ class SmbBrowserFlowTest {
             assertTrue(repo.tracksForEnabledSources().isEmpty())
             assertEquals(2, repo.find(cold.playlistById(playlist.id)!!.songIds.map { RemoteMediaIdCodec.decode(it)!! }).size)
         }
-        compose.onNodeWithText("添加 2 首到歌单").performClick()
-        compose.onNodeWithContentDescription("新歌单名称").performTextInput("New SMB playlist")
-        compose.onNodeWithText("创建并添加").performClick()
+        compose.onNodeWithText(addTwoLabel).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.smb_new_playlist_name_label)).performTextInput("New SMB playlist")
+        compose.onNodeWithText(context.getString(R.string.playlist_create_and_add)).performClick()
         compose.waitUntil(10_000) { store.playlists.any { it.name == "New SMB playlist" && it.songIds.size == 2 } }
         offline = true
         compose.runOnIdle { refreshRequest.intValue++ }
@@ -208,11 +210,12 @@ class SmbBrowserFlowTest {
         waitText("Album")
         compose.onNodeWithText("Album").performClick()
         waitText("Track1.flac")
-        compose.onNodeWithText("加入曲库").performClick()
-        waitText("加入当前目录到曲库")
-        compose.onAllNodesWithText("加入曲库")[1].performClick()
-        waitText("已加入曲库，共 2 首")
-        waitText("已建库 · 仅本层")
+        val addToLibLabel = context.getString(R.string.smb_action_add_to_library)
+        compose.onNodeWithText(addToLibLabel).performClick()
+        waitText(context.getString(R.string.smb_add_folder_dialog_title))
+        compose.onAllNodesWithText(addToLibLabel)[1].performClick()
+        waitText(context.resources.getQuantityString(R.plurals.smb_library_added, 2, 2))
+        waitText(context.getString(R.string.smb_indexed_current_only))
         assertEquals(listOf("Album"), indexedDirectories.toList())
         runBlocking {
             assertEquals(
@@ -221,17 +224,17 @@ class SmbBrowserFlowTest {
             )
         }
 
-        compose.onNodeWithText("刷新曲库").performClick()
+        compose.onNodeWithText(context.getString(R.string.smb_action_refresh_library)).performClick()
         compose.waitUntil(10_000) { indexedDirectories.size == 2 }
-        waitText("曲库已刷新，共 2 首")
+        waitText(context.resources.getQuantityString(R.plurals.smb_library_refreshed, 2, 2))
         assertEquals(listOf("Album", "Album"), indexedDirectories.toList())
 
-        compose.onNodeWithText("移出曲库").performClick()
-        waitText("已从曲库移除此目录")
+        compose.onNodeWithText(context.getString(R.string.smb_action_remove_from_library)).performClick()
+        waitText(context.getString(R.string.smb_removed_folder_scope))
         compose.waitUntil(10_000) {
             runBlocking { repo.tracksForSource("smb-index").isEmpty() }
         }
-        waitText("加入曲库")
+        waitText(addToLibLabel)
     }
 
     private fun waitText(value: String) {
