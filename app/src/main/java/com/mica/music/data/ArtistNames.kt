@@ -2,6 +2,7 @@ package com.mica.music.data
 
 import androidx.annotation.StringRes
 import com.mica.music.R
+import com.mica.music.util.MetadataSentinels
 import java.util.Locale
 
 enum class ArtistSeparator(
@@ -65,7 +66,7 @@ internal fun ArtistSplitConfig.cacheKey(): String = buildString {
 /** 原始标签保存在 [Song.artist]；这里只负责按当前设置拆分、匹配与展示。 */
 object ArtistNames {
 
-    private const val UNKNOWN = "未知艺术家"
+    private const val UNKNOWN = MetadataSentinels.PERSISTED_UNKNOWN_ARTIST_ALT
     internal const val MAX_ARTISTS_PER_TAG = 32
     private val LEGACY_SEPARATOR_PATTERN = Regex("""\s*(?:/|／|\|)\s*""")
 

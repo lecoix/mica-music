@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.local.PlaylistRepository
 import com.mica.music.data.library.LibraryConfirmedMissingFollowup
+import com.mica.music.R
 import com.mica.music.util.DiagnosticLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +89,7 @@ class PlaylistStore(
 
     suspend fun createPlaylist(name: String, songIds: List<String> = emptyList()): UserPlaylist = mutate {
         val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "歌单名不能为空" }
+        require(trimmed.isNotEmpty()) { appContext.getString(R.string.playlist_error_empty_name) }
         val playlist = UserPlaylist(
             id = newPlaylistId(it),
             name = trimmed,
@@ -188,7 +189,7 @@ class PlaylistStore(
 
     suspend fun renamePlaylist(playlistId: String, name: String): Boolean = mutate { current ->
         val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "歌单名不能为空" }
+        require(trimmed.isNotEmpty()) { appContext.getString(R.string.playlist_error_empty_name) }
         val index = current.indexOfFirst { it.id == playlistId }
         if (index < 0) return@mutate PlaylistMutationResult(false)
         val target = current[index]
@@ -264,7 +265,8 @@ class PlaylistStore(
     suspend fun importPlaylistJson(raw: String, availableSongs: List<Song>): PlaylistImportResult = mutate { current ->
         val (playlist, skipped) = withContext(Dispatchers.Default) {
             val root = JSONObject(raw)
-            val importedName = root.optString("name", "导入歌单").trim().ifBlank { "导入歌单" }
+            val defaultImportedName = appContext.getString(R.string.playlist_imported_default_name)
+            val importedName = root.optString("name", defaultImportedName).trim().ifBlank { defaultImportedName }
             val byId = availableSongs.associateBy { it.id }
             val uniqueByMediaUri = uniqueSongMap(availableSongs) { it.mediaUri }
             val uniqueByFilePath = uniqueSongMap(availableSongs) { it.filePath }
@@ -541,7 +543,7 @@ class PlaylistStore(
     private suspend fun checkStorage(
         operation: String,
         block: suspend PlaylistRepository.() -> Long,
-    ): Long = checkNotNull(writeStorage(operation, block)) { "歌单保存失败" }
+    ): Long = checkNotNull(writeStorage(operation, block)) { appContext.getString(R.string.playlist_error_save_failed) }
 
     private fun prefs() =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

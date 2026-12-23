@@ -13,6 +13,7 @@ import com.mica.music.data.LyricsDocument
 import com.mica.music.data.ScannedSongLyrics
 import com.mica.music.data.LyricsProbeResult
 import com.mica.music.data.LyricsScanBatch
+import com.mica.music.util.MetadataSentinels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -288,13 +289,13 @@ internal object MediaStoreScanner {
 
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
-                val title = c.getString(titleCol)?.takeIf { it.isNotBlank() } ?: "未知标题"
+                val title = c.getString(titleCol)?.takeIf { it.isNotBlank() } ?: MetadataSentinels.PERSISTED_UNKNOWN_TITLE
                 val artist = c.getString(artistCol)
                     ?.takeUnless { it.isBlank() || it == MediaStore.UNKNOWN_STRING }
-                    ?: "未知艺人"
+                    ?: MetadataSentinels.PERSISTED_UNKNOWN_ARTIST
                 val album = c.getString(albumCol)
                     ?.takeUnless { it.isBlank() || it == MediaStore.UNKNOWN_STRING }
-                    ?: "未知专辑"
+                    ?: MetadataSentinels.PERSISTED_UNKNOWN_ALBUM
                 val albumId = c.getLong(albumIdCol)
                 val durationMs = c.getLong(durationCol)
                 val mime = c.getString(mimeCol).orEmpty()
@@ -459,8 +460,8 @@ internal object MediaStoreScanner {
                 out += TrackDraft(
                     mediaStoreId = id,
                     title = baseName.ifBlank { name },
-                    artist = "未知艺人",
-                    album = "未知专辑",
+                    artist = MetadataSentinels.PERSISTED_UNKNOWN_ARTIST,
+                    album = MetadataSentinels.PERSISTED_UNKNOWN_ALBUM,
                     albumId = 0L,
                     durationSec = 0,
                     mimeType = mime,

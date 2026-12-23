@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.mica.music.data.DsdSupport
+import com.mica.music.util.MetadataSentinels
 import java.io.IOException
 
 internal data class DeviceShadowProbeDraftObservation(
@@ -143,13 +144,13 @@ internal class AndroidDeviceShadowProbeDraftQueryApi(
             val modifiedGenCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)
 
             val id = c.getLong(idCol)
-            val title = c.getString(titleCol)?.takeIf(String::isNotBlank) ?: "未知标题"
+            val title = c.getString(titleCol)?.takeIf(String::isNotBlank) ?: MetadataSentinels.PERSISTED_UNKNOWN_TITLE
             val artist = c.getString(artistCol)
                 ?.takeUnless { it.isBlank() || it == MediaStore.UNKNOWN_STRING }
-                ?: "未知艺人"
+                ?: MetadataSentinels.PERSISTED_UNKNOWN_ARTIST
             val album = c.getString(albumCol)
                 ?.takeUnless { it.isBlank() || it == MediaStore.UNKNOWN_STRING }
-                ?: "未知专辑"
+                ?: MetadataSentinels.PERSISTED_UNKNOWN_ALBUM
             val durationMs = c.longOrZero(durationCol)
             val mime = c.stringOrEmpty(mimeCol)
             val displayName = c.getString(nameCol)
@@ -302,8 +303,8 @@ internal class AndroidDeviceShadowProbeDraftQueryApi(
                 draft = TrackDraft(
                     mediaStoreId = id,
                     title = baseName.ifBlank { displayName },
-                    artist = "未知艺人",
-                    album = "未知专辑",
+                    artist = MetadataSentinels.PERSISTED_UNKNOWN_ARTIST,
+                    album = MetadataSentinels.PERSISTED_UNKNOWN_ALBUM,
                     albumId = 0L,
                     durationSec = 0,
                     mimeType = mime,

@@ -1,33 +1,3 @@
 # Auto-generated hardcoded Chinese literal baseline (path=count)
-# Total files: 31, Total literals: 175
-com/mica/music/ExternalAudioOpen.kt=2
-com/mica/music/data/AppFontImporter.kt=7
-com/mica/music/data/AppHiResBadgeImporter.kt=5
-com/mica/music/data/AppLetterSealImporter.kt=5
-com/mica/music/data/ArtistNames.kt=1
-com/mica/music/data/LibraryAnalyzer.kt=1
-com/mica/music/data/LibraryBrowse.kt=8
-com/mica/music/data/LibraryFolderEntry.kt=4
-com/mica/music/data/LibraryFolderStore.kt=1
-com/mica/music/data/LyricDisplayRows.kt=3
-com/mica/music/data/LyricsMetadataFilter.kt=19
-com/mica/music/data/PlaylistCoverImporter.kt=5
-com/mica/music/data/PlaylistStore.kt=5
-com/mica/music/data/library/FullLibraryScanExecutor.kt=2
-com/mica/music/data/library/LibraryOperationModels.kt=1
-com/mica/music/data/library/LibraryScanEngine.kt=6
-com/mica/music/data/library/MusicLibraryBacking.kt=1
-com/mica/music/data/local/LibrarySyncResult.kt=5
-com/mica/music/data/remote/RemotePlaybackSongProjection.kt=2
-com/mica/music/data/remote/RemoteSourceManager.kt=21
-com/mica/music/data/remote/smb/SmbBrowser.kt=4
-com/mica/music/data/remote/smb/SmbFolderLibraryLoader.kt=12
-com/mica/music/data/remote/webdav/WebDavCatalogAdapter.kt=1
-com/mica/music/data/scanner/AudioMetadataProbe.kt=4
-com/mica/music/data/scanner/DeviceShadowProbeDraftReader.kt=5
-com/mica/music/data/scanner/FolderScanner.kt=4
-com/mica/music/data/scanner/MediaStoreScanner.kt=5
-com/mica/music/data/scanner/MetadataProbe.kt=31
-com/mica/music/data/scanner/VideoCoverMatcher.kt=1
-com/mica/music/data/update/AppUpdate.kt=1
-com/mica/music/util/AudioEnvironmentDiagnostics.kt=3
+# Total files: 0, Total literals: 0
+

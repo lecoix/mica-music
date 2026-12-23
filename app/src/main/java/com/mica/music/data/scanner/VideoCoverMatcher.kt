@@ -2,6 +2,7 @@ package com.mica.music.data.scanner
 
 import com.mica.music.data.Song
 import com.mica.music.util.DiagnosticLog
+import com.mica.music.util.MetadataSentinels
 import java.text.Normalizer
 import java.util.Locale
 
@@ -18,7 +19,7 @@ internal data class VideoCoverFile(
 
 private val VideoCoverWhitespace = Regex("\\s+")
 private val UnknownAlbumKeys = setOf(
-    normalizeVideoCoverName("未知专辑"),
+    normalizeVideoCoverName(MetadataSentinels.PERSISTED_UNKNOWN_ALBUM),
     normalizeVideoCoverName("Unknown Album"),
 )
 

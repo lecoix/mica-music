@@ -14,6 +14,7 @@ import com.mica.music.data.Song
 import com.mica.music.data.ScannedSongLyrics
 import com.mica.music.data.LyricsScanBatch
 import com.mica.music.util.DiagnosticLog
+import com.mica.music.util.MetadataSentinels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -959,8 +960,8 @@ internal object FolderScanner {
             val draft = TrackDraft(
                 mediaStoreId = 0L,
                 title = title,
-                artist = "未知艺人",
-                album = "未知专辑",
+                artist = MetadataSentinels.PERSISTED_UNKNOWN_ARTIST,
+                album = MetadataSentinels.PERSISTED_UNKNOWN_ALBUM,
                 albumId = 0L,
                 durationSec = 0,
                 mimeType = mime,
@@ -1421,8 +1422,8 @@ internal object FolderScanner {
             drafts += TrackDraft(
                 mediaStoreId = 0L,
                 title = title,
-                artist = "未知艺人",
-                album = "未知专辑",
+                artist = MetadataSentinels.PERSISTED_UNKNOWN_ARTIST,
+                album = MetadataSentinels.PERSISTED_UNKNOWN_ALBUM,
                 albumId = 0L,
                 durationSec = 0,
                 mimeType = mime,

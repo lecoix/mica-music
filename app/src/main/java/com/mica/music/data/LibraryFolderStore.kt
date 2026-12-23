@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import com.mica.music.R
 import com.mica.music.util.DiagnosticLog
 
 /**
@@ -57,7 +58,7 @@ object LibraryFolderStore {
         val doc = DocumentFile.fromTreeUri(context, treeUri)
         return doc?.name?.takeIf { it.isNotBlank() }
             ?: treeUri.lastPathSegment?.takeIf { it.isNotBlank() }
-            ?: "已选文件夹"
+            ?: context.getString(R.string.folder_selected_fallback)
     }
 
     fun canReadTree(context: Context, treeUri: Uri): Boolean {

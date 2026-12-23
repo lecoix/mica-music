@@ -17,6 +17,10 @@ class HardcodedChineseAuditTest {
 
     private val allowlistedFiles = setOf(
         "com/mica/music/util/MetadataSentinels.kt",
+        // Non-UI CJK lyric credit/copyright regexes and device EQ package keywords:
+        "com/mica/music/data/LyricDisplayRows.kt",
+        "com/mica/music/data/LyricsMetadataFilter.kt",
+        "com/mica/music/util/AudioEnvironmentDiagnostics.kt",
     )
 
     @Test

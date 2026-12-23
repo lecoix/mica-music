@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.mica.music.R
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -27,16 +28,16 @@ object AppFontImporter {
         val extension = displayName.substringAfterLast('.', missingDelimiterValue = "")
             .lowercase(Locale.ROOT)
         if (extension !in SupportedExtensions) {
-            return ImportResult(null, "仅支持 TTF / OTF 字体")
+            return ImportResult(null, appContext.getString(R.string.import_font_unsupported))
         }
         val declaredSize = sizeForUri(appContext, uri)
         if (declaredSize != null && declaredSize > MAX_FONT_SIZE_BYTES) {
-            return ImportResult(null, "字体文件不能超过 100MB")
+            return ImportResult(null, appContext.getString(R.string.import_font_too_large))
         }
 
         val dir = File(appContext.filesDir, LYRIC_FONTS_DIR)
         if (!dir.exists() && !dir.mkdirs()) {
-            return ImportResult(null, "无法创建字体目录")
+            return ImportResult(null, appContext.getString(R.string.import_font_dir_failed))
         }
 
         val tempFile = File(dir, "$LYRIC_FONT_BASENAME.importing.$extension")
@@ -57,7 +58,7 @@ object AppFontImporter {
                         output.write(buffer, 0, read)
                     }
                 }
-            } ?: return ImportResult(null, "无法读取字体文件")
+            } ?: return ImportResult(null, appContext.getString(R.string.import_font_read_failed))
 
             Typeface.createFromFile(tempFile)
 
@@ -76,14 +77,14 @@ object AppFontImporter {
                     displayName = displayName.substringBeforeLast('.').ifBlank { displayName },
                     filePath = finalFile.absolutePath,
                 ),
-                message = "已导入歌词字体",
+                message = appContext.getString(R.string.import_font_success),
             )
         } catch (_: FontTooLargeException) {
             tempFile.delete()
-            ImportResult(null, "字体文件不能超过 100MB")
+            ImportResult(null, appContext.getString(R.string.import_font_too_large))
         } catch (_: Exception) {
             tempFile.delete()
-            ImportResult(null, "字体文件无法加载")
+            ImportResult(null, appContext.getString(R.string.import_font_load_failed))
         }
     }
 

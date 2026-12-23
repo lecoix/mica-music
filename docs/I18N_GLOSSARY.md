@@ -492,6 +492,29 @@
 | `settings_search_avail_usb_exclusive` | 支持单台已连接 USB Audio 输出设备，点击进入音频与设备内专属子页 | Supports a single connected USB Audio output device; opens dedicated subpage under Audio & Devices | USB 独占子页说明 |
 | `settings_search_kw_*`（88 项） | 保留全部中文同义词与英文缩写（如 `EQ` / `DoP` / `SMB` / `WebDAV` / `Offload`） | 全量英文同义词与缩写（如 `floating lyrics` / `overlay` / `layout editor` / `reverb` / `car bluetooth` / `marquee` / `romaji`） | 按当前语言动态检索，纯 JVM 单测覆盖中英双语 |
 
+## 批 8：数据层残余清零、Locale 守卫修复与全量回归（`strings_data.xml`）
+
+> 本批将残余硬编码中文基线从 **31 文件 / 175 处** 收口至 **0 文件 / 0 处**，全量 8 批英文国际化迁移完成。
+
+### 资源导入、歌单、扫描与远程同步（`strings_data.xml`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `font_import_invalid` / `badge_import_invalid` / `seal_import_invalid` / `playlist_cover_import_invalid` | 无效的字体文件 / 无效的图标文件 / 无效的印章图片 / 无效的封面图片 | Invalid font file / Invalid badge file / Invalid seal image / Invalid cover image | 字体/Hi-Res 徽章/信笺印章/歌单封面导入校验 |
+| `playlist_error_empty_name` / `duplicate_name` | 歌单名不能为空 / 已存在同名歌单 | Playlist name cannot be empty / A playlist with this name already exists | 歌单创建与重命名校验 |
+| `folder_summary_two` / `folder_summary_many` | `%1$s、%2$s` / `%1$s、%2$s 等 %3$d 个文件夹` | `%1$s, %2$s` / `%1$s, %2$s & %3$d folders` | 多曲库文件夹摘要格式 |
+| `quality_tier_other` | 其他 | Other | 曲库音质分析「其他」层级（代码层常量 `TIER_OTHER = "OTHER"`） |
+| `scan_error_folder_incomplete` / `device_incomplete` | 目录扫描不完整，已保留原有曲库 / 媒体库读取不完整，已保留原有曲库 | Folder scan incomplete; kept existing library / Media library read incomplete; kept existing library | 扫描失败闭环（Fail-closed）提示 |
+| `scan_summary_no_new_device_tracks` | 扫描完成，未发现新歌曲；若新下载文件未出现，请在设置中改用「曲库文件夹」直扫 | Scan complete, no new tracks found. If newly downloaded files are missing, switch to Library Folders in Settings. | MediaStore 扫描无新增时的引导 |
+| `scan_error_saf_reselect_required` | 当前文件夹已失效或权限已变更，请重新选择曲库文件夹 | The selected folder is unavailable or permissions changed. Please reselect your library folder. | SAF 目录权限失效提示 |
+| `remote_sync_stopped` / `remote_sync_connecting` / `remote_sync_completed` | 同步已停止 / 正在连接… / 同步完成 | Sync stopped / Connecting… / Sync complete | Navidrome/Emby/WebDAV 同步状态 |
+| `smb_error_auth` / `stale` / `protocol` / `read_failed` | 登录失败，请检查账号密码或匿名访问权限 / 连接配置已变更，请刷新 / 共享目录或路径不可用 / 读取失败，请检查网络后重试 | Sign-in failed. Check credentials or anonymous access permissions. / Connection settings changed. Please refresh. / Share or folder unavailable / Read failed. Check network and try again. | SMB 浏览器错误提示 |
+| `probe_error_open_audio` | 无法打开音频文件 | Unable to open audio file | 音频元数据探测打开失败提示 |
+
+### 非 UI CJK 识别白名单与存储哨兵
+- **白名单（3 文件 / 25 处）**：`LyricDisplayRows.kt`（LRC 中英混排断行）、`LyricsMetadataFilter.kt`（歌词元信息正则过滤，如作词/作曲/编曲）、`AudioEnvironmentDiagnostics.kt`（系统/OEM 蓝牙与 DAC 诊断关键字匹配）——均属语言/文本匹配逻辑而非 UI 文案，已登记至 `HardcodedChineseAuditTest.allowlistedFiles`。
+- **落库哨兵（7 文件 / 20 处）**：`ExternalAudioOpen.kt`、`ArtistNames.kt`、`VideoCoverMatcher.kt`、`AudioMetadataProbe.kt`、`DeviceShadowProbeDraftReader.kt`、`FolderScanner.kt`、`MediaStoreScanner.kt` 统一引用 `MetadataSentinels.PERSISTED_*`，保持数据库与历史缓存 100% 兼容。
+
+
 
 
 

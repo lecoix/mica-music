@@ -101,6 +101,7 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner, RemoteRuntimeHost {
                 metadataProbe = AndroidTagLibRemoteTrackMetadataProbe(this),
             ),
             processScope,
+            context = this,
         )
     }
     internal val remoteSourceManager: RemoteSourceManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -110,6 +111,7 @@ class MicaApp : Application(), InProcessPlaybackBridgeOwner, RemoteRuntimeHost {
             AndroidTagLibRemoteTrackMetadataProbe(this),
             automaticSyncRequest = { RemoteAutoSyncScheduler.requestCatchUp(this) },
             processScope = processScope,
+            context = this,
         )
     }
 

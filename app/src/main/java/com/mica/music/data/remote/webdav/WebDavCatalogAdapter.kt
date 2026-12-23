@@ -420,7 +420,7 @@ internal class WebDavSourceSync internal constructor(
                 )
                 throw WebDavException(
                     kind = WebDavFailureKind.DIRECTORY_BUDGET_EXCEEDED,
-                    message = "WebDAV 目录数量超过上限（$maxVisitedDirectories），请将连接地址指向具体音乐子目录",
+                    message = "WebDAV folder limit exceeded ($maxVisitedDirectories). Point the URL to a specific music subfolder.",
                 )
             }
             visitedDirectories.add(directoryId)

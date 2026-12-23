@@ -109,8 +109,12 @@ internal fun SmbBrowserContent(
     var choosingLibraryMode by remember { mutableStateOf(false) }
     var includeSubdirectories by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val owner = remember(browser, sourceId) {
-        SmbBrowseOwner(publish = { snapshot, action -> repo.publishIfCurrent(snapshot.token, action) }, fetch = browser::list)
+    val owner = remember(browser, sourceId, context) {
+        SmbBrowseOwner(
+            publish = { snapshot, action -> repo.publishIfCurrent(snapshot.token, action) },
+            fetch = browser::list,
+            context = context,
+        )
     }
     val state by owner.state.collectAsState()
     val snapshot = state.snapshot

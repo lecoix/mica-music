@@ -2,6 +2,7 @@ package com.mica.music.data
 
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.local.CachedLibrary
 import com.mica.music.data.local.LibrarySyncResult
 import com.mica.music.data.preferences.LibraryBrowseSettings
@@ -877,7 +878,12 @@ class MusicLibraryTest {
         assertTrue(store.syncedSongs.isEmpty())
         assertFalse(env.retryRequired)
         assertNotNull(library.lastScanError)
-        assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+        assertTrue(
+            library.lastScanError!!.contains(
+                ApplicationProvider.getApplicationContext<android.content.Context>()
+                    .getString(R.string.scan_error_device_incomplete),
+            ),
+        )
         library.release()
     }
 

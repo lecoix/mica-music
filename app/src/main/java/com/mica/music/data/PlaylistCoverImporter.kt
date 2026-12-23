@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.mica.music.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -21,29 +22,29 @@ object PlaylistCoverImporter {
         val appContext = context.applicationContext
         val directory = File(appContext.filesDir, COVER_DIR)
         if (!directory.exists() && !directory.mkdirs()) {
-            return ImportResult(null, "无法创建歌单封面目录")
+            return ImportResult(null, appContext.getString(R.string.import_playlist_cover_dir_failed))
         }
         val finalFile = File(directory, "${playlistId}.jpg")
         val tempFile = File(directory, "${playlistId}.importing.jpg")
         return try {
             val bitmap = decodeScaledBitmap(appContext, uri)
-                ?: return ImportResult(null, "无法读取图片文件")
+                ?: return ImportResult(null, appContext.getString(R.string.import_image_read_failed))
             val saved = FileOutputStream(tempFile).use { output ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
             }
             bitmap.recycle()
             if (!saved) {
                 tempFile.delete()
-                return ImportResult(null, "歌单封面无法保存")
+                return ImportResult(null, appContext.getString(R.string.import_playlist_cover_save_failed))
             }
             if (!tempFile.renameTo(finalFile)) {
                 tempFile.copyTo(finalFile, overwrite = true)
                 tempFile.delete()
             }
-            ImportResult(finalFile.absolutePath, "已设置歌单封面")
+            ImportResult(finalFile.absolutePath, appContext.getString(R.string.import_playlist_cover_success))
         } catch (_: Exception) {
             tempFile.delete()
-            ImportResult(null, "歌单封面无法加载")
+            ImportResult(null, appContext.getString(R.string.import_playlist_cover_load_failed))
         }
     }
 

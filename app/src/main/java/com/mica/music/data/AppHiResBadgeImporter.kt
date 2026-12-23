@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.mica.music.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -21,7 +22,7 @@ object AppHiResBadgeImporter {
         val appContext = context.applicationContext
         val dir = File(appContext.filesDir, BADGE_DIR)
         if (!dir.exists() && !dir.mkdirs()) {
-            return ImportResult(null, "无法创建标志图片目录")
+            return ImportResult(null, appContext.getString(R.string.import_badge_dir_failed))
         }
 
         val fileStamp = System.currentTimeMillis()
@@ -30,14 +31,14 @@ object AppHiResBadgeImporter {
 
         return try {
             val bitmap = decodeScaledBitmap(appContext, uri)
-                ?: return ImportResult(null, "无法读取图片文件")
+                ?: return ImportResult(null, appContext.getString(R.string.import_image_read_failed))
             val saved = FileOutputStream(tempFile).use { output ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
             }
             bitmap.recycle()
             if (!saved) {
                 tempFile.delete()
-                return ImportResult(null, "标志图片无法保存")
+                return ImportResult(null, appContext.getString(R.string.import_badge_save_failed))
             }
 
             if (!tempFile.renameTo(finalFile)) {
@@ -48,10 +49,10 @@ object AppHiResBadgeImporter {
                 if (file != finalFile) file.delete()
             }
 
-            ImportResult(finalFile.absolutePath, "已设置自定义 Hi-Res 标志")
+            ImportResult(finalFile.absolutePath, appContext.getString(R.string.import_badge_success))
         } catch (_: Exception) {
             tempFile.delete()
-            ImportResult(null, "标志图片无法加载")
+            ImportResult(null, appContext.getString(R.string.import_badge_load_failed))
         }
     }
 

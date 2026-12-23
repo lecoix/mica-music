@@ -3034,7 +3034,7 @@ class LibraryOperationExecutorTest {
         val tree = Uri.parse("content://provider/tree/reacquire")
         val harness = scanHarness(scanner = scanner, environment = environment)
         activateFolderSource(harness.backing, tree, "Reacquire")
-        harness.backing.lastScanError = SAF_PROVIDER_RESELECT_REQUIRED_ERROR
+        harness.backing.lastScanError = safProviderReselectRequiredError(harness.backing.context)
 
         harness.orchestrator.executeAutoSyncShadowForDiagnostics(
             ScheduledLibraryOperation(
@@ -3101,7 +3101,7 @@ class LibraryOperationExecutorTest {
         assertTrue(scanner.folderMetadataRequests.isEmpty())
         assertTrue(store.autoSyncStateMutations.isEmpty())
         assertEquals(LibraryAccessState.TEMP_UNAVAILABLE, harness.backing.accessState)
-        assertEquals(SAF_PROVIDER_RESELECT_REQUIRED_ERROR, harness.backing.lastScanError)
+        assertEquals(safProviderReselectRequiredError(harness.backing.context), harness.backing.lastScanError)
 
         // Foreground/user access refresh re-arms the source and clears the in-memory breaker.
         environment.treeReadable = true

@@ -37,7 +37,7 @@ import com.mica.music.data.library.SafAutoProbePlanner
 import com.mica.music.data.library.SafShadowPostProbeValidator
 import com.mica.music.data.library.SafShadowProbeRequest
 import com.mica.music.data.library.SafProviderDiscoveryBackoff
-import com.mica.music.data.library.SAF_PROVIDER_RESELECT_REQUIRED_ERROR
+import com.mica.music.data.library.safProviderReselectRequiredError
 import com.mica.music.data.local.LibraryRepository
 import com.mica.music.data.local.MicaDatabase
 import com.mica.music.data.preferences.LibraryScanSettings
@@ -1500,7 +1500,7 @@ class LibraryAutoSyncQaProfileService : Service() {
             library.onForegroundChanged(true)
             require(
                 waitForQa(EXTERNAL_PROVIDER_UNAVAILABLE_TIMEOUT_MS) {
-                    library.lastScanError == SAF_PROVIDER_RESELECT_REQUIRED_ERROR
+                    library.lastScanError == safProviderReselectRequiredError(this)
                 },
             ) {
                 "Ordinary FOLDER scheduler did not surface provider reselect recovery state"

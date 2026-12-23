@@ -1,5 +1,6 @@
 package com.mica.music.data.library
 
+import com.mica.music.R
 import com.mica.music.data.ScanSource
 import com.mica.music.data.scanner.ScanResult
 
@@ -49,9 +50,9 @@ internal class FullLibraryScanExecutor(
             folder.discardPendingFolderSelection()
             if (userVisible) {
                 backing.lastScanError = if (folders.size == 1) {
-                    "无法访问所选文件夹，请重新选择"
+                    backing.context.getString(R.string.scan_error_folder_unreadable_single)
                 } else {
-                    "无法访问文件夹「${unreadable.first.label}」，请重新授权或移除"
+                    backing.context.getString(R.string.scan_error_folder_unreadable_named, unreadable.first.label)
                 }
             }
             return

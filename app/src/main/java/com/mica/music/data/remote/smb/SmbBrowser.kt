@@ -1,5 +1,7 @@
 package com.mica.music.data.remote.smb
 
+import android.content.Context
+import com.mica.music.R
 import com.mica.music.data.remote.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ internal data class SmbBrowseState(
 /** One visible directory, with request fencing independent of the source/playback generation. */
 internal class SmbBrowseOwner(
     private val publish: suspend (SmbDirectorySnapshot, () -> Unit) -> Boolean = { _, action -> action(); true },
+    private val context: Context? = null,
     private val fetch: suspend (String, String) -> SmbDirectorySnapshot,
 ) {
     private val gate = Any()
@@ -55,10 +58,14 @@ internal class SmbBrowseOwner(
             synchronized(gate) {
                 if (!closed && id == request) mutableState.value = mutableState.value.copy(
                     loading = false, error = when ((failure as? SmbException)?.kind) {
-                        SmbFailureKind.AUTH -> "登录失败，请检查账号或匿名访问权限"
-                        SmbFailureKind.STALE_OPERATION -> "连接配置已改变，请刷新"
-                        SmbFailureKind.PROTOCOL -> "共享或目录不可用"
-                        else -> "读取失败，请检查网络后重试"
+                        SmbFailureKind.AUTH -> context?.getString(R.string.smb_error_auth)
+                            ?: "Sign-in failed. Check credentials or anonymous access permissions."
+                        SmbFailureKind.STALE_OPERATION -> context?.getString(R.string.smb_error_stale)
+                            ?: "Connection settings changed. Please refresh."
+                        SmbFailureKind.PROTOCOL -> context?.getString(R.string.smb_error_protocol)
+                            ?: "Share or folder unavailable"
+                        else -> context?.getString(R.string.smb_error_read_failed)
+                            ?: "Read failed. Check network and try again."
                     },
                 )
             }

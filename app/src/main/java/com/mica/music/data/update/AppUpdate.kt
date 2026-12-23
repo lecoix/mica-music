@@ -188,7 +188,7 @@ class AppUpdateCoordinator(
             } catch (failure: Throwable) {
                 publishIfCurrent(requestId) {
                     AppUpdateState.Failure(
-                        failure.message?.takeIf(String::isNotBlank) ?: "检查更新失败",
+                        failure.message?.takeIf(String::isNotBlank).orEmpty(),
                     )
                 }
             }

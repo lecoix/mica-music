@@ -1,5 +1,8 @@
 package com.mica.music.data.remote.smb
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.mica.music.R
 import com.mica.music.data.remote.RemoteCatalogRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +22,11 @@ internal class SmbFolderLibraryLoader(
     private val repository: RemoteCatalogRepository,
     private val indexer: SmbFolderLibraryIndexer,
     private val scope: CoroutineScope,
+    private val context: Context? = null,
 ) {
+    private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        context?.getString(id, *args) ?: fallback
+
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow(SmbFolderLoadingState())
     val state = mutableState.asStateFlow()
@@ -33,16 +40,25 @@ internal class SmbFolderLibraryLoader(
             val next = repository.beginSmbFolderIndex(sourceId)
             if (next == null) {
                 request = null
-                mutableState.value = mutableState.value.copy(active = false, message = "连接不可用，请检查后重试")
+                mutableState.value = mutableState.value.copy(
+                    active = false,
+                    message = str(R.string.smb_loader_unavailable, "Connection unavailable. Check settings and try again."),
+                )
                 error("SMB source unavailable")
             }
             request = next
             val accepted = repository.publishSmbFolderIndexState(next) {
-                mutableState.value = SmbFolderLoadingState(next.id, active = true, message = "正在读取目录…")
+                mutableState.value = SmbFolderLoadingState(
+                    next.id,
+                    active = true,
+                    message = str(R.string.smb_loader_reading, "Reading folder…"),
+                )
             }
             if (!accepted) {
                 request = null
-                mutableState.value = SmbFolderLoadingState(message = "连接已改变，请刷新目录重试")
+                mutableState.value = SmbFolderLoadingState(
+                    message = str(R.string.smb_loader_stale_refresh, "Connection changed. Refresh folder to try again."),
+                )
                 error("Stale folder request")
             }
             job = scope.launch {
@@ -54,18 +70,43 @@ internal class SmbFolderLibraryLoader(
                         includeSubdirectories = includeChildren,
                         onEntriesPublished = { count ->
                             entriesCount = count
-                            update(next) { it.copy(entriesReady = true, message = "已加入 $count 首，正在补齐歌曲信息…") }
+                            update(next) {
+                                it.copy(
+                                    entriesReady = true,
+                                    message = str(R.string.smb_loader_added_probing, "Added $count tracks, fetching metadata…", count),
+                                )
+                            }
                         },
                         onProbeProgress = { probed, total ->
-                            update(next) { it.copy(entriesReady = true, message = "已加入 $entriesCount 首，正在补齐歌曲信息（$probed/$total）…") }
+                            update(next) {
+                                it.copy(
+                                    entriesReady = true,
+                                    message = str(
+                                        R.string.smb_loader_added_probing_progress,
+                                        "Added $entriesCount tracks, fetching metadata ($probed/$total)…",
+                                        entriesCount,
+                                        probed,
+                                        total,
+                                    ),
+                                )
+                            }
                         },
                     )
                     update(next) {
                         it.copy(active = false, message = when {
-                            !result.complete -> "目录读取不完整，未修改曲库"
-                            !result.published -> "连接已改变，请刷新目录重试"
-                            result.metadataFailedCount > 0 -> "已加入 ${result.trackCount} 首，${result.metadataFailedCount} 首信息未补齐；可刷新目录重试"
-                            else -> "歌曲信息已更新，共 ${result.trackCount} 首"
+                            !result.complete -> str(R.string.smb_loader_incomplete, "Folder read incomplete; library unchanged")
+                            !result.published -> str(R.string.smb_loader_stale_refresh, "Connection changed. Refresh folder to try again.")
+                            result.metadataFailedCount > 0 -> str(
+                                R.string.smb_loader_partial_failed,
+                                "Added ${result.trackCount} tracks, ${result.metadataFailedCount} missing metadata; refresh folder to retry",
+                                result.trackCount,
+                                result.metadataFailedCount,
+                            )
+                            else -> str(
+                                R.string.smb_loader_updated,
+                                "Track info updated (${result.trackCount} tracks)",
+                                result.trackCount,
+                            )
                         })
                     }
                 } catch (failure: Exception) {
@@ -73,7 +114,11 @@ internal class SmbFolderLibraryLoader(
                     mutex.withLock {
                         if (request === next) mutableState.value = mutableState.value.copy(
                             active = false,
-                            message = if (mutableState.value.entriesReady) "信息补齐已停止，已加入条目保留；可刷新目录重试" else "目录读取已停止，请检查连接后重试",
+                            message = if (mutableState.value.entriesReady) {
+                                str(R.string.smb_loader_stopped_partial, "Metadata fetch stopped. Added entries kept; refresh folder to retry.")
+                            } else {
+                                str(R.string.smb_loader_stopped_read, "Folder read stopped. Check connection and try again.")
+                            },
                         )
                     }
                     if (failure is CancellationException) throw failure
@@ -96,7 +141,10 @@ internal class SmbFolderLibraryLoader(
             request = null
             job?.cancel()
             job = null
-            mutableState.value = mutableState.value.copy(active = false, message = "已停止；已加入条目保留，可刷新目录补齐信息")
+            mutableState.value = mutableState.value.copy(
+                active = false,
+                message = str(R.string.smb_loader_cancelled, "Stopped. Added entries kept; refresh folder to finish metadata."),
+            )
         }
     }
 }

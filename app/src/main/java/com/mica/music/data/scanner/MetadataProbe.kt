@@ -3,6 +3,7 @@ package com.mica.music.data.scanner
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import com.mica.music.R
 import com.mica.music.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,13 +45,13 @@ object MetadataProbe {
 
     suspend fun probe(context: Context, song: Song): List<MetadataEntry> = withContext(Dispatchers.IO) {
         val out = mutableListOf<MetadataEntry>()
-        appendSongFields(out, song)
+        appendSongFields(out, context, song)
         val uri = Uri.parse(song.mediaUri)
         appendRetriever(out, context, uri)
         val bytes = AudioProbeBytes.read(context, uri)
         if (bytes != null) {
-            appendId3Frames(out, bytes)
-            appendRawTags(out, bytes)
+            appendId3Frames(out, context, bytes)
+            appendRawTags(out, context, bytes)
             appendVorbisComments(out, bytes)
             appendMp4Lyrics(out, bytes, "MP4/M4A window")
         }
@@ -67,35 +68,36 @@ object MetadataProbe {
         out.sortedWith(compareBy({ it.group }, { it.key }))
     }
 
-    private fun appendSongFields(out: MutableList<MetadataEntry>, song: Song) {
-        out += entry("应用内", "id", song.id)
-        out += entry("应用内", "title", song.title)
-        out += entry("应用内", "artist", song.artist)
-        out += entry("应用内", "album", song.album)
-        out += entry("应用内", "albumArtist", song.albumArtist)
-        out += entry("应用内", "copyright", song.copyright)
-        out += entry("应用内", "comment", song.comment)
-        out += entry("应用内", "codecLabel", song.codecLabel)
-        out += entry("应用内", "fileName", song.fileName)
-        out += entry("应用内", "filePath", song.filePath)
-        out += entry("应用内", "mediaUri", song.mediaUri)
-        out += entry("应用内", "year", song.year.toString())
-        out += entry("应用内", "releaseDate", song.releaseDate)
-        out += entry("应用内", "discNumber", song.discNumber.toString())
-        out += entry("应用内", "trackNumber", song.trackNumber.toString())
-        out += entry("应用内", "durationSec", song.durationSec.toString())
-        out += entry("应用内", "sizeBytes", song.sizeBytes.toString())
-        out += entry("应用内", "lyrics.lineCount", song.lyricsDocument.lines.size.toString())
+    private fun appendSongFields(out: MutableList<MetadataEntry>, context: Context, song: Song) {
+        val group = context.getString(R.string.metadata_probe_group_in_app)
+        out += entry(group, "id", song.id)
+        out += entry(group, "title", song.title)
+        out += entry(group, "artist", song.artist)
+        out += entry(group, "album", song.album)
+        out += entry(group, "albumArtist", song.albumArtist)
+        out += entry(group, "copyright", song.copyright)
+        out += entry(group, "comment", song.comment)
+        out += entry(group, "codecLabel", song.codecLabel)
+        out += entry(group, "fileName", song.fileName)
+        out += entry(group, "filePath", song.filePath)
+        out += entry(group, "mediaUri", song.mediaUri)
+        out += entry(group, "year", song.year.toString())
+        out += entry(group, "releaseDate", song.releaseDate)
+        out += entry(group, "discNumber", song.discNumber.toString())
+        out += entry(group, "trackNumber", song.trackNumber.toString())
+        out += entry(group, "durationSec", song.durationSec.toString())
+        out += entry(group, "sizeBytes", song.sizeBytes.toString())
+        out += entry(group, "lyrics.lineCount", song.lyricsDocument.lines.size.toString())
         song.lyricsDocument.lines.take(5).forEachIndexed { i, line ->
             val text = line.parts.joinToString(" / ") { it.text }
-            out += entry("应用内", "lyrics[$i]", "[${line.startMs}ms] ${text.take(200)}")
+            out += entry(group, "lyrics[$i]", "[${line.startMs}ms] ${text.take(200)}")
         }
         val m = song.metadata
-        out += entry("应用内", "metadata.containerName", m.containerName)
-        out += entry("应用内", "metadata.playbackMimeType", m.playbackMimeType)
-        out += entry("应用内", "metadata.sampleRateHz", m.sampleRateHz.toString())
-        out += entry("应用内", "metadata.bitsPerSample", m.bitsPerSample?.toString().orEmpty())
-        out += entry("应用内", "metadata.bitrateKbps", m.bitrateKbps.toString())
+        out += entry(group, "metadata.containerName", m.containerName)
+        out += entry(group, "metadata.playbackMimeType", m.playbackMimeType)
+        out += entry(group, "metadata.sampleRateHz", m.sampleRateHz.toString())
+        out += entry(group, "metadata.bitsPerSample", m.bitsPerSample?.toString().orEmpty())
+        out += entry(group, "metadata.bitrateKbps", m.bitrateKbps.toString())
     }
 
     private fun appendRetriever(out: MutableList<MetadataEntry>, context: Context, uri: Uri) {
@@ -119,7 +121,8 @@ object MetadataProbe {
     }
 
     private fun appendDerived(out: MutableList<MetadataEntry>, context: Context, uri: Uri, song: Song) {
-        out += entry("解析器", "EncoderSettingsReader", EncoderSettingsReader.read(context, uri).ifBlank { "—" })
+        val parserGroup = context.getString(R.string.metadata_probe_group_parser)
+        out += entry(parserGroup, "EncoderSettingsReader", EncoderSettingsReader.read(context, uri).ifBlank { "—" })
         val lyrics = runCatching {
             EmbeddedLyricsReader.readFastEmbeddedDocument(
                 context,
@@ -128,20 +131,20 @@ object MetadataProbe {
                 song.fileName,
             )
         }.getOrElse { com.mica.music.data.LyricsDocument() }
-        out += entry("解析器", "EmbeddedLyricsReader.lines", lyrics.lines.size.toString())
+        out += entry(parserGroup, "EmbeddedLyricsReader.lines", lyrics.lines.size.toString())
         lyrics.lines.take(3).forEachIndexed { i, line ->
             out += entry(
-                "解析器",
+                parserGroup,
                 "EmbeddedLyricsReader[$i]",
                 line.parts.joinToString(" / ") { it.text }.take(200),
             )
         }
     }
 
-    private fun appendId3Frames(out: MutableList<MetadataEntry>, bytes: ByteArray) {
+    private fun appendId3Frames(out: MutableList<MetadataEntry>, context: Context, bytes: ByteArray) {
         val frames = Id3FrameLister.listAll(bytes)
         if (frames.isEmpty()) {
-            out += entry("ID3v2", "—", "未找到 ID3 标签")
+            out += entry("ID3v2", "—", context.getString(R.string.metadata_probe_id3_not_found))
             return
         }
         frames.forEach { frame ->
@@ -154,12 +157,12 @@ object MetadataProbe {
         }
     }
 
-    private fun appendRawTags(out: MutableList<MetadataEntry>, bytes: ByteArray) {
-        val group = "字节扫描(仅诊断)"
+    private fun appendRawTags(out: MutableList<MetadataEntry>, context: Context, bytes: ByteArray) {
+        val group = context.getString(R.string.metadata_probe_group_raw_bytes)
         out += entry(
             group,
-            "说明",
-            "仅在调试页展示原始字节命中，不参与 EmbeddedLyricsReader 歌词入库。",
+            context.getString(R.string.metadata_probe_note_key),
+            context.getString(R.string.metadata_probe_raw_bytes_note),
         )
         val prefixes = listOf(
             "ENCODERSETTINGS=",

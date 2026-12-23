@@ -29,7 +29,7 @@ object LibraryAnalyzer {
     const val TIER_HR = "HR"
     const val TIER_SQ = "SQ"
     const val TIER_HQ = "HQ"
-    const val TIER_OTHER = "其他"
+    const val TIER_OTHER = "OTHER"
 
     private val QUALITY_TIER_ORDER = listOf(TIER_HR, TIER_SQ, TIER_HQ, TIER_OTHER)
 

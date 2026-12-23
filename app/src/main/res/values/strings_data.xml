@@ -201,4 +201,104 @@
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
+
+    <!-- Batch 8: Importers -->
+    <string name="import_font_unsupported">Only TTF / OTF fonts are supported</string>
+    <string name="import_font_too_large">Font file cannot exceed 100MB</string>
+    <string name="import_font_dir_failed">Unable to create font directory</string>
+    <string name="import_font_read_failed">Unable to read font file</string>
+    <string name="import_font_success">Lyrics font imported</string>
+    <string name="import_font_load_failed">Unable to load font file</string>
+    <string name="import_image_read_failed">Unable to read image file</string>
+    <string name="import_badge_dir_failed">Unable to create badge image directory</string>
+    <string name="import_badge_save_failed">Unable to save badge image</string>
+    <string name="import_badge_success">Custom Hi-Res badge set</string>
+    <string name="import_badge_load_failed">Unable to load badge image</string>
+    <string name="import_seal_dir_failed">Unable to create seal image directory</string>
+    <string name="import_seal_read_failed">Unable to read seal image</string>
+    <string name="import_seal_save_failed">Unable to save seal image</string>
+    <string name="import_seal_success">Custom letter seal set</string>
+    <string name="import_seal_load_failed">Unable to load seal image</string>
+    <string name="import_playlist_cover_dir_failed">Unable to create playlist cover directory</string>
+    <string name="import_playlist_cover_save_failed">Unable to save playlist cover</string>
+    <string name="import_playlist_cover_success">Playlist cover set</string>
+    <string name="import_playlist_cover_load_failed">Unable to load playlist cover</string>
+
+    <!-- Batch 8: Playlist, Folders, Browse & Analyzer -->
+    <string name="playlist_error_empty_name">Playlist name cannot be empty</string>
+    <string name="playlist_imported_default_name">Imported Playlist</string>
+    <string name="playlist_error_save_failed">Failed to save playlist</string>
+    <string name="folder_default_name">Folder</string>
+    <string name="folder_selected_fallback">Selected Folder</string>
+    <string name="folder_summary_two">%1$s, %2$s</string>
+    <string name="folder_summary_many">%1$s, %2$s &amp; %3$d folders</string>
+    <plurals name="browse_song_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="browse_artists_many">%1$s &amp; %2$d artists</string>
+    <string name="quality_tier_other">Other</string>
+
+    <!-- Batch 8: Local Library Scan & Sync -->
+    <string name="scan_error_folder_unreadable_single">Unable to access the selected folder. Please select it again.</string>
+    <string name="scan_error_folder_unreadable_named">Unable to access folder \"%1$s\". Please re-authorize or remove it.</string>
+    <string name="scan_error_saf_provider_reselect">Library provider is temporarily unavailable. Please reselect the library folder.</string>
+    <string name="scan_progress_reading_list">Reading track list…</string>
+    <string name="scan_progress_analyzing">Analyzing audio quality, artwork, and lyrics (%1$d/%2$d)</string>
+    <string name="scan_error_unknown">Unknown error</string>
+    <string name="scan_error_folder_incomplete">Folder scan incomplete; existing library preserved</string>
+    <string name="scan_error_device_incomplete">MediaStore scan incomplete; existing library preserved</string>
+    <string name="scan_error_incomplete_detail">%1$s (%2$s)</string>
+    <string name="scan_summary_no_new_device_tracks">Scan complete, no new tracks found. If newly downloaded files are missing, switch to direct Library Folder scan in Settings.</string>
+    <string name="scan_error_library_changed">Library changed during scan. Please try again.</string>
+    <string name="scan_sync_complete">Scan complete</string>
+    <string name="scan_sync_added">, %1$d added</string>
+    <string name="scan_sync_updated">, %1$d updated</string>
+    <string name="scan_sync_removed">, %1$d removed</string>
+    <string name="scan_sync_no_changes">, no changes</string>
+
+    <!-- Batch 8: Remote / SMB / WebDAV -->
+    <string name="remote_track_fallback_title">Remote Track</string>
+    <string name="remote_track_unavailable_artist">Source unavailable or track info not loaded</string>
+    <string name="remote_error_smb_endpoint_change">To change an SMB address, add a new connection so existing playlist references stay intact.</string>
+    <string name="remote_sync_phase_connecting">Connecting…</string>
+    <string name="remote_sync_stopped_partial">Sync stopped. %1$d imported tracks kept; sync again later to finish metadata.</string>
+    <string name="remote_sync_stopped">Sync stopped</string>
+    <string name="remote_sync_phase_library">Syncing library…</string>
+    <string name="remote_sync_complete">%1$s sync complete (%2$d tracks)</string>
+    <string name="remote_sync_phase_scanning_dirs">Scanning folders…</string>
+    <string name="remote_sync_phase_scanning_progress">Scanning folders (%1$d visited, %2$d tracks found)…</string>
+    <string name="remote_sync_phase_probing_start">%1$d tracks imported, fetching metadata (0/%2$d)…</string>
+    <string name="remote_sync_phase_imported">%1$d tracks imported…</string>
+    <string name="remote_sync_phase_probing_progress">%1$d tracks imported, fetching metadata (%2$d/%3$d)…</string>
+    <string name="remote_sync_complete_dir_limit_incomplete">%1$s imported %2$d tracks (folder limit reached, %3$d missing metadata; point URL to a specific music subfolder)</string>
+    <string name="remote_sync_complete_incomplete">%1$s imported %2$d tracks (%3$d missing metadata; sync again later)</string>
+    <string name="remote_sync_complete_dir_limit">%1$s synced %2$d tracks (scan limit reached; point URL to a specific music subfolder)</string>
+    <string name="remote_sync_interrupted">%1$d tracks imported, metadata fetch interrupted: %2$s</string>
+    <string name="remote_sync_failed">Sync failed: %1$s</string>
+    <string name="smb_error_auth">Sign-in failed. Check credentials or anonymous access permissions.</string>
+    <string name="smb_error_stale">Connection settings changed. Please refresh.</string>
+    <string name="smb_error_protocol">Share or folder unavailable</string>
+    <string name="smb_error_read_failed">Read failed. Check network and try again.</string>
+    <string name="smb_loader_unavailable">Connection unavailable. Check settings and try again.</string>
+    <string name="smb_loader_reading">Reading folder…</string>
+    <string name="smb_loader_stale_refresh">Connection changed. Refresh folder to try again.</string>
+    <string name="smb_loader_added_probing">Added %1$d tracks, fetching metadata…</string>
+    <string name="smb_loader_added_probing_progress">Added %1$d tracks, fetching metadata (%2$d/%3$d)…</string>
+    <string name="smb_loader_incomplete">Folder read incomplete; library unchanged</string>
+    <string name="smb_loader_partial_failed">Added %1$d tracks, %2$d missing metadata; refresh folder to retry</string>
+    <string name="smb_loader_updated">Track info updated (%1$d tracks)</string>
+    <string name="smb_loader_stopped_partial">Metadata fetch stopped. Added entries kept; refresh folder to retry.</string>
+    <string name="smb_loader_stopped_read">Folder read stopped. Check connection and try again.</string>
+    <string name="smb_loader_cancelled">Stopped. Added entries kept; refresh folder to finish metadata.</string>
+    <string name="webdav_error_dir_limit">WebDAV folder limit exceeded (%1$d). Point the URL to a specific music subfolder.</string>
+
+    <!-- Batch 8: Scanner & Metadata Probe -->
+    <string name="probe_error_open_audio">Unable to open audio file: %1$s</string>
+    <string name="metadata_probe_group_in_app">In-App</string>
+    <string name="metadata_probe_group_parser">Parser</string>
+    <string name="metadata_probe_id3_not_found">No ID3 tags found</string>
+    <string name="metadata_probe_group_raw_bytes">Byte Scan (Diagnostics)</string>
+    <string name="metadata_probe_note_key">Note</string>
+    <string name="metadata_probe_raw_bytes_note">Shows raw byte matches for debugging only; not used by EmbeddedLyricsReader for library import.</string>
 </resources>

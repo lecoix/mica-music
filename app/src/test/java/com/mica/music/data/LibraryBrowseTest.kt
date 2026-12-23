@@ -489,7 +489,7 @@ class LibraryBrowseTest {
         val group = LibraryBrowse.musicFolderGroups(songs).single()
 
         assertEquals(listOf("Music", "Rock", "Queen"), group.pathSegments)
-        assertEquals("1 首", group.subtitle)
+        assertEquals("1 track", group.subtitle)
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ExoPlaybackException
+import com.mica.music.R
 import com.mica.music.testutil.SongFixtures
 import io.mockk.every
 import io.mockk.slot
@@ -269,7 +270,10 @@ class ServicePlaybackEngineCoordinatorTest {
         verify(exactly = 1) { exo.seekTo(0, 0L) }
         verify(exactly = 1) { exo.pause() }
         verify(exactly = 0) { exo.prepare() }
-        assertEquals("不支持 DFF/DSDIFF 格式，请使用 DSF", failure?.message)
+        assertEquals(
+            RuntimeEnvironment.getApplication().getString(R.string.playback_error_dff_unsupported),
+            failure?.message,
+        )
 
         coordinator.playCurrent()
 

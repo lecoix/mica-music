@@ -114,7 +114,7 @@ fun VersionUpdateScreen(
                 is AppUpdateState.Failure -> {
                     VersionTextRow(
                         title = stringResource(R.string.version_update_failed_title),
-                        subtitle = state.message,
+                        subtitle = state.message.ifBlank { stringResource(R.string.version_update_failed_title) },
                     )
                 }
 

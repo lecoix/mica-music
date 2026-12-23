@@ -1,5 +1,7 @@
 package com.mica.music.data.library
 
+import android.content.Context
+import com.mica.music.R
 import com.mica.music.data.AlbumArtRepairPlan
 import com.mica.music.data.ScanSource
 
@@ -85,8 +87,8 @@ internal enum class LibraryAccessState {
     PERMISSION_REQUIRED,
 }
 
-internal const val SAF_PROVIDER_RESELECT_REQUIRED_ERROR =
-    "曲库提供方暂不可用，请重新选择曲库文件夹"
+internal fun safProviderReselectRequiredError(context: Context): String =
+    context.getString(R.string.scan_error_saf_provider_reselect)
 
 internal data class SourceIdentityKey(
     val source: ScanSource,

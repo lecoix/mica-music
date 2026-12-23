@@ -444,7 +444,11 @@ private fun WaffleLegendRow(
                 .padding(start = HifiSpacing.sm),
         ) {
             Text(
-                text = item.label,
+                text = if (item.label == LibraryAnalyzer.TIER_OTHER) {
+                    stringResource(R.string.quality_tier_other)
+                } else {
+                    item.label
+                },
                 style = MicaTheme.typography.bodySm,
                 color = MicaTheme.colors.textPrimary,
                 maxLines = 1,

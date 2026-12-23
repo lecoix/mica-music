@@ -181,6 +181,6 @@ class HomeScreenControllerTest {
 
         assertNull(outcome.section)
         assertNull(outcome.activePlaylistId)
-        assertEquals("歌单名不能为空", outcome.snackbarMessage)
+        assertEquals(context.getString(R.string.playlist_error_empty_name), outcome.snackbarMessage)
     }
 }

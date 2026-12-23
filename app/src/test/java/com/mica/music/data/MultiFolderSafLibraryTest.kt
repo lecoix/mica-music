@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.mica.music.R
 import com.mica.music.data.library.LibraryUserExclusion
 import com.mica.music.data.library.SourceIdentityKey
 import com.mica.music.data.local.CachedLibrary
@@ -84,7 +85,7 @@ class MultiFolderSafLibraryTest {
         assertNull(LibraryFolderSet.formatLabel(emptyList()))
         assertEquals("Music", LibraryFolderSet.formatLabel(listOf(LibraryFolderEntry(URI_MUSIC, "Music"))))
         assertEquals(
-            "Music、Download",
+            "Music, Download",
             LibraryFolderSet.formatLabel(
                 listOf(
                     LibraryFolderEntry(URI_MUSIC, "Music"),
@@ -93,7 +94,7 @@ class MultiFolderSafLibraryTest {
             ),
         )
         assertEquals(
-            "Music、Download 等 3 个文件夹",
+            "Music, Download & 3 folders",
             LibraryFolderSet.formatLabel(
                 listOf(
                     LibraryFolderEntry(URI_MUSIC, "Music"),
@@ -329,7 +330,10 @@ class MultiFolderSafLibraryTest {
         LibraryScanSettings.setLibraryFolders(context, multi)
 
         assertEquals(multi, LibraryScanSettings.libraryFolders(context))
-        assertEquals("Music、Download", LibraryScanSettings.libraryFolderLabel(context))
+        assertEquals(
+            context.getString(R.string.folder_summary_two, "Music", "Download"),
+            LibraryScanSettings.libraryFolderLabel(context),
+        )
         assertEquals(Uri.parse(URI_MUSIC), LibraryScanSettings.libraryTreeUri(context))
     }
 
@@ -383,7 +387,10 @@ class MultiFolderSafLibraryTest {
         )
         library.scanLibraryFolder()
         assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
-        assertEquals("Music、Download", library.libraryFolderLabel)
+        assertEquals(
+            context.getString(R.string.folder_summary_two, "Music", "Download"),
+            library.libraryFolderLabel,
+        )
         assertEquals(2, library.libraryFolders.size)
 
         // Pending addition with an unreadable folder must fail closed and keep committed [Music, Download].
@@ -397,7 +404,10 @@ class MultiFolderSafLibraryTest {
         library.scanLibraryFolder()
         assertEquals(listOf("doc_a", "doc_b"), library.songs.map(Song::id))
         assertEquals(2, library.libraryFolders.size)
-        assertEquals("Music、Download", library.scanLibraryFolderLabel)
+        assertEquals(
+            context.getString(R.string.folder_summary_two, "Music", "Download"),
+            library.scanLibraryFolderLabel,
+        )
         assertTrue(library.lastScanError.orEmpty().contains("Netease"))
 
         library.release()
@@ -465,7 +475,10 @@ class MultiFolderSafLibraryTest {
         assertEquals(listOf("doc_new_a", "doc_new_b"), library.songs.map(Song::id))
         assertEquals(listOf("doc_new_a", "doc_new_b"), store.persistedSongs.map(Song::id))
         assertEquals(2, library.libraryFolders.size)
-        assertEquals("Music、Download", library.libraryFolderLabel)
+        assertEquals(
+            context.getString(R.string.folder_summary_two, "Music", "Download"),
+            library.libraryFolderLabel,
+        )
 
         library.release()
     }
@@ -494,8 +507,7 @@ class MultiFolderSafLibraryTest {
         // Second manual DEVICE rescan finds 0 changes -> surfaces folder-scan hint.
         library.scanDeviceWide()
         val summary = library.lastScanSyncSummary.orEmpty()
-        assertTrue(summary.startsWith("扫描完成"))
-        assertTrue(summary.contains("曲库文件夹"))
+        assertEquals(context.getString(R.string.scan_summary_no_new_device_tracks), summary)
         assertFalse(library.hasLibraryFolder())
 
         library.release()
@@ -661,7 +673,7 @@ class MultiFolderSafLibraryTest {
             assertEquals(listOf("doc_a", "doc_b"), repo.loadCached()?.songs?.map(Song::id))
             assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
             assertNotNull(library.lastScanError)
-            assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+            assertTrue(library.lastScanError!!.contains(context.getString(R.string.scan_error_folder_incomplete)))
 
             // Pending-source switch stages lyrics then returns PARTIAL discovery.
             scanStage = 2
@@ -892,7 +904,7 @@ class MultiFolderSafLibraryTest {
             assertEquals(listOf("doc_a", "doc_b"), repo.loadCached()?.songs?.map(Song::id))
             assertEquals(oldLyrics, store.loadLyrics(songA.id, songA.lyricsCacheRevision))
             assertNotNull(library.lastScanError)
-            assertTrue(library.lastScanError!!.contains("保留原有曲库"))
+            assertTrue(library.lastScanError!!.contains(context.getString(R.string.scan_error_folder_incomplete)))
             library.release()
         } finally {
             db.close()

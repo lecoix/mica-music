@@ -91,7 +91,7 @@ internal object LibraryScanSettings {
         MicaSettingsStore.prefs(context).edit()
             .putString(KEY_LIBRARY_FOLDERS, encodeFolders(normalized))
             .putString(KEY_LIBRARY_TREE_URI, first.treeUri)
-            .putString(KEY_LIBRARY_FOLDER_LABEL, LibraryFolderSet.formatLabel(normalized) ?: first.label)
+            .putString(KEY_LIBRARY_FOLDER_LABEL, LibraryFolderSet.formatLabel(normalized, context) ?: first.label)
             .apply()
     }
 
@@ -99,7 +99,7 @@ internal object LibraryScanSettings {
         libraryFolders(context).firstOrNull()?.treeUri?.toUri()
 
     fun libraryFolderLabel(context: Context): String? =
-        LibraryFolderSet.formatLabel(libraryFolders(context))
+        LibraryFolderSet.formatLabel(libraryFolders(context), context)
 
     fun setLibraryFolder(context: Context, treeUri: Uri, label: String) {
         setLibraryFolders(context, listOf(LibraryFolderEntry(treeUri.toString(), label)))
@@ -139,7 +139,7 @@ internal object LibraryScanSettings {
             .putString(KEY_PENDING_LIBRARY_TREE_URI, first.treeUri)
             .putString(
                 KEY_PENDING_LIBRARY_FOLDER_LABEL,
-                LibraryFolderSet.formatLabel(normalized) ?: first.label,
+                LibraryFolderSet.formatLabel(normalized, context) ?: first.label,
             )
             .apply()
     }

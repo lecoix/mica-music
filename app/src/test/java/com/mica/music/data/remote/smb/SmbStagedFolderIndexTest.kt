@@ -144,7 +144,7 @@ class SmbStagedFolderIndexTest {
             )
             loader.start(f.source.id, "Album", false)
             withTimeout(10_000) {
-                loader.state.first { it.entriesReady && it.message.contains("（") }
+                loader.state.first { it.entriesReady && (it.message.contains("(") || it.message.contains("（")) }
                 checkpointCommitted.complete(Unit)
             }
             checkpointCommitted.await()

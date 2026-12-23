@@ -2,6 +2,7 @@ package com.mica.music.data
 
 import androidx.annotation.StringRes
 import com.mica.music.R
+import com.mica.music.util.MetadataSentinels
 import java.text.Collator
 import java.util.Locale
 
@@ -95,8 +96,11 @@ data class AlbumBrowseKey(
     }
 }
 
-private val UNKNOWN_ARTIST_TITLES = setOf("未知艺术家", "未知艺人")
-private const val UNKNOWN_ALBUM = "未知专辑"
+private val UNKNOWN_ARTIST_TITLES = setOf(
+    MetadataSentinels.PERSISTED_UNKNOWN_ARTIST_ALT,
+    MetadataSentinels.PERSISTED_UNKNOWN_ARTIST,
+)
+private const val UNKNOWN_ALBUM = MetadataSentinels.PERSISTED_UNKNOWN_ALBUM
 
 data class BrowseGroupPresentation(
     val groups: List<BrowseGroup>,
@@ -228,7 +232,7 @@ object LibraryBrowse {
             val releaseDate = ReleaseDates.earliestFullDate(list)
             BrowseGroup(
                 title = artist,
-                subtitle = "${list.size} 首",
+                subtitle = if (list.size == 1) "1 track" else "${list.size} tracks",
                 songCount = list.size,
                 artist = artist,
                 year = ReleaseDates.aggregateYear(list, releaseDate),
@@ -456,10 +460,10 @@ object LibraryBrowse {
             if (keyCompare != 0) keyCompare else collator.compare(a, b)
         }
         return when {
-            sorted.isEmpty() -> "未知艺术家"
+            sorted.isEmpty() -> MetadataSentinels.PERSISTED_UNKNOWN_ARTIST_ALT
             sorted.size == 1 -> sorted.first()
             sorted.size <= 4 -> sorted.joinToString(" / ")
-            else -> "${sorted.first()} 等 ${sorted.size} 位艺术家"
+            else -> "${sorted.first()} & ${sorted.size} artists"
         }
     }
 
@@ -561,7 +565,7 @@ object LibraryBrowse {
                 title = pathSegments.lastOrNull().orEmpty(),
                 subtitle = listOfNotNull(
                     parentLabel.takeIf { it.isNotBlank() },
-                    "${group.songCount} 首",
+                    if (group.songCount == 1) "1 track" else "${group.songCount} tracks",
                 ).joinToString(" · "),
                 songCount = group.songCount,
                 pathSegments = pathSegments,
@@ -577,7 +581,7 @@ object LibraryBrowse {
             val pathSegments = folderPath.folderSegments()
             FolderBrowseGroup(
                 title = pathSegments.lastOrNull().orEmpty(),
-                subtitle = "${songsAtPath.size} 首",
+                subtitle = if (songsAtPath.size == 1) "1 track" else "${songsAtPath.size} tracks",
                 songCount = songsAtPath.size,
                 pathSegments = pathSegments,
             )

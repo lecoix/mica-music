@@ -1243,6 +1243,7 @@ private fun ArtistGroupList(
     }
     val fastScrollLabels = presentation.fastScrollIndex?.labels
     val fastScrollSectionTargets = presentation.fastScrollIndex?.sectionTargets
+    val resources = LocalContext.current.resources
     BrowseGroupList(
         groups = groups,
         listState = listState,
@@ -1251,6 +1252,9 @@ private fun ArtistGroupList(
         onGridColumnsChange = onGridColumnsChange,
         motionEnabled = motionEnabled,
         onSelect = { group -> onSelect(group.title) },
+        rowSubtitle = { group ->
+            resources.getQuantityString(R.plurals.track_count_short, group.songCount, group.songCount)
+        },
         gridTitleMaxLines = 1,
         fastScrollLabels = fastScrollLabels,
         fastScrollSectionTargets = fastScrollSectionTargets,
@@ -1948,10 +1952,18 @@ private fun FolderContentList(
     val columns = songListColumnsFor(configuration.screenWidthDp, configuration.screenHeightDp)
     val landscapeWindow = columns > 1
     val gridState = rememberLazyGridState()
+    val resources = LocalContext.current.resources
     val groupRow: @Composable (FolderBrowseGroup) -> Unit = { group ->
+        val countText = resources.getQuantityString(R.plurals.track_count_short, group.songCount, group.songCount)
+        val parentPrefix = group.subtitle.substringBeforeLast(" · ", missingDelimiterValue = "")
+        val localizedSubtitle = if (parentPrefix.isNotEmpty() && group.subtitle.contains(" · ")) {
+            "$parentPrefix · $countText"
+        } else {
+            countText
+        }
         BrowseGroupRow(
             title = group.title,
-            subtitle = group.subtitle,
+            subtitle = localizedSubtitle,
             onClick = { onSelect(group) },
         )
     }

@@ -1,5 +1,7 @@
 package com.mica.music.data.remote
 
+import android.content.Context
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.data.SongSource
 import com.mica.music.data.TrackMetadata
@@ -29,10 +31,16 @@ internal fun RemoteTrackSummary.mergePlaybackMetadata(current: Song): Song {
 }
 
 /** Missing descriptions must not silently hide persistent playlist entries. */
-fun unavailableRemoteSong(mediaId: String): Song? = RemoteMediaIdCodec.decode(mediaId)?.let { ref ->
-    RemoteTrackSummary(ref, ref.opaqueTrackId.substringAfterLast('/').ifBlank { "远程歌曲" },
-        artist = "来源不可用或曲目信息未加载", fileName = ref.opaqueTrackId.substringAfterLast('/'))
-        .toPlaybackSong()
+fun unavailableRemoteSong(mediaId: String, context: Context? = null): Song? = RemoteMediaIdCodec.decode(mediaId)?.let { ref ->
+    val fallbackTitle = context?.getString(R.string.remote_track_fallback_title) ?: "Remote Track"
+    val fallbackArtist = context?.getString(R.string.remote_track_unavailable_artist)
+        ?: "Source unavailable or track info not loaded"
+    RemoteTrackSummary(
+        ref = ref,
+        title = ref.opaqueTrackId.substringAfterLast('/').ifBlank { fallbackTitle },
+        artist = fallbackArtist,
+        fileName = ref.opaqueTrackId.substringAfterLast('/'),
+    ).toPlaybackSong()
 }
 
 /**

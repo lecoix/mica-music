@@ -122,7 +122,7 @@ class SmbBrowserFlowTest {
         compose.waitUntil(10_000) { store.playlists.any { it.name == "New SMB playlist" && it.songIds.size == 2 } }
         offline = true
         compose.runOnIdle { refreshRequest.intValue++ }
-        waitText("读取失败，请检查网络后重试")
+        waitText(context.getString(R.string.smb_error_read_failed))
         compose.onNodeWithText("Track1.flac").assertExists()
         compose.onNodeWithText("Track2.flac").assertExists()
         assertEquals(2, store.playlistById(playlist.id)!!.songIds.size)

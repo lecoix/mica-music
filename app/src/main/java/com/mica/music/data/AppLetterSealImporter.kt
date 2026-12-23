@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.mica.music.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -22,7 +23,7 @@ object AppLetterSealImporter {
         val appContext = context.applicationContext
         val dir = File(appContext.filesDir, SEAL_DIR)
         if (!dir.exists() && !dir.mkdirs()) {
-            return ImportResult(null, "无法创建朱印图片目录")
+            return ImportResult(null, appContext.getString(R.string.import_seal_dir_failed))
         }
 
         val fileStamp = System.currentTimeMillis()
@@ -31,7 +32,7 @@ object AppLetterSealImporter {
 
         return try {
             val decoded = decodeScaledBitmap(appContext, uri)
-                ?: return ImportResult(null, "无法读取朱印图片")
+                ?: return ImportResult(null, appContext.getString(R.string.import_seal_read_failed))
             val square = centerCropSquare(decoded)
             val output = if (square.width > MAX_OUTPUT_SIDE_PX) {
                 Bitmap.createScaledBitmap(
@@ -54,7 +55,7 @@ object AppLetterSealImporter {
             output.recycle()
             if (!saved) {
                 tempFile.delete()
-                return ImportResult(null, "朱印图片无法保存")
+                return ImportResult(null, appContext.getString(R.string.import_seal_save_failed))
             }
 
             if (!tempFile.renameTo(finalFile)) {
@@ -65,10 +66,10 @@ object AppLetterSealImporter {
                 if (file != finalFile) file.delete()
             }
 
-            ImportResult(finalFile.absolutePath, "已设置自定义信笺朱印")
+            ImportResult(finalFile.absolutePath, appContext.getString(R.string.import_seal_success))
         } catch (_: Exception) {
             tempFile.delete()
-            ImportResult(null, "朱印图片无法加载")
+            ImportResult(null, appContext.getString(R.string.import_seal_load_failed))
         }
     }
 

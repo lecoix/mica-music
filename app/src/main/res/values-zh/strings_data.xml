@@ -200,4 +200,103 @@
     <plurals name="song_detail_listen_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
+
+    <!-- Batch 8: Importers -->
+    <string name="import_font_unsupported">仅支持 TTF / OTF 字体</string>
+    <string name="import_font_too_large">字体文件不能超过 100MB</string>
+    <string name="import_font_dir_failed">无法创建字体目录</string>
+    <string name="import_font_read_failed">无法读取字体文件</string>
+    <string name="import_font_success">已导入歌词字体</string>
+    <string name="import_font_load_failed">字体文件无法加载</string>
+    <string name="import_image_read_failed">无法读取图片文件</string>
+    <string name="import_badge_dir_failed">无法创建标志图片目录</string>
+    <string name="import_badge_save_failed">标志图片无法保存</string>
+    <string name="import_badge_success">已设置自定义 Hi-Res 标志</string>
+    <string name="import_badge_load_failed">标志图片无法加载</string>
+    <string name="import_seal_dir_failed">无法创建朱印图片目录</string>
+    <string name="import_seal_read_failed">无法读取朱印图片</string>
+    <string name="import_seal_save_failed">朱印图片无法保存</string>
+    <string name="import_seal_success">已设置自定义信笺朱印</string>
+    <string name="import_seal_load_failed">朱印图片无法加载</string>
+    <string name="import_playlist_cover_dir_failed">无法创建歌单封面目录</string>
+    <string name="import_playlist_cover_save_failed">歌单封面无法保存</string>
+    <string name="import_playlist_cover_success">已设置歌单封面</string>
+    <string name="import_playlist_cover_load_failed">歌单封面无法加载</string>
+
+    <!-- Batch 8: Playlist, Folders, Browse & Analyzer -->
+    <string name="playlist_error_empty_name">歌单名不能为空</string>
+    <string name="playlist_imported_default_name">导入歌单</string>
+    <string name="playlist_error_save_failed">歌单保存失败</string>
+    <string name="folder_default_name">文件夹</string>
+    <string name="folder_selected_fallback">已选文件夹</string>
+    <string name="folder_summary_two">%1$s、%2$s</string>
+    <string name="folder_summary_many">%1$s、%2$s 等 %3$d 个文件夹</string>
+    <plurals name="browse_song_count">
+        <item quantity="other">%1$d 首</item>
+    </plurals>
+    <string name="browse_artists_many">%1$s 等 %2$d 位艺术家</string>
+    <string name="quality_tier_other">其他</string>
+
+    <!-- Batch 8: Local Library Scan & Sync -->
+    <string name="scan_error_folder_unreadable_single">无法访问所选文件夹，请重新选择</string>
+    <string name="scan_error_folder_unreadable_named">无法访问文件夹「%1$s」，请重新授权或移除</string>
+    <string name="scan_error_saf_provider_reselect">曲库提供方暂不可用，请重新选择曲库文件夹</string>
+    <string name="scan_progress_reading_list">正在读取歌曲列表…</string>
+    <string name="scan_progress_analyzing">正在分析音质、封面与歌词 (%1$d/%2$d)</string>
+    <string name="scan_error_unknown">未知错误</string>
+    <string name="scan_error_folder_incomplete">目录扫描不完整，已保留原有曲库</string>
+    <string name="scan_error_device_incomplete">媒体库读取不完整，已保留原有曲库</string>
+    <string name="scan_error_incomplete_detail">%1$s（%2$s）</string>
+    <string name="scan_summary_no_new_device_tracks">扫描完成，未发现新歌曲；若新下载文件未出现，请在设置中改用「曲库文件夹」直扫</string>
+    <string name="scan_error_library_changed">曲库在扫描期间发生变化，请重试</string>
+    <string name="scan_sync_complete">扫描完成</string>
+    <string name="scan_sync_added">，新增 %1$d</string>
+    <string name="scan_sync_updated">，更新 %1$d</string>
+    <string name="scan_sync_removed">，移除 %1$d</string>
+    <string name="scan_sync_no_changes">，无变化</string>
+
+    <!-- Batch 8: Remote / SMB / WebDAV -->
+    <string name="remote_track_fallback_title">远程歌曲</string>
+    <string name="remote_track_unavailable_artist">来源不可用或曲目信息未加载</string>
+    <string name="remote_error_smb_endpoint_change">更换 SMB 地址请添加新连接，以保留旧歌单的来源身份</string>
+    <string name="remote_sync_phase_connecting">正在连接…</string>
+    <string name="remote_sync_stopped_partial">同步已停止，已入库的 %1$d 首歌曲保留；可稍后重新同步补齐信息</string>
+    <string name="remote_sync_stopped">同步已停止</string>
+    <string name="remote_sync_phase_library">正在同步曲库…</string>
+    <string name="remote_sync_complete">%1$s 同步完成，共 %2$d 首</string>
+    <string name="remote_sync_phase_scanning_dirs">正在扫描目录…</string>
+    <string name="remote_sync_phase_scanning_progress">正在扫描目录（已扫 %1$d 个，发现 %2$d 首）…</string>
+    <string name="remote_sync_phase_probing_start">已入库 %1$d 首，正在补齐歌曲信息（0/%2$d）…</string>
+    <string name="remote_sync_phase_imported">已入库 %1$d 首…</string>
+    <string name="remote_sync_phase_probing_progress">已入库 %1$d 首，正在补齐歌曲信息（%2$d/%3$d）…</string>
+    <string name="remote_sync_complete_dir_limit_incomplete">%1$s 已入库 %2$d 首（达到目录上限，且 %3$d 首信息未补齐；建议改填具体音乐子目录）</string>
+    <string name="remote_sync_complete_incomplete">%1$s 已入库 %2$d 首，%3$d 首信息未补齐；可稍后重新同步</string>
+    <string name="remote_sync_complete_dir_limit">%1$s 已同步 %2$d 首（达到扫描上限，建议将地址指向具体音乐子目录）</string>
+    <string name="remote_sync_interrupted">已入库 %1$d 首，补齐信息中断：%2$s</string>
+    <string name="remote_sync_failed">同步失败：%1$s</string>
+    <string name="smb_error_auth">登录失败，请检查账号或匿名访问权限</string>
+    <string name="smb_error_stale">连接配置已改变，请刷新</string>
+    <string name="smb_error_protocol">共享或目录不可用</string>
+    <string name="smb_error_read_failed">读取失败，请检查网络后重试</string>
+    <string name="smb_loader_unavailable">连接不可用，请检查后重试</string>
+    <string name="smb_loader_reading">正在读取目录…</string>
+    <string name="smb_loader_stale_refresh">连接已改变，请刷新目录重试</string>
+    <string name="smb_loader_added_probing">已加入 %1$d 首，正在补齐歌曲信息…</string>
+    <string name="smb_loader_added_probing_progress">已加入 %1$d 首，正在补齐歌曲信息（%2$d/%3$d）…</string>
+    <string name="smb_loader_incomplete">目录读取不完整，未修改曲库</string>
+    <string name="smb_loader_partial_failed">已加入 %1$d 首，%2$d 首信息未补齐；可刷新目录重试</string>
+    <string name="smb_loader_updated">歌曲信息已更新，共 %1$d 首</string>
+    <string name="smb_loader_stopped_partial">信息补齐已停止，已加入条目保留；可刷新目录重试</string>
+    <string name="smb_loader_stopped_read">目录读取已停止，请检查连接后重试</string>
+    <string name="smb_loader_cancelled">已停止；已加入条目保留，可刷新目录补齐信息</string>
+    <string name="webdav_error_dir_limit">WebDAV 目录数量超过上限（%1$d），请将连接地址指向具体音乐子目录</string>
+
+    <!-- Batch 8: Scanner & Metadata Probe -->
+    <string name="probe_error_open_audio">无法打开音频文件：%1$s</string>
+    <string name="metadata_probe_group_in_app">应用内</string>
+    <string name="metadata_probe_group_parser">解析器</string>
+    <string name="metadata_probe_id3_not_found">未找到 ID3 标签</string>
+    <string name="metadata_probe_group_raw_bytes">字节扫描(仅诊断)</string>
+    <string name="metadata_probe_note_key">说明</string>
+    <string name="metadata_probe_raw_bytes_note">仅在调试页展示原始字节命中，不参与 EmbeddedLyricsReader 歌词入库。</string>
 </resources>

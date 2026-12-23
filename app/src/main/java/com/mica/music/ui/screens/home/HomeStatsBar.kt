@@ -57,12 +57,16 @@ internal fun SongMultiSelectStatsRow(
             text = pluralStringResource(R.plurals.selected_track_count, selectedCount, selectedCount),
             style = MicaTheme.typography.monoSm,
             color = MicaTheme.colors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = stringResource(R.string.multi_select_all),
             style = MicaTheme.typography.bodyMd,
             color = if (canSelectSongs) MicaTheme.colors.accent else MicaTheme.colors.textTertiary,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .clickable(enabled = canSelectSongs, onClick = onSelectAll)
                 .padding(HifiSpacing.xs),
@@ -71,6 +75,8 @@ internal fun SongMultiSelectStatsRow(
             text = stringResource(R.string.multi_select_invert),
             style = MicaTheme.typography.bodyMd,
             color = if (canSelectSongs) MicaTheme.colors.accent else MicaTheme.colors.textTertiary,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .clickable(enabled = canSelectSongs, onClick = onInvertSelection)
                 .padding(HifiSpacing.xs),
@@ -79,6 +85,8 @@ internal fun SongMultiSelectStatsRow(
             text = stringResource(R.string.multi_select_clear),
             style = MicaTheme.typography.bodyMd,
             color = if (selectedCount > 0) MicaTheme.colors.accent else MicaTheme.colors.textTertiary,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .clickable(enabled = selectedCount > 0, onClick = onClearSelection)
                 .padding(HifiSpacing.xs),
@@ -86,6 +94,8 @@ internal fun SongMultiSelectStatsRow(
         Text(
             text = stringResource(R.string.home_action_add_to_playlist),
             style = MicaTheme.typography.bodyMd,
+            maxLines = 1,
+            softWrap = false,
             color = if (selectedCount > 0) {
                 MicaTheme.colors.accent
             } else {
@@ -180,6 +190,8 @@ internal fun LibraryStatsRow(
                     text = stringResource(R.string.action_multi_select),
                     style = MicaTheme.typography.bodyMd,
                     color = MicaTheme.colors.accent,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clickable(onClick = onMultiSelectClick)
                         .padding(HifiSpacing.xs),
@@ -190,6 +202,8 @@ internal fun LibraryStatsRow(
                     text = label,
                     style = MicaTheme.typography.bodyMd,
                     color = MicaTheme.colors.accent,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clickable(onClick = onPrimaryTextActionClick)
                         .padding(HifiSpacing.xs),
@@ -199,6 +213,8 @@ internal fun LibraryStatsRow(
                 Text(
                     text = label,
                     style = MicaTheme.typography.bodyMd,
+                    maxLines = 1,
+                    softWrap = false,
                     color = if (secondaryTextActionEnabled) {
                         MicaTheme.colors.accent
                     } else {

@@ -1,6 +1,7 @@
 package com.mica.music.data.library
 
 import android.os.SystemClock
+import com.mica.music.R
 import com.mica.music.data.CURRENT_LYRICS_PARSER_VERSION
 import com.mica.music.data.ScanSource
 import com.mica.music.data.SharedLyricsMemoryCache
@@ -144,7 +145,11 @@ internal class LibraryScanEngine(
             val result = block(
                 { done, total ->
                     if (userVisible && backing.isCurrentOperationToken(token)) {
-                        backing.scanProgressLabel = "正在分析音质、封面与歌词 ($done/$total)"
+                        backing.scanProgressLabel = backing.context.getString(
+                            R.string.scan_progress_analyzing,
+                            done,
+                            total,
+                        )
                     }
                 },
                 cachedSongs,
@@ -340,7 +345,8 @@ internal class LibraryScanEngine(
             if (!backing.isCurrentOperationToken(token)) return
             // Keep the previous complete snapshot; only user-visible operations surface the error.
             if (userVisible) {
-                backing.lastScanError = e.message?.takeIf { it.isNotBlank() } ?: "未知错误"
+                backing.lastScanError = e.message?.takeIf { it.isNotBlank() }
+                    ?: backing.context.getString(R.string.scan_error_unknown)
             }
             DiagnosticLog.event("LibraryScan", "performScan failed generation=$generation", e)
         } finally {
@@ -384,14 +390,18 @@ internal class LibraryScanEngine(
         report: DiscoveryReport,
     ): String {
         val base = when (source) {
-            ScanSource.FOLDER -> "目录扫描不完整，已保留原有曲库"
-            ScanSource.DEVICE -> "媒体库读取不完整，已保留原有曲库"
+            ScanSource.FOLDER -> backing.context.getString(R.string.scan_error_folder_incomplete)
+            ScanSource.DEVICE -> backing.context.getString(R.string.scan_error_device_incomplete)
         }
         val detail = report.partitions.values
             .filter { it.completeness != DiscoveryCompleteness.COMPLETE }
             .mapNotNull { it.detail.takeIf(String::isNotBlank) }
             .firstOrNull()
-        return if (detail != null) "$base（$detail）" else base
+        return if (detail != null) {
+            backing.context.getString(R.string.scan_error_incomplete_detail, base, detail)
+        } else {
+            base
+        }
     }
 
     private suspend fun publishSongs(
@@ -474,9 +484,9 @@ internal class LibraryScanEngine(
                             previousPublished.isNotEmpty() &&
                             token.cause == LibraryOperationCause.USER_RESCAN
                         ) {
-                            "扫描完成，未发现新歌曲；若新下载文件未出现，请在设置中改用「曲库文件夹」直扫"
+                            backing.context.getString(R.string.scan_summary_no_new_device_tracks)
                         } else {
-                            committed.toSummary()
+                            committed.toSummary(backing.context)
                         }
                         MusicLibraryBacking.UserScanPublicationMetadata(
                             scanAtMs = scanAtMs,
@@ -516,7 +526,9 @@ internal class LibraryScanEngine(
             "LibraryScan",
             "publishSongs rebase-exhausted generation=$generation attempts=$MAX_PUBLICATION_REBASE_ATTEMPTS",
         )
-        if (backing.isCurrentOperationToken(token)) error("曲库在扫描期间发生变化，请重试")
+        if (backing.isCurrentOperationToken(token)) {
+            error(backing.context.getString(R.string.scan_error_library_changed))
+        }
         return null
     }
 

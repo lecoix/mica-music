@@ -14,6 +14,7 @@ import com.mica.music.data.scanner.AudioMetadataProbe
 import com.mica.music.data.scanner.AudioMetadataProbeArtifactPolicy
 import com.mica.music.data.scanner.CoverColorExtractor
 import com.mica.music.data.scanner.TrackDraft
+import com.mica.music.util.MetadataSentinels
 import java.security.MessageDigest
 
 internal data class ExternalAudioOpenRequest(
@@ -152,8 +153,8 @@ internal object ExternalAudioSongResolver {
         val draft = TrackDraft(
             mediaStoreId = externalMediaStoreId(request.uri) ?: 0L,
             title = existing?.title ?: displayName.substringBeforeLast('.', displayName),
-            artist = existing?.artist ?: "未知艺术家",
-            album = existing?.album ?: "未知专辑",
+            artist = existing?.artist ?: MetadataSentinels.PERSISTED_UNKNOWN_ARTIST_ALT,
+            album = existing?.album ?: MetadataSentinels.PERSISTED_UNKNOWN_ALBUM,
             albumId = 0L,
             durationSec = existing?.durationSec ?: 0,
             mimeType = sourceMime,

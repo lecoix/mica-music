@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mica.music.data.LibraryScanner
+import com.mica.music.R
 import com.mica.music.data.LibraryStore
 import com.mica.music.data.LoudnessAnalysis
 import com.mica.music.data.ScanEnvironment
@@ -152,7 +153,7 @@ internal class MusicLibraryBacking(
         }
 
     var libraryFolderLabel: String?
-        get() = com.mica.music.data.LibraryFolderSet.formatLabel(libraryFolders)
+        get() = com.mica.music.data.LibraryFolderSet.formatLabel(libraryFolders, context)
             ?: legacyFolderLabelHint
         set(value) {
             val clean = value?.trim()?.takeIf(String::isNotEmpty)
@@ -320,7 +321,10 @@ internal class MusicLibraryBacking(
         lastLibraryChangeSet = changeSet
     }
 
-    fun beginScanProgress(userVisible: Boolean, initialLabel: String = "正在读取歌曲列表…") {
+    fun beginScanProgress(
+        userVisible: Boolean,
+        initialLabel: String = context.getString(R.string.scan_progress_reading_list),
+    ) {
         isScanning = true
         isUserVisibleScanning = userVisible
         if (userVisible) {

@@ -549,7 +549,7 @@ class RemoteSourceManagerTest {
 
         assertEquals(1, searchPasses)
         assertFalse(manager.syncStatuses.value[source.id]?.active == true)
-        assertEquals("同步已停止", manager.syncStatuses.value[source.id]?.lastMessage)
+        assertEquals("Sync stopped", manager.syncStatuses.value[source.id]?.lastMessage)
     }
 
     @Test

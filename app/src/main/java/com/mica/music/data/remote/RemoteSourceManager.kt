@@ -1,5 +1,8 @@
 package com.mica.music.data.remote
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.mica.music.R
 import com.mica.music.data.SharedLyricsMemoryCache
 import com.mica.music.data.remote.emby.EmbySourceSync
 import com.mica.music.data.remote.emby.EmbyCatalogClient
@@ -71,7 +74,11 @@ internal class RemoteSourceManager internal constructor(
     private val fileMetadataProbe: RemoteTrackMetadataProbe? = null,
     private val automaticSyncRequest: () -> Unit = {},
     private val processScope: CoroutineScope? = null,
+    private val context: Context? = null,
 ) {
+    private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        context?.getString(id, *args) ?: fallback
+
     private class SourceSyncCancelledException(cause: Throwable? = null) :
         CancellationException("Remote source sync cancelled by source lifecycle change") {
         init {
@@ -101,6 +108,7 @@ internal class RemoteSourceManager internal constructor(
         fileMetadataProbe: RemoteTrackMetadataProbe? = null,
         automaticSyncRequest: () -> Unit = {},
         processScope: CoroutineScope? = null,
+        context: Context? = null,
     ) : this(
         catalogRepository = catalogRepository,
         credentialStore = credentialStore,
@@ -108,6 +116,7 @@ internal class RemoteSourceManager internal constructor(
         fileMetadataProbe = fileMetadataProbe,
         automaticSyncRequest = automaticSyncRequest,
         processScope = processScope,
+        context = context,
     )
 
     suspend fun statuses(): List<RemoteSourceStatus> = withContext(Dispatchers.IO) {
@@ -251,7 +260,12 @@ internal class RemoteSourceManager internal constructor(
     ): RemoteSourceInstance {
         val expected = requireSnapshot(sourceInstanceId)
         val current = expected.instance
-        require(current.type != RemoteSourceType.SMB || normalizeEndpoint(current.type, endpoint) == current.endpoint) { "更换 SMB 地址请添加新连接，以保留旧歌单的来源身份" }
+        require(current.type != RemoteSourceType.SMB || normalizeEndpoint(current.type, endpoint) == current.endpoint) {
+            str(
+                R.string.remote_error_smb_endpoint_change,
+                "To change an SMB address, add a new connection so existing playlist references stay intact.",
+            )
+        }
         val updated = current.copy(
             displayName = normalizeDisplayName(displayName),
             endpoint = normalizeEndpoint(current.type, endpoint),
@@ -352,7 +366,7 @@ internal class RemoteSourceManager internal constructor(
                     sourceInstanceId = sourceInstanceId,
                     displayName = source.displayName,
                     active = true,
-                    phase = "正在连接…",
+                    phase = str(R.string.remote_sync_phase_connecting, "Connecting…"),
                 )
             )
             job
@@ -377,9 +391,13 @@ internal class RemoteSourceManager internal constructor(
                 if (previous != null) {
                     val resolvedMessage = message ?: if (previous.active) {
                         if (previous.entriesPublished) {
-                            "同步已停止，已入库的 ${previous.discoveredTracks} 首歌曲保留；可稍后重新同步补齐信息"
+                            str(
+                                R.string.remote_sync_stopped_partial,
+                                "Sync stopped. ${previous.discoveredTracks} imported tracks kept; sync again later to finish metadata.",
+                                previous.discoveredTracks,
+                            )
                         } else {
-                            "同步已停止"
+                            str(R.string.remote_sync_stopped, "Sync stopped")
                         }
                     } else {
                         previous.lastMessage
@@ -500,7 +518,7 @@ internal class RemoteSourceManager internal constructor(
     ): NavidromeSyncResult {
         val source = requireNavidromeSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
-        return runTrackedSync(source, initialPhase = "正在同步曲库…") { _ ->
+        return runTrackedSync(source, initialPhase = str(R.string.remote_sync_phase_library, "Syncing library…")) { _ ->
             val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
             val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
             val result = NavidromeSourceSync(
@@ -513,7 +531,12 @@ internal class RemoteSourceManager internal constructor(
             if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
                 invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
             }
-            result to "${source.displayName} 同步完成，共 ${result.trackCount} 首"
+            result to str(
+                R.string.remote_sync_complete,
+                "${source.displayName} sync complete (${result.trackCount} tracks)",
+                source.displayName,
+                result.trackCount,
+            )
         }
     }
 
@@ -532,7 +555,7 @@ internal class RemoteSourceManager internal constructor(
     ): EmbySyncResult {
         val source = requireSource(sourceInstanceId)
         require(source.type == RemoteSourceType.EMBY && source.enabled) { "Emby source is unavailable" }
-        return runTrackedSync(source, initialPhase = "正在同步曲库…") { _ ->
+        return runTrackedSync(source, initialPhase = str(R.string.remote_sync_phase_library, "Syncing library…")) { _ ->
             val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
             val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
             val result = EmbySourceSync(catalogRepository, credentialStore)
@@ -541,7 +564,12 @@ internal class RemoteSourceManager internal constructor(
             if (bumpRevisionWhenUnchanged || beforeRevision != afterRevision) {
                 invalidateSourceLyrics(sourceInstanceId, previousMediaIds)
             }
-            result to "${source.displayName} 同步完成，共 ${result.trackCount} 首"
+            result to str(
+                R.string.remote_sync_complete,
+                "${source.displayName} sync complete (${result.trackCount} tracks)",
+                source.displayName,
+                result.trackCount,
+            )
         }
     }
 
@@ -560,7 +588,7 @@ internal class RemoteSourceManager internal constructor(
     ): WebDavSyncResult {
         val source = requireWebDavSource(sourceInstanceId)
         require(source.enabled) { "Remote source is disabled" }
-        return runTrackedSync(source, initialPhase = "正在扫描目录…") { runId ->
+        return runTrackedSync(source, initialPhase = str(R.string.remote_sync_phase_scanning_dirs, "Scanning folders…")) { runId ->
             val beforeRevision = catalogRepository.sourceStatus(sourceInstanceId)?.catalogRevision
             val previousMediaIds = catalogRepository.mediaIdsForSource(sourceInstanceId)
             val result = WebDavSourceSync(
@@ -571,22 +599,42 @@ internal class RemoteSourceManager internal constructor(
                 updateTrackedSync(sourceInstanceId, runId) { current ->
                     when (progress) {
                         is WebDavSyncProgress.Discovering -> current.copy(
-                            phase = "正在扫描目录（已扫 ${progress.visitedDirectories} 个，发现 ${progress.discoveredTracks} 首）…",
+                            phase = str(
+                                R.string.remote_sync_phase_scanning_progress,
+                                "Scanning folders (${progress.visitedDirectories} visited, ${progress.discoveredTracks} tracks found)…",
+                                progress.visitedDirectories,
+                                progress.discoveredTracks,
+                            ),
                             discoveredTracks = progress.discoveredTracks,
                         )
                         is WebDavSyncProgress.EntriesPublished -> current.copy(
                             entriesPublished = true,
                             discoveredTracks = progress.trackCount,
                             phase = if (progress.probeTotal > 0) {
-                                "已入库 ${progress.trackCount} 首，正在补齐歌曲信息（0/${progress.probeTotal}）…"
+                                str(
+                                    R.string.remote_sync_phase_probing_start,
+                                    "${progress.trackCount} tracks imported, fetching metadata (0/${progress.probeTotal})…",
+                                    progress.trackCount,
+                                    progress.probeTotal,
+                                )
                             } else {
-                                "已入库 ${progress.trackCount} 首…"
+                                str(
+                                    R.string.remote_sync_phase_imported,
+                                    "${progress.trackCount} tracks imported…",
+                                    progress.trackCount,
+                                )
                             },
                         )
                         is WebDavSyncProgress.EnrichingMetadata -> current.copy(
                             entriesPublished = true,
                             discoveredTracks = progress.trackCount,
-                            phase = "已入库 ${progress.trackCount} 首，正在补齐歌曲信息（${progress.probedCount}/${progress.probeTotal}）…",
+                            phase = str(
+                                R.string.remote_sync_phase_probing_progress,
+                                "${progress.trackCount} tracks imported, fetching metadata (${progress.probedCount}/${progress.probeTotal})…",
+                                progress.trackCount,
+                                progress.probedCount,
+                                progress.probeTotal,
+                            ),
                         )
                     }
                 }
@@ -598,13 +646,35 @@ internal class RemoteSourceManager internal constructor(
             val incompleteMetadata = result.metadataFailedCount + result.metadataSkippedCount
             val message = when {
                 incompleteMetadata > 0 && result.truncated ->
-                    "${source.displayName} 已入库 ${result.trackCount} 首（达到目录上限，且 $incompleteMetadata 首信息未补齐；建议改填具体音乐子目录）"
+                    str(
+                        R.string.remote_sync_complete_dir_limit_incomplete,
+                        "${source.displayName} imported ${result.trackCount} tracks (folder limit reached, $incompleteMetadata missing metadata; point URL to a specific music subfolder)",
+                        source.displayName,
+                        result.trackCount,
+                        incompleteMetadata,
+                    )
                 incompleteMetadata > 0 ->
-                    "${source.displayName} 已入库 ${result.trackCount} 首，$incompleteMetadata 首信息未补齐；可稍后重新同步"
+                    str(
+                        R.string.remote_sync_complete_incomplete,
+                        "${source.displayName} imported ${result.trackCount} tracks ($incompleteMetadata missing metadata; sync again later)",
+                        source.displayName,
+                        result.trackCount,
+                        incompleteMetadata,
+                    )
                 result.truncated ->
-                    "${source.displayName} 已同步 ${result.trackCount} 首（达到扫描上限，建议将地址指向具体音乐子目录）"
+                    str(
+                        R.string.remote_sync_complete_dir_limit,
+                        "${source.displayName} synced ${result.trackCount} tracks (scan limit reached; point URL to a specific music subfolder)",
+                        source.displayName,
+                        result.trackCount,
+                    )
                 else ->
-                    "${source.displayName} 同步完成，共 ${result.trackCount} 首"
+                    str(
+                        R.string.remote_sync_complete,
+                        "${source.displayName} sync complete (${result.trackCount} tracks)",
+                        source.displayName,
+                        result.trackCount,
+                    )
             }
             result to message
         }
@@ -684,16 +754,25 @@ internal class RemoteSourceManager internal constructor(
                         val prev = mutableSyncStatuses.value[source.id]
                         val message = if (failure is CancellationException) {
                             if (prev?.entriesPublished == true) {
-                                "同步已停止，已入库的 ${prev.discoveredTracks} 首歌曲保留；可稍后重新同步补齐信息"
+                                str(
+                                    R.string.remote_sync_stopped_partial,
+                                    "Sync stopped. ${prev.discoveredTracks} imported tracks kept; sync again later to finish metadata.",
+                                    prev.discoveredTracks,
+                                )
                             } else {
-                                "同步已停止"
+                                str(R.string.remote_sync_stopped, "Sync stopped")
                             }
                         } else {
                             val detail = failure.message?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName
                             if (prev?.entriesPublished == true) {
-                                "已入库 ${prev.discoveredTracks} 首，补齐信息中断：$detail"
+                                str(
+                                    R.string.remote_sync_interrupted,
+                                    "${prev.discoveredTracks} tracks imported, metadata fetch interrupted: $detail",
+                                    prev.discoveredTracks,
+                                    detail,
+                                )
                             } else {
-                                "同步失败：$detail"
+                                str(R.string.remote_sync_failed, "Sync failed: $detail", detail)
                             }
                         }
                         mutableSyncStatuses.value = mutableSyncStatuses.value + (

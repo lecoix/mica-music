@@ -3,6 +3,7 @@ package com.mica.music.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.mica.music.R
 import com.mica.music.data.scanner.ExcludedScanDirectories
 
 /** Authorized SAF tree entry persisted for FOLDER library scans. */
@@ -87,11 +88,13 @@ internal object LibraryFolderSet {
         treeUri: String,
     ): List<LibraryFolderEntry> = normalize(existing.filterNot { it.treeUri == treeUri })
 
-    fun formatLabel(entries: List<LibraryFolderEntry>): String? = when (entries.size) {
+    fun formatLabel(entries: List<LibraryFolderEntry>, context: Context? = null): String? = when (entries.size) {
         0 -> null
         1 -> entries[0].label
-        2 -> "${entries[0].label}、${entries[1].label}"
-        else -> "${entries[0].label}、${entries[1].label} 等 ${entries.size} 个文件夹"
+        2 -> context?.getString(R.string.folder_summary_two, entries[0].label, entries[1].label)
+            ?: "${entries[0].label}, ${entries[1].label}"
+        else -> context?.getString(R.string.folder_summary_many, entries[0].label, entries[1].label, entries.size)
+            ?: "${entries[0].label}, ${entries[1].label} & ${entries.size} folders"
     }
 
     /**
@@ -116,7 +119,7 @@ internal object LibraryFolderSet {
         if (rawLabels.size <= 1) return List(rawLabels.size) { "" }
         val seenCounts = mutableMapOf<String, Int>()
         return rawLabels.map { raw ->
-            val base = raw.trim().trim('/').ifEmpty { "文件夹" }
+            val base = raw.trim().trim('/').ifEmpty { "Folder" }
             val count = (seenCounts[base] ?: 0) + 1
             seenCounts[base] = count
             if (count == 1) base else "$base ($count)"
@@ -130,7 +133,7 @@ internal object LibraryFolderSet {
         items.distinctBy { it.first }
             .sortedBy { it.first }
             .forEach { (key, raw) ->
-                val base = raw.trim().trim('/').ifEmpty { "文件夹" }
+                val base = raw.trim().trim('/').ifEmpty { "Folder" }
                 val count = (seenCounts[base] ?: 0) + 1
                 seenCounts[base] = count
                 prefixByKey[key] = if (count == 1) base else "$base ($count)"
@@ -301,6 +304,6 @@ internal object LibraryFolderSet {
             ?.substringAfterLast(':')
             ?.substringAfterLast('/')
             ?.takeIf(String::isNotBlank)
-            ?: "已选文件夹"
+            ?: "Selected Folder"
     }
 }

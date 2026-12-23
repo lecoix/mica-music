@@ -1,6 +1,7 @@
 package com.mica.music.playback
 
 import com.mica.music.data.PlaybackQueueMode
+import com.mica.music.R
 import com.mica.music.data.PlaybackSession
 import com.mica.music.data.PlaybackSongResolver
 import com.mica.music.data.SongSource
@@ -623,7 +624,8 @@ class PlayerControllerBoundaryTest {
         controller.playSong(0)
         shadowOf(Looper.getMainLooper()).idle()
 
-        val expected = "不支持 DFF/DSDIFF 格式，请使用 DSF"
+        val expected = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getString(R.string.playback_error_dff_unsupported)
         assertEquals(expected, controller.playbackSurfaceState.playbackError)
         assertEquals(expected, controller.userMessage?.text)
         listener.captured.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
@@ -2812,7 +2814,11 @@ class PlayerControllerBoundaryTest {
                 PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             ),
         )
-        assertEquals("无法读取音频文件", controller.playbackSurfaceState.playbackError)
+        assertEquals(
+            ApplicationProvider.getApplicationContext<android.content.Context>()
+                .getString(R.string.playback_error_io_read_inline),
+            controller.playbackSurfaceState.playbackError,
+        )
         assertNull(controller.userMessage)
 
         currentItem = firstItem

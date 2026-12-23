@@ -19,7 +19,9 @@ import com.mica.music.data.LyricsOrigin
 import com.mica.music.data.LyricsSlots
 import com.mica.music.data.LyricsProbeResult
 import com.mica.music.data.local.SongEntity
+import com.mica.music.R
 import com.mica.music.util.DiagnosticLog
+import com.mica.music.util.MetadataSentinels
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.jaudiotagger.audio.AudioFileIO
@@ -85,7 +87,7 @@ internal data class TagInfo(
 
 /** Null means no authoritative album read; empty means the file has no album tag. */
 internal fun resolveScannedAlbum(fileAlbum: String?, draftAlbum: String): String =
-    MetadataTextFix.normalize(fileAlbum ?: draftAlbum).ifBlank { "未知专辑" }
+    MetadataTextFix.normalize(fileAlbum ?: draftAlbum).ifBlank { MetadataSentinels.PERSISTED_UNKNOWN_ALBUM }
 
 internal fun mergeTagInfo(primary: TagInfo, fallback: TagInfo): TagInfo {
     val releaseDate = primary.releaseDate.ifBlank { fallback.releaseDate }
@@ -946,7 +948,7 @@ object AudioMetadataProbe {
             try {
                 context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                     retriever.setDataSource(pfd.fileDescriptor)
-                } ?: throw IllegalStateException("无法打开音频文件：$uri")
+                } ?: throw IllegalStateException(context.getString(R.string.probe_error_open_audio, uri.toString()))
             } catch (_: Exception) {
                 val tmp = java.io.File.createTempFile("wav_", ".wav", context.cacheDir)
                 try {
@@ -1232,13 +1234,13 @@ object AudioMetadataProbe {
      */
     internal fun isSafeForAlbumArtSharing(draft: TrackDraft): Boolean {
         val album = draft.album.trim()
-        if (album.isEmpty() || album == "未知专辑" || album.equals("<unknown>", ignoreCase = true)) {
+        if (album.isEmpty() || album == MetadataSentinels.PERSISTED_UNKNOWN_ALBUM || album.equals("<unknown>", ignoreCase = true)) {
             return false
         }
         val groupArtist = draft.albumArtist.trim().ifBlank { draft.artist.trim() }
         if (
             groupArtist.isEmpty() ||
-            groupArtist == "未知艺人" ||
+            groupArtist == MetadataSentinels.PERSISTED_UNKNOWN_ARTIST ||
             groupArtist.equals("<unknown>", ignoreCase = true)
         ) {
             return false
