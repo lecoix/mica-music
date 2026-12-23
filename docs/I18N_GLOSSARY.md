@@ -473,6 +473,26 @@
 | `settings_diag_spatial_audio` | 系统空间音频 | System Spatial Audio | Spatializer 与头部追踪诊断 |
 | `settings_diag_app_settings` | 系统权限与应用信息 | System Permissions & App Info | 跳转系统应用设置页 |
 
+## 批 7c：`SettingsSearchIndex` 双语搜索索引（`strings_settings.xml`）
+
+### 搜索专用标题、前置条件与关键词约定
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `settings_search_title_info_custom_text` | 信息行：自定义文字 | Info Bar: Custom Text | 搜索结果中区分信息行子项 |
+| `settings_search_title_cover_display` | 封面显示方式 | Cover Display Mode | 标准/相纸/黑胶等封面裁切模式 |
+| `settings_search_title_immersive_lower` | 沉浸模式（自动隐藏下半部分） | Immersive Mode (Auto-Hide Controls) | 播放页自动隐藏控制区 |
+| `settings_search_title_polaroid_lyrics` | 沉浸时标题显示歌词 | Show Lyrics in Title (Immersive) | 相纸主题专属走马灯歌词 |
+| `settings_search_title_notification_lyrics` | 通知栏歌词与车载蓝牙歌词 | Notification & Car Bluetooth Lyrics | 合并后的通知/蓝牙歌词入口 |
+| `settings_search_title_letter_custom_bg` | 信纸自定义图片背景 | Letter Custom Background Image | 信纸主题自定义底图 |
+| `settings_search_avail_wallpaper` | 请先选择自定义壁纸 | Select a custom wallpaper first | 壁纸模糊/遮罩前置条件 |
+| `settings_search_avail_notification` | 车载蓝牙兼容为实验功能，与通知栏歌词共用开关，受系统通知与 MediaSession 支持限制 | Car Bluetooth compatibility is experimental; shares the same toggle as Notification Lyrics and depends on system notification and MediaSession support | 通知/车机歌词可用性说明 |
+| `settings_search_avail_external_lyrics` | 需悬浮窗权限；桌面歌词与状态栏歌词互斥 | Requires overlay permission; Floating Lyrics and Status Bar Lyrics are mutually exclusive | 外部歌词前置条件 |
+| `settings_search_avail_classic_only` | 仅经典列表主题 | Classic List theme only | 经典歌词专属项提示 |
+| `settings_search_avail_sound_fx` | 默认关闭，仅共享 PCM 生效；非中性参数启用软件 DSP 并停用卸载，USB 独占不生效 | Off by default; Shared PCM only. Non-neutral settings enable software DSP and disable offload; bypassed by USB Exclusive | 音效实验室生效范围 |
+| `settings_search_avail_usb_exclusive` | 支持单台已连接 USB Audio 输出设备，点击进入音频与设备内专属子页 | Supports a single connected USB Audio output device; opens dedicated subpage under Audio & Devices | USB 独占子页说明 |
+| `settings_search_kw_*`（88 项） | 保留全部中文同义词与英文缩写（如 `EQ` / `DoP` / `SMB` / `WebDAV` / `Offload`） | 全量英文同义词与缩写（如 `floating lyrics` / `overlay` / `layout editor` / `reverb` / `car bluetooth` / `marquee` / `romaji`） | 按当前语言动态检索，纯 JVM 单测覆盖中英双语 |
+
+
 
 
 

@@ -123,9 +123,11 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun searchOpensInfoRowAndPreservesQueryAndSavedText() {
+        val customTextQuery = compose.activity.getString(R.string.settings_playback_info_custom_text)
+        val customTextResult = compose.activity.getString(R.string.settings_search_title_info_custom_text)
         settings.updatePlayerInfoVisibility(settings.playerInfoVisibility.copy(showCustomText = false))
         open()
-        search("自定义文字", "信息行：自定义文字")
+        search(customTextQuery, customTextResult)
         compose.onNodeWithTag("settings:playback.info-custom-text").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         compose.onNodeWithTag("settings:playback.info-custom-text").performClick()
@@ -136,8 +138,8 @@ class SettingsOrganizationFlowTest {
             assertEquals("Mica test", restored.customText)
         }
         back()
-        compose.onNode(hasSetTextAction()).assertTextEquals("自定义文字")
-        compose.onNodeWithText("信息行：自定义文字").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertTextEquals(customTextQuery)
+        compose.onNodeWithText(customTextResult).assertIsDisplayed()
     }
 
     @Test fun playbackInfoEntryOpensDetailsAndReturnsToParent() {
@@ -154,20 +156,22 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun lyriconSearchScrollsToActualToggleAndPersists() {
+        val lyriconLabel = compose.activity.getString(R.string.settings_lyrics_lyricon)
         settings.updateLyriconLyricsEnabled(false)
         open()
-        search("Lyricon", "词幕歌词")
+        search("Lyricon", lyriconLabel)
         compose.onNodeWithTag("settings:lyrics.lyricon").assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(AppUiSettings(compose.activity).lyriconLyricsEnabled) }
     }
 
     @Test fun unfilledOverlayColorTogglePersistsAcrossSurfacesAndRestoresFollowingFill() {
+        val externalLyricsLabel = compose.activity.getString(R.string.settings_detail_external_lyrics)
         val editUnfilledLabel = compose.activity.getString(R.string.settings_ext_lyrics_edit_unfilled)
         val customUnfilledLabel = compose.activity.getString(R.string.settings_ext_lyrics_custom_unfilled)
         val unfilledCurrentLabel = compose.activity.getString(R.string.settings_ext_lyrics_unfilled_current_desc, "#FFFF80B5", 42)
         settings.updateExternalLyricsMode(ExternalLyricsMode.DESKTOP)
         open()
-        search("未填充", "外部歌词")
+        search("unfilled", externalLyricsLabel)
         compose.onNodeWithText(editUnfilledLabel).assertDoesNotExist()
         compose.onNodeWithText(customUnfilledLabel).performScrollTo().performClick()
         compose.onNodeWithText(editUnfilledLabel).performScrollTo().assertIsDisplayed()
@@ -186,16 +190,18 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun missingWallpaperShowsPrerequisiteWithoutChangingPreferences() {
-        val tipText = compose.activity.getString(R.string.settings_search_unavailable_format, "壁纸模糊度", "请先选择自定义壁纸")
+        val blurLabel = compose.activity.getString(R.string.settings_wallpaper_blur_title)
+        val wallpaperPrerequisite = compose.activity.getString(R.string.settings_search_avail_wallpaper)
+        val tipText = compose.activity.getString(R.string.settings_search_unavailable_format, blurLabel, wallpaperPrerequisite)
         val customWallpaperLabel = compose.activity.getString(R.string.settings_wallpaper_custom_title)
         open()
-        search("壁纸模糊度", "壁纸模糊度")
+        search(blurLabel, blurLabel)
         compose.onNodeWithText(tipText, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("settings:appearance.wallpaper-blur").assertDoesNotExist()
         compose.onNodeWithText(customWallpaperLabel).assertIsDisplayed()
         compose.runOnIdle { assertNull(settings.customWallpaperPath) }
         back()
-        compose.onNode(hasSetTextAction()).assertTextEquals("壁纸模糊度")
+        compose.onNode(hasSetTextAction()).assertTextEquals(blurLabel)
     }
 
     @Test fun wallpaperPickerCallbackCropAndApplyPersistThroughNewEntry() {
@@ -244,21 +250,23 @@ class SettingsOrganizationFlowTest {
     }
 
     @Test fun hiddenThemeOptionDoesNotSwitchThemeAndBackReturnsToSearch() {
-        val mvUnavailablePrefix = compose.activity.getString(R.string.settings_search_unavailable_format, "音乐 MV", "")
+        val mvLabel = compose.activity.getString(R.string.settings_playback_music_video)
+        val mvUnavailablePrefix = compose.activity.getString(R.string.settings_search_unavailable_format, mvLabel, "")
         settings.updatePlayerCoverFlowMode(PlayerCoverFlowMode.PARTICLE_COVER)
         open()
-        search("音乐 MV", "音乐 MV")
+        search(mvLabel, mvLabel)
         compose.onNodeWithText(mvUnavailablePrefix, substring = true).assertIsDisplayed()
         compose.onNodeWithTag("settings:playback.music-video").assertDoesNotExist()
         compose.runOnIdle { assertEquals(PlayerCoverFlowMode.PARTICLE_COVER, settings.playerCoverFlowMode) }
         back()
-        compose.onNode(hasSetTextAction()).assertTextEquals("音乐 MV")
+        compose.onNode(hasSetTextAction()).assertTextEquals(mvLabel)
     }
 
     @Test fun infoSearchDestinationSurvivesStateRestorationAndSystemBack() {
+        val hiResLabel = compose.activity.getString(R.string.settings_playback_hires_badge)
         val restoration = StateRestorationTester(compose)
         open(restoration)
-        search("Hi-Res 标志", "Hi-Res 标志")
+        search(hiResLabel, hiResLabel)
         compose.onNodeWithTag("settings:playback.hires-badge").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("settings:playback.hires-badge").assertIsDisplayed()
@@ -267,14 +275,15 @@ class SettingsOrganizationFlowTest {
             RoborazziOptions(taskType = RoborazziTaskType.Record),
         )
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNode(hasSetTextAction()).assertTextEquals("Hi-Res 标志")
+        compose.onNode(hasSetTextAction()).assertTextEquals(hiResLabel)
     }
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-mdpi")
     fun landscapeSearchBringsInfoTargetIntoShortViewport() {
+        val hiResLabel = compose.activity.getString(R.string.settings_playback_hires_badge)
         open()
-        search("Hi-Res 标志", "Hi-Res 标志")
+        search(hiResLabel, hiResLabel)
         compose.onNodeWithTag("settings:playback.hires-badge").assertIsDisplayed()
         compose.onRoot().captureRoboImage(
             "build/reports/settings-organization/info-search-landscape.png",

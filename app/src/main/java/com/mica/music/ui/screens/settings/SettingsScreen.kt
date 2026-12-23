@@ -322,8 +322,9 @@ fun SettingsScreen(
                         SettingsTipRow(
                             stringResource(
                                 R.string.settings_search_unavailable_format,
-                                searchEntry.title,
-                                searchEntry.availability ?: stringResource(R.string.settings_search_unavailable_fallback),
+                                stringResource(searchEntry.titleRes),
+                                searchEntry.availabilityRes?.let { stringResource(it) }
+                                    ?: stringResource(R.string.settings_search_unavailable_fallback),
                             ),
                         )
                     }

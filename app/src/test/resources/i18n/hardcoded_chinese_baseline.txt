@@ -1,5 +1,5 @@
 # Auto-generated hardcoded Chinese literal baseline (path=count)
-# Total files: 32, Total literals: 619
+# Total files: 31, Total literals: 175
 com/mica/music/ExternalAudioOpen.kt=2
 com/mica/music/data/AppFontImporter.kt=7
 com/mica/music/data/AppHiResBadgeImporter.kt=5
@@ -30,5 +30,4 @@ com/mica/music/data/scanner/MediaStoreScanner.kt=5
 com/mica/music/data/scanner/MetadataProbe.kt=31
 com/mica/music/data/scanner/VideoCoverMatcher.kt=1
 com/mica/music/data/update/AppUpdate.kt=1
-com/mica/music/ui/screens/settings/SettingsSearchIndex.kt=444
 com/mica/music/util/AudioEnvironmentDiagnostics.kt=3

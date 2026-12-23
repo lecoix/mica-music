@@ -3,7 +3,9 @@ package com.mica.music.ui.screens.settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mica.music.R
 import com.mica.music.ui.components.SettingsNavigationRow
@@ -37,14 +39,17 @@ internal fun SettingsCategoryList(
             onClick = onOpenUsageTutorial,
         )
     } else {
-        val results = SettingsSearchIndex.searchFromSettingsRoot(query)
+        val context = LocalContext.current
+        val results = remember(query, context) {
+            SettingsSearchIndex.searchFromSettingsRoot(query, context::getString)
+        }
         if (results.isEmpty()) {
             SettingsTipRow(stringResource(R.string.settings_search_no_results, query))
         } else {
             SettingsSectionTitle(stringResource(R.string.settings_section_search_results))
             results.forEach { entry ->
                 SettingsNavigationRow(
-                    title = entry.title,
+                    title = stringResource(entry.titleRes),
                     subtitle = entry.searchSubtitle(),
                     onClick = {
                         if (onOpenSearchEntry != null) onOpenSearchEntry(entry)
@@ -62,7 +67,7 @@ private fun SettingsIndexEntry.searchSubtitle(): String = buildList {
     target.sectionId?.let { sectionId ->
         if (sectionId != SettingsIndexSections.APPEARANCE) add(sectionId.toSearchLabel())
     }
-    availability?.let(::add)
+    availabilityRes?.let { add(stringResource(it)) }
     if (isExperimental) add(stringResource(R.string.settings_badge_experimental))
     if (target.surface == SettingsIndexSurface.EQUALIZER && isEmpty()) add(stringResource(R.string.settings_badge_drawer_entry))
 }.joinToString(" · ")
