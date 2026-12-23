@@ -33,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.data.Song
 import com.mica.music.data.SongDetails
@@ -82,12 +84,12 @@ fun SongDetailScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
             Text(
-                text = "歌曲详情",
+                text = stringResource(R.string.song_detail_screen_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -104,14 +106,17 @@ fun SongDetailScreen(
                                 onSuccess = { analysis ->
                                     Toast.makeText(
                                         context,
-                                        "响度分析完成 · %.1f LUFS".format(analysis.integratedLufs),
+                                        context.getString(R.string.song_detail_loudness_done, analysis.integratedLufs),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 },
                                 onFailure = { error ->
                                     Toast.makeText(
                                         context,
-                                        "响度分析失败：${error.message ?: "未知错误"}",
+                                        context.getString(
+                                            R.string.song_detail_loudness_failed,
+                                            error.message ?: context.getString(R.string.song_detail_unknown_error),
+                                        ),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 },
@@ -123,7 +128,9 @@ fun SongDetailScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Analytics,
-                        contentDescription = if (analyzing) "正在分析响度" else "分析响度",
+                        contentDescription = stringResource(
+                            if (analyzing) R.string.song_detail_analyzing_loudness_cd else R.string.song_detail_analyze_loudness_cd,
+                        ),
                         tint = MicaTheme.colors.textPrimary,
                     )
                 }
@@ -134,7 +141,7 @@ fun SongDetailScreen(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Share,
-                    contentDescription = "分享",
+                    contentDescription = stringResource(R.string.song_menu_share),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
@@ -199,7 +206,7 @@ fun SongDetailScreen(
             shape = RectangleShape,
             title = {
                 Text(
-                    text = "正在扫描响度数据",
+                    text = stringResource(R.string.song_detail_scanning_loudness_title),
                     style = MicaTheme.typography.titleMd,
                     color = MicaTheme.colors.textPrimary,
                 )
@@ -215,7 +222,7 @@ fun SongDetailScreen(
                         strokeWidth = 2.dp,
                     )
                     Text(
-                        text = "正在读取整首音频并计算综合响度与采样峰值。完成后会自动保存分析结果。",
+                        text = stringResource(R.string.song_detail_scanning_loudness_desc),
                         style = MicaTheme.typography.bodyMd,
                         color = MicaTheme.colors.textSecondary,
                     )

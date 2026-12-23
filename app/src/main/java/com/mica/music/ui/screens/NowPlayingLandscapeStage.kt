@@ -29,10 +29,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mica.music.R
 import com.mica.music.data.CoverDisplayMode
 import com.mica.music.data.LyricsRenderState
 import com.mica.music.data.LyricsUiSettings
@@ -435,7 +437,7 @@ internal fun NowPlayingLandscapeStage(
                                         contentScale = if (configuration.screenWidthDp < 520) 0.68f else 0.84f,
                                         onClick = onOpenLyrics,
                                         onLongPress = onEnterLandscapeCoverFlowImmersive,
-                                        onLongPressLabel = "进入封面流沉浸模式",
+                                        onLongPressLabel = stringResource(R.string.cd_enter_cover_flow_immersive),
                                     )
                                 }
                             },

@@ -8,14 +8,19 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
 import com.mica.music.data.PlayerInfoVisibility
@@ -32,13 +37,14 @@ import com.mica.music.ui.theme.*
 internal fun TutorialPlayerMenu(time: Float) {
     val colors = MicaTheme.colors
     val playerColors = PlayerContentColors(colors.textPrimary, colors.textSecondary, colors.textTertiary)
-    val song = TutorialSongs[0]
+    val context = LocalContext.current
+    val song = remember(context) { tutorialSongs(context)[0] }
     val menu = tutorialStep(time, .30f, .42f)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(16.dp))
             SongCover(
-                albumArtUri = null, fallbackColor = colors.accent, contentDescription = "长按专辑封面",
+                albumArtUri = null, fallbackColor = colors.accent, contentDescription = stringResource(R.string.tutorial_cd_long_press_cover),
                 modifier = Modifier.size(300.dp), publishHoldoverOnSuccess = false, allowPreviousImageUnderlay = false,
             )
             Spacer(Modifier.height(24.dp))
@@ -62,15 +68,15 @@ internal fun TutorialPlayerMenu(time: Float) {
                 // Same order, labels, icons and item renderer as SongActionMenuSheet on the player.
                 SongMenuHeader(song, {}, {})
                 HorizontalDivider(color = colors.divider, thickness = HifiSize.dividerHairline)
-                SongMenuItem(Icons.Outlined.PlaylistAdd, "添加到歌单", {})
-                SongMenuItem(Icons.Outlined.SkipNext, "下一首播放", {})
-                SongMenuItem(Icons.Outlined.Bedtime, "睡眠定时", {})
-                SongMenuItem(Icons.Outlined.Speed, "速度 / 音高", {})
-                SongMenuItem(Icons.Outlined.Tune, "歌词偏移", {})
-                SongMenuItem(Icons.Outlined.Share, "分享", {})
-                SongMenuItem(Icons.Outlined.Edit, "使用Lyrico编辑音乐标签", {})
-                SongMenuItem(Icons.Outlined.Info, "歌曲信息", {})
-                SongMenuItem(Icons.Outlined.Delete, "删除音乐", {}, tint = colors.like)
+                SongMenuItem(Icons.Outlined.PlaylistAdd, stringResource(R.string.song_menu_add_to_playlist), {})
+                SongMenuItem(Icons.Outlined.SkipNext, stringResource(R.string.song_menu_play_next), {})
+                SongMenuItem(Icons.Outlined.Bedtime, stringResource(R.string.tutorial_menu_sleep_timer), {})
+                SongMenuItem(Icons.Outlined.Speed, stringResource(R.string.tuning_title), {})
+                SongMenuItem(Icons.Outlined.Tune, stringResource(R.string.song_menu_lyrics_offset), {})
+                SongMenuItem(Icons.Outlined.Share, stringResource(R.string.song_menu_share), {})
+                SongMenuItem(Icons.Outlined.Edit, stringResource(R.string.song_menu_edit_tags_lyrico), {})
+                SongMenuItem(Icons.Outlined.Info, stringResource(R.string.song_menu_track_info), {})
+                SongMenuItem(Icons.Outlined.Delete, stringResource(R.string.song_menu_delete_track), {}, tint = colors.like)
             }
         }
     }
@@ -80,6 +86,8 @@ internal fun TutorialPlayerMenu(time: Float) {
 @Composable
 internal fun TutorialSortScene(time: Float) {
     val colors = MicaTheme.colors
+    val context = LocalContext.current
+    val sampleSongs = remember(context) { tutorialSongs(context) }
     val custom = time >= .13f
     val locked = time >= .80f
     val firstMove = tutorialStep(time, .32f, .43f)
@@ -91,21 +99,29 @@ internal fun TutorialSortScene(time: Float) {
         else tutorialStep(time, .67f, .72f) * (1 - tutorialStep(time, .87f, .92f))
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            TutorialTopBar("歌曲")
+            TutorialTopBar(stringResource(R.string.drawer_item_songs))
             Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = HifiSpacing.lg), verticalAlignment = Alignment.CenterVertically) {
-                Text("4 首", style = MicaTheme.typography.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
-                Text(if (locked) "自定义·锁定" else if (custom) "自定义" else "标题 ↑", style = MicaTheme.typography.caption, color = colors.textSecondary)
+                Text(pluralStringResource(R.plurals.track_count_short, sampleSongs.size, sampleSongs.size), style = MicaTheme.typography.caption, color = colors.textSecondary, modifier = Modifier.weight(1f))
+                Text(
+                    when {
+                        locked -> stringResource(R.string.sort_field_locked, stringResource(SongSortField.CUSTOM.labelRes))
+                        custom -> stringResource(R.string.tutorial_sort_custom)
+                        else -> stringResource(R.string.tutorial_sort_title_asc)
+                    },
+                    style = MicaTheme.typography.caption,
+                    color = colors.textSecondary,
+                )
                 Spacer(Modifier.width(HifiSpacing.md))
-                Icon(Icons.Outlined.Sort, "排序", tint = colors.textSecondary, modifier = Modifier.size(HifiSize.iconMd))
+                Icon(Icons.Outlined.Sort, stringResource(R.string.cd_sort), tint = colors.textSecondary, modifier = Modifier.size(HifiSize.iconMd))
             }
             Layout(modifier = Modifier.fillMaxWidth().height(HifiSize.listRowHeight * 4), content = {
-                TutorialSongs.forEachIndexed { index, song ->
+                sampleSongs.forEachIndexed { index, song ->
                     val dragging = (index == 0 && time in .30f.. .46f) || (index == 3 && time in .49f.. .64f)
                     Row(Modifier.fillMaxWidth().testTag("sort-${song.id}").background(if (dragging) colors.surfaceCard else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
                         SongRow(song, isCurrent = index == 0, isPlaying = false, onClick = {}, modifier = Modifier.weight(1f))
                         if (custom && !locked) {
                             // Matches the live PlaylistSongListPanel drag-handle row.
-                            Icon(Icons.Outlined.DragHandle, "拖动排序", tint = if (dragging) colors.accent else colors.textTertiary,
+                            Icon(Icons.Outlined.DragHandle, stringResource(R.string.cd_drag_reorder), tint = if (dragging) colors.accent else colors.textTertiary,
                                 modifier = Modifier.padding(end = HifiSpacing.md).size(HifiSize.iconMd))
                         }
                     }
@@ -128,7 +144,7 @@ internal fun TutorialSortScene(time: Float) {
                     .background(if (colors.isDark) HifiPalette.MicaFogDarkEnd else HifiPalette.MicaFogStart).padding(HifiSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(HifiSpacing.md),
             ) {
-                Text("排序方式", style = MicaTheme.typography.caption, color = colors.textSecondary)
+                Text(stringResource(R.string.tutorial_sort_method), style = MicaTheme.typography.caption, color = colors.textSecondary)
                 SongSortChoices(if (custom) SongSortField.CUSTOM else SongSortField.TITLE, SortDirection.ASC, true, locked) { _, _ -> }
             }
         }

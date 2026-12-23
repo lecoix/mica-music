@@ -34,8 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.preferences.EqualizerPreferences
 import com.mica.music.data.EqSelection
 import com.mica.music.audiofx.eq.EqualizerSnapshot
@@ -108,7 +110,7 @@ fun EqualizerScreen(
 
             Spacer(Modifier.height(HifiSpacing.xl))
 
-            SettingsSectionTitle("预设")
+            SettingsSectionTitle(stringResource(R.string.eq_section_presets))
             EqPresetFlow(
                 snapshot = snapshot,
                 onSelect = { selection ->
@@ -134,7 +136,7 @@ fun EqualizerScreen(
 
             Spacer(Modifier.height(HifiSpacing.md))
 
-            SettingsSectionTitle("全局增益")
+            SettingsSectionTitle(stringResource(R.string.eq_section_global_gain))
             EqGlobalGainPanel(
                 snapshot = snapshot,
                 enabled = enabled,
@@ -177,12 +179,12 @@ private fun EqualizerTopBar(
         IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.action_back),
                 tint = MicaTheme.colors.textPrimary,
             )
         }
         Text(
-            text = "均衡器",
+            text = stringResource(R.string.drawer_item_equalizer),
             style = MicaTheme.typography.display,
             color = MicaTheme.colors.textPrimary,
             modifier = Modifier.weight(1f),
@@ -205,9 +207,9 @@ private fun EqualizerHeadline(snapshot: EqualizerSnapshot, enabled: Boolean) {
         )
         Text(
             text = listOf(
-                "${EqBandConstants.BAND_COUNT} 段",
+                stringResource(R.string.eq_band_count, EqBandConstants.BAND_COUNT),
                 "±${snapshot.levelMaxMillibels / 100} dB",
-                if (enabled) "实时生效" else "已旁路",
+                stringResource(if (enabled) R.string.eq_status_active else R.string.eq_status_bypassed),
             ).joinToString(" · "),
             style = MicaTheme.typography.monoMd,
             color = MicaTheme.colors.textTertiary,
@@ -240,7 +242,8 @@ private fun EqualizerCurvePanel(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = selectedBand?.let { formatEqFrequencyLabel(it.centerHz) } ?: "上下拖动调节频段",
+                text = selectedBand?.let { formatEqFrequencyLabel(it.centerHz) }
+                    ?: stringResource(R.string.eq_drag_hint),
                 style = if (selectedBand == null) {
                     MicaTheme.typography.caption
                 } else {
@@ -288,7 +291,7 @@ private fun EqPresetFlow(
             modifier = Modifier.fillMaxWidth(),
         ) {
             AccentTextChoice(
-                label = "当前编辑",
+                label = stringResource(R.string.eq_editing_draft),
                 selected = snapshot.selection == EqSelection.Draft,
                 onClick = { onSelect(EqSelection.Draft) },
             )
@@ -304,7 +307,7 @@ private fun EqPresetFlow(
 
         if (snapshot.presets.isEmpty()) {
             Text(
-                text = "播放开始后可读取系统预设",
+                text = stringResource(R.string.eq_system_presets_hint),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(
@@ -318,7 +321,7 @@ private fun EqPresetFlow(
         if (snapshot.savedProfiles.isNotEmpty()) {
             Spacer(Modifier.height(HifiSpacing.md))
             Text(
-                text = "我的配置",
+                text = stringResource(R.string.eq_my_presets),
                 style = MicaTheme.typography.monoSm,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(
@@ -358,11 +361,11 @@ private fun EqCommandStrip(
             .fillMaxWidth()
             .padding(horizontal = HifiSpacing.sm),
     ) {
-        EqCommand("保存为配置", onClick = onSave)
-        EqCommand("重置平直", onClick = onReset)
+        EqCommand(stringResource(R.string.eq_save_preset_action), onClick = onSave)
+        EqCommand(stringResource(R.string.eq_reset_flat_action), onClick = onReset)
         if (canDelete) {
             EqCommand(
-                label = "删除配置",
+                label = stringResource(R.string.eq_delete_preset_action),
                 onClick = onDelete,
                 color = MicaTheme.colors.like,
             )
@@ -398,7 +401,7 @@ private fun EqGlobalGainPanel(
             .padding(horizontal = HifiSpacing.lg),
     ) {
         EqualizerBandSlider(
-            freqLabel = "增益",
+            freqLabel = stringResource(R.string.eq_gain_label),
             levelMillibels = snapshot.globalGainMillibels,
             minMillibels = snapshot.globalGainMinMillibels,
             maxMillibels = snapshot.globalGainMaxMillibels,
@@ -406,7 +409,7 @@ private fun EqGlobalGainPanel(
             onLevelChange = onGainChanged,
         )
         Text(
-            text = "独立于预设保存；用于整体抬高或降低 EQ 输出，正增益会经过限幅保护。",
+            text = stringResource(R.string.eq_global_gain_desc),
             style = MicaTheme.typography.caption,
             color = MicaTheme.colors.textTertiary,
             modifier = Modifier.padding(top = HifiSpacing.xs),
@@ -414,10 +417,12 @@ private fun EqGlobalGainPanel(
     }
 }
 
+@Composable
 private fun selectionLabel(snapshot: EqualizerSnapshot): String = when (val sel = snapshot.selection) {
-    is EqSelection.System -> snapshot.presets.firstOrNull { it.index == sel.index }?.name ?: "系统预设 ${sel.index}"
-    EqSelection.Draft -> "当前编辑"
-    is EqSelection.Saved -> "自定义 · ${sel.name}"
+    is EqSelection.System -> snapshot.presets.firstOrNull { it.index == sel.index }?.name
+        ?: stringResource(R.string.eq_system_preset_fallback, sel.index)
+    EqSelection.Draft -> stringResource(R.string.eq_editing_draft)
+    is EqSelection.Saved -> stringResource(R.string.eq_custom_preset_label, sel.name)
 }
 
 private fun sameSelection(left: EqSelection, right: EqSelection): Boolean =
@@ -436,20 +441,20 @@ private fun SaveProfileDialog(
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("保存自定义配置") },
+        title = { Text(stringResource(R.string.eq_save_dialog_title)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 singleLine = true,
-                placeholder = { Text("例如：人声增强") },
+                placeholder = { Text(stringResource(R.string.eq_save_dialog_placeholder)) },
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }) { Text("保存") }
+            TextButton(onClick = { onConfirm(name) }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

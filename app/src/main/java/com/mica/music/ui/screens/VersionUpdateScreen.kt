@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.update.AppUpdateCoordinator
 import com.mica.music.data.update.AppUpdateRepository
 import com.mica.music.data.update.AppUpdateState
@@ -48,7 +50,7 @@ fun VersionUpdateScreen(
     val context = LocalContext.current
     val currentVersion = remember(context) {
         runCatching { currentAppVersion(context.packageManager, context.packageName) }
-            .getOrElse { AppVersion("未知", 0L) }
+            .getOrElse { AppVersion(context.getString(R.string.spatial_audio_unknown), 0L) }
     }
     val repository = remember { AppUpdateRepository() }
     val coordinator = remember(repository, currentVersion) {
@@ -77,12 +79,12 @@ fun VersionUpdateScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
             Text(
-                text = "版本与更新",
+                text = stringResource(R.string.version_update_title),
                 style = MicaTheme.typography.display,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -94,7 +96,7 @@ fun VersionUpdateScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = bottomContentClearance),
         ) {
-            SettingsSectionTitle("当前版本")
+            SettingsSectionTitle(stringResource(R.string.version_update_section_current))
             VersionTextRow(
                 title = currentVersion.name,
                 subtitle = "versionCode ${currentVersion.code}",
@@ -104,40 +106,40 @@ fun VersionUpdateScreen(
                 AppUpdateState.Idle,
                 AppUpdateState.Checking -> {
                     VersionTextRow(
-                        title = "正在检查更新…",
-                        subtitle = "请稍候",
+                        title = stringResource(R.string.version_update_checking_title),
+                        subtitle = stringResource(R.string.version_update_checking_subtitle),
                     )
                 }
 
                 is AppUpdateState.Failure -> {
                     VersionTextRow(
-                        title = "检查更新失败",
+                        title = stringResource(R.string.version_update_failed_title),
                         subtitle = state.message,
                     )
                 }
 
                 is AppUpdateState.Success -> {
                     val manifest = state.result.manifest
-                    SettingsSectionTitle("更新日志")
+                    SettingsSectionTitle(stringResource(R.string.version_update_section_changelog))
                     VersionTextRow(
                         title = "${manifest.versionName} · versionCode ${manifest.versionCode}",
-                        subtitle = manifest.changelog.ifBlank { "暂无更新日志" },
+                        subtitle = manifest.changelog.ifBlank { stringResource(R.string.version_update_no_changelog) },
                     )
 
                     if (state.result.hasUpdate) {
-                        SettingsSectionTitle("下载新版本")
+                        SettingsSectionTitle(stringResource(R.string.version_update_section_download))
                         DownloadLinkRow(
-                            title = "蓝奏云下载（密码：gn0e）",
+                            title = stringResource(R.string.version_update_lanzou),
                             url = manifest.domesticUrl,
                         )
                         DownloadLinkRow(
-                            title = "GitHub 下载",
+                            title = stringResource(R.string.version_update_github),
                             url = manifest.githubUrl,
                         )
                     } else {
                         VersionTextRow(
-                            title = "已是最新版本",
-                            subtitle = "当前没有可用更新",
+                            title = stringResource(R.string.version_update_up_to_date_title),
+                            subtitle = stringResource(R.string.version_update_up_to_date_subtitle),
                         )
                     }
                 }
@@ -150,7 +152,7 @@ fun VersionUpdateScreen(
                 modifier = Modifier.padding(horizontal = HifiSpacing.lg),
             ) {
                 Text(
-                    text = "重新检查",
+                    text = stringResource(R.string.version_update_recheck),
                     color = MicaTheme.colors.accent,
                 )
             }

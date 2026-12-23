@@ -30,10 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mica.music.BuildConfig
+import com.mica.music.R
 import com.mica.music.data.Song
 import com.mica.music.data.local.StorageDiagnostics
 import com.mica.music.data.scanner.AlbumArtCache
@@ -73,12 +75,12 @@ fun AboutScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
             Text(
-                text = "关于",
+                text = stringResource(R.string.drawer_item_about),
                 style = MicaTheme.typography.display,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -101,48 +103,48 @@ fun AboutScreen(
 
             AboutHero()
 
-            SettingsSectionTitle("版本")
+            SettingsSectionTitle(stringResource(R.string.about_section_version))
             AboutInfoRow(
                 title = "Mica Music",
                 subtitle = versionName,
                 onClick = onOpenVersionUpdate,
             )
-            AboutInfoRow(title = "平台", subtitle = "Android · arm64-v8a")
-            AboutInfoRow(title = "播放链路", subtitle = "Media3 ExoPlayer · libffmpegJNI · AudioTrack")
+            AboutInfoRow(title = stringResource(R.string.about_label_platform), subtitle = "Android · arm64-v8a")
+            AboutInfoRow(title = stringResource(R.string.about_label_playback_pipeline), subtitle = "Media3 ExoPlayer · libffmpegJNI · AudioTrack")
 
             Spacer(Modifier.height(HifiSpacing.lg))
 
-            SettingsSectionTitle("开源许可证")
+            SettingsSectionTitle(stringResource(R.string.about_section_licenses))
             AboutParagraph(
-                "本应用本体采用 Apache License 2.0，并使用以下主要开源组件",
+                stringResource(R.string.about_licenses_intro),
             )
             LicenseRow("Mica Music", "Apache License 2.0")
             LicenseRow("AndroidX Core / Activity / Lifecycle / Navigation / Room / WorkManager / Media / DocumentFile / Palette / Annotation", "Apache License 2.0")
             LicenseRow("Jetpack Compose / Material 3 / Material Icons", "Apache License 2.0")
-            LicenseRow("AndroidX Media3（含 OkHttp DataSource）", "Apache License 2.0")
-            LicenseRow("Media3 FFmpeg 扩展（Java / JNI 层）", "Apache License 2.0")
-            LicenseRow("FFmpeg（libffmpegJNI.so 内静态链接）", "LGPL 2.1+；当前仓库构建脚本未启用 GPL 或 nonfree 组件")
+            LicenseRow(stringResource(R.string.about_license_media3_name), "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_media3_ffmpeg_name), "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_ffmpeg_name), stringResource(R.string.about_license_ffmpeg_license))
             LicenseRow("Kotlin / Kotlinx Coroutines", "Apache License 2.0")
             LicenseRow("OkHttp", "Apache License 2.0")
-            LicenseRow("sardine-android（WebDAV）", "Apache License 2.0")
-            LicenseRow("okhttp-digest（WebDAV Digest）", "Apache License 2.0")
-            LicenseRow("smbj（SMB2 / SMB3；未启用 SMB1）", "Apache License 2.0")
-            LicenseRow("Bouncy Castle（smbj 运行时依赖）", "Bouncy Castle Licence（MIT 风格）")
+            LicenseRow("sardine-android (WebDAV)", "Apache License 2.0")
+            LicenseRow("okhttp-digest (WebDAV Digest)", "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_smbj_name), "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_bc_name), stringResource(R.string.about_license_bc_license))
             LicenseRow("Coil", "Apache License 2.0")
             LicenseRow("Guava", "Apache License 2.0")
             LicenseRow("Calvin Reorderable", "Apache License 2.0")
-            LicenseRow("BlurView（Dimezis）", "Apache License 2.0")
-            LicenseRow("Mica TagLib 封装（基于 Kyant0/taglib）", "Apache License 2.0")
-            LicenseRow("TagLib C++", "LGPL 2.1 或 MPL 1.1")
-            LicenseRow("utfcpp（TagLib submodule）", "Boost Software License 1.0")
-            LicenseRow("SylvaKru USB 独占传输", "Apache License 2.0")
-            LicenseRow("libusb（USB 独占 native transport）", "LGPL 2.1 或更高版本")
+            LicenseRow("BlurView (Dimezis)", "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_mica_taglib_name), "Apache License 2.0")
+            LicenseRow("TagLib C++", stringResource(R.string.about_license_taglib_license))
+            LicenseRow("utfcpp (TagLib submodule)", "Boost Software License 1.0")
+            LicenseRow(stringResource(R.string.about_license_sylvakru_name), "Apache License 2.0")
+            LicenseRow(stringResource(R.string.about_license_libusb_name), stringResource(R.string.about_license_libusb_license))
             LicenseRow("jAudiotagger", "LGPL 2.1")
-            LicenseRow("libebur128（R128 算法参考）", "MIT License")
-            LicenseRow("Schroeder/Freeverb 混响结构（算法参考）", "Public Domain")
-            LicenseRow("Woodworth 球形头 ITD/ILD（算法参考）", "声学公开模型")
+            LicenseRow(stringResource(R.string.about_license_ebur128_name), "MIT License")
+            LicenseRow(stringResource(R.string.about_license_freeverb_name), "Public Domain")
+            LicenseRow(stringResource(R.string.about_license_woodworth_name), stringResource(R.string.about_license_woodworth_license))
             AboutParagraph(
-                "完整开源声明维护在仓库 docs/OPEN_SOURCE_NOTICES.md",
+                stringResource(R.string.about_licenses_footer),
             )
 
             Spacer(Modifier.height(HifiSpacing.lg))
@@ -156,10 +158,13 @@ fun AboutScreen(
                 }
             }
 
-            SettingsSectionTitle("播放能力")
+            SettingsSectionTitle(stringResource(R.string.about_section_playback_capabilities))
             val report = playbackReport
             if (report == null) {
-                AboutInfoRow(title = "探测中", subtitle = "正在读取 Exo / FFmpeg 扩展能力…")
+                AboutInfoRow(
+                    title = stringResource(R.string.about_probing_title),
+                    subtitle = stringResource(R.string.about_probing_subtitle),
+                )
             } else {
                 report.lines.forEach { line ->
                     AboutCapabilityRow(title = line.title, detail = line.detail)
@@ -168,10 +173,12 @@ fun AboutScreen(
 
             Spacer(Modifier.height(HifiSpacing.lg))
 
-            SettingsSectionTitle("诊断")
+            SettingsSectionTitle(stringResource(R.string.about_section_diagnostics))
             AboutLinkRow(
-                title = if (checkingArtworkRecovery) "正在验证封面按需恢复…" else "验证封面按需恢复",
-                url = "淘汰一张缓存封面并立即从原音频恢复，只影响可重建缓存",
+                title = stringResource(
+                    if (checkingArtworkRecovery) R.string.about_artwork_recovery_checking else R.string.about_artwork_recovery_title,
+                ),
+                url = stringResource(R.string.about_artwork_recovery_desc),
                 onClick = {
                     if (!checkingArtworkRecovery) {
                         checkingArtworkRecovery = true
@@ -186,8 +193,8 @@ fun AboutScreen(
             artworkRecoveryReport?.let { report -> AboutParagraph(report) }
 
             AboutLinkRow(
-                title = "导出诊断日志",
-                url = "包含闪退、切歌阶段、掉帧和封面绘制耗时",
+                title = stringResource(R.string.about_export_diagnostics_title),
+                url = stringResource(R.string.about_export_diagnostics_desc),
                 onClick = {
                     coroutineScope.launch {
                         val health = AlbumArtCache.health(context, songs)
@@ -209,17 +216,15 @@ fun AboutScreen(
 
             Spacer(Modifier.height(HifiSpacing.lg))
 
-            SettingsSectionTitle("项目")
+            SettingsSectionTitle(stringResource(R.string.about_section_project))
             val uriHandler = LocalUriHandler.current
             AboutLinkRow(
-                title = "GitHub 仓库",
+                title = stringResource(R.string.about_github_repo),
                 url = "https://github.com/lecoix/mica-music",
                 onClick = { uriHandler.openUri("https://github.com/lecoix/mica-music") },
             )
             AboutParagraph(
-                "本播放器99.9%由AI制作、构建，" +
-                    "不保证完全能用，" +
-                        "也不保证出bug了能全修好" ,
+                stringResource(R.string.about_ai_disclaimer),
             )
 
             Spacer(Modifier.height(HifiSpacing.xxl + bottomContentClearance))
@@ -240,13 +245,13 @@ private fun AboutHero() {
             color = MicaTheme.colors.textPrimary,
         )
         Text(
-            text = "极简·直角·自定义",
+            text = stringResource(R.string.about_tagline),
             style = MicaTheme.typography.bodyMd,
             color = MicaTheme.colors.textSecondary,
             modifier = Modifier.padding(top = HifiSpacing.xxs),
         )
         Text(
-            text = "一款不专业的本地音乐播放器",
+            text = stringResource(R.string.about_subtitle),
             style = MicaTheme.typography.caption,
             color = MicaTheme.colors.textTertiary,
             modifier = Modifier.padding(top = HifiSpacing.sm),

@@ -25,9 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.HiResBadgeAppearance
 import com.mica.music.data.LabeledCount
 import com.mica.music.data.LibraryAnalysis
@@ -89,13 +91,13 @@ fun LibraryAnalysisContent(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "暂无曲库数据",
+                    text = stringResource(R.string.stats_no_library_data),
                     style = MicaTheme.typography.titleSm,
                     color = MicaTheme.colors.textPrimary,
                 )
                 Spacer(Modifier.height(HifiSpacing.sm))
                 Text(
-                    text = "请先在设置中扫描本地音乐",
+                    text = stringResource(R.string.analysis_scan_hint),
                     style = MicaTheme.typography.bodySm,
                     color = MicaTheme.colors.textTertiary,
                 )
@@ -119,13 +121,13 @@ fun LibraryAnalysisContent(
 
         AnalysisBreakdownBlock(
             tag = "FORMAT",
-            title = "容器格式",
+            title = stringResource(R.string.analysis_container_format),
             items = analysis.formatBreakdown,
             total = analysis.totalSongs,
         )
         AnalysisBreakdownBlock(
             tag = "QUALITY",
-            title = "音质分级",
+            title = stringResource(R.string.analysis_quality_tier),
             items = analysis.qualityTierBreakdown,
             total = analysis.totalSongs,
             fixedColorByLabel = if (MicaTheme.colors.isDark) {
@@ -153,15 +155,15 @@ private fun AnalysisOverviewPanel(
         ) {
             OverviewMetricCell(
                 value = formatSongCount(analysis.totalSongs),
-                unit = "首",
-                caption = "曲目",
+                unit = stringResource(R.string.analysis_unit_tracks),
+                caption = stringResource(R.string.analysis_caption_tracks),
                 modifier = Modifier.weight(1f),
             )
             AnalysisHairlineVertical()
             OverviewMetricCell(
                 value = formatSizeValue(analysis.totalSizeBytes, analysis.totalSizeMb),
                 unit = formatSizeUnit(analysis.totalSizeBytes, analysis.totalSizeMb),
-                caption = "曲库体积",
+                caption = stringResource(R.string.analysis_caption_library_size),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -181,12 +183,16 @@ private fun AnalysisOverviewPanel(
             AnalysisHairlineVertical()
             OverviewMetricCell(
                 value = formatSongCount(analysis.totalPlayCount),
-                unit = "次",
-                caption = "播放次数",
+                unit = stringResource(R.string.analysis_unit_plays),
+                caption = stringResource(R.string.analysis_caption_play_count),
                 subCaption = if (analysis.playedSongCount > 0) {
-                    "${formatSongCount(analysis.playedSongCount)} 首有记录 · ${formatListenMinutes(analysis.totalListenSeconds)}"
+                    stringResource(
+                        R.string.analysis_played_summary,
+                        formatSongCount(analysis.playedSongCount),
+                        formatListenMinutes(analysis.totalListenSeconds),
+                    )
                 } else {
-                    "暂无播放记录"
+                    stringResource(R.string.analysis_no_play_history)
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -262,7 +268,7 @@ private fun OverviewHiResCell(
                 color = MicaTheme.colors.textPrimary,
             )
             Text(
-                text = "首",
+                text = stringResource(R.string.analysis_unit_tracks),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(start = HifiSpacing.xxs, bottom = HifiSpacing.xxs),
@@ -521,8 +527,9 @@ private fun AnalysisHairlineVertical() {
 private fun formatSongCount(count: Int): String =
     String.format(Locale.getDefault(), "%,d", count)
 
+@Composable
 private fun formatListenMinutes(seconds: Long): String =
-    "${seconds.coerceAtLeast(0L) / 60L} 分钟"
+    stringResource(R.string.analysis_listen_minutes, seconds.coerceAtLeast(0L) / 60L)
 
 private fun formatCountPercent(count: Int, percent: Int): String =
     String.format(Locale.getDefault(), "%,d · %d%%", count, percent)

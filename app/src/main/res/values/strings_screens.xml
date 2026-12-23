@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About screen -->
+    <string name="about_section_version">Version</string>
+    <string name="about_label_platform">Platform</string>
+    <string name="about_label_playback_pipeline">Playback Pipeline</string>
+    <string name="about_section_licenses">Open Source Licenses</string>
+    <string name="about_licenses_intro">This app is licensed under Apache License 2.0 and uses the following major open-source components</string>
+    <string name="about_license_media3_name">AndroidX Media3 (incl. OkHttp DataSource)</string>
+    <string name="about_license_media3_ffmpeg_name">Media3 FFmpeg Extension (Java / JNI)</string>
+    <string name="about_license_ffmpeg_name">FFmpeg (statically linked in libffmpegJNI.so)</string>
+    <string name="about_license_ffmpeg_license">LGPL 2.1+; build scripts do not enable GPL or nonfree components</string>
+    <string name="about_license_smbj_name">smbj (SMB2 / SMB3; SMB1 disabled)</string>
+    <string name="about_license_bc_name">Bouncy Castle (smbj runtime dependency)</string>
+    <string name="about_license_bc_license">Bouncy Castle Licence (MIT-style)</string>
+    <string name="about_license_mica_taglib_name">Mica TagLib Wrapper (based on Kyant0/taglib)</string>
+    <string name="about_license_taglib_license">LGPL 2.1 or MPL 1.1</string>
+    <string name="about_license_sylvakru_name">SylvaKru Exclusive USB Transport</string>
+    <string name="about_license_libusb_name">libusb (exclusive USB native transport)</string>
+    <string name="about_license_libusb_license">LGPL 2.1 or later</string>
+    <string name="about_license_ebur128_name">libebur128 (R128 algorithm reference)</string>
+    <string name="about_license_freeverb_name">Schroeder/Freeverb Reverb (algorithm reference)</string>
+    <string name="about_license_woodworth_name">Woodworth Spherical-Head ITD/ILD (algorithm reference)</string>
+    <string name="about_license_woodworth_license">Public Acoustic Model</string>
+    <string name="about_licenses_footer">Full open-source notices are maintained in docs/OPEN_SOURCE_NOTICES.md</string>
+    <string name="about_section_playback_capabilities">Playback Capabilities</string>
+    <string name="about_probing_title">Probing</string>
+    <string name="about_probing_subtitle">Reading Exo / FFmpeg extension capabilities…</string>
+    <string name="about_section_diagnostics">Diagnostics</string>
+    <string name="about_artwork_recovery_checking">Verifying on-demand artwork recovery…</string>
+    <string name="about_artwork_recovery_title">Verify On-Demand Artwork Recovery</string>
+    <string name="about_artwork_recovery_desc">Evicts one cached cover and immediately restores it from the audio file; only affects rebuildable cache</string>
+    <string name="about_export_diagnostics_title">Export Diagnostic Log</string>
+    <string name="about_export_diagnostics_desc">Includes crashes, track-switch stages, frame drops, and cover draw timings</string>
+    <string name="about_section_project">Project</string>
+    <string name="about_github_repo">GitHub Repository</string>
+    <string name="about_ai_disclaimer">This player was made 99.9% with AI. No guarantee everything works perfectly, or that every bug can be fixed.</string>
+    <string name="about_tagline">Minimal · Sharp · Customizable</string>
+    <string name="about_subtitle">An unprofessional local music player</string>
+
+    <!-- Custom player lower panel -->
+    <string name="custom_player_restore">Restore</string>
+    <string name="custom_player_gesture_hint">Drag to move · Pinch to scale · Snaps near original center</string>
+    <string name="custom_player_hide_selected">Hide selected element</string>
+    <string name="custom_player_show_selected">Show selected element</string>
+    <string name="custom_player_cover_tap">Tap Cover</string>
+    <string name="custom_player_play_pause">Play/Pause</string>
+    <string name="custom_player_swipe_skip">Swipe to Skip</string>
+    <string name="custom_player_cover_shadow">Cover Shadow</string>
+    <string name="custom_player_shadow_intensity">Shadow Intensity</string>
+    <string name="custom_player_hidden_buttons">Hidden Buttons</string>
+    <string name="custom_player_auto_distribute">Auto Space</string>
+    <string name="custom_player_keep_slots">Keep Slots</string>
+    <string name="custom_player_subtitle_label">Subtitle</string>
+    <string name="custom_player_lyrics_lines_label">Visible Lines</string>
+    <string name="custom_player_one_line">1 line</string>
+    <string name="custom_player_three_lines">3 lines</string>
+    <string name="custom_player_time_label">Time</string>
+    <string name="custom_player_progress_thickness">Progress Bar Thickness</string>
+    <string name="custom_player_spectrum_height">Spectrum Height</string>
+
+    <!-- Equalizer screen -->
+    <string name="eq_section_presets">Presets</string>
+    <string name="eq_section_global_gain">Global Gain</string>
+    <string name="eq_band_count">%1$d-Band</string>
+    <string name="eq_status_active">Active</string>
+    <string name="eq_status_bypassed">Bypassed</string>
+    <string name="eq_drag_hint">Drag vertically to adjust band</string>
+    <string name="eq_editing_draft">Editing</string>
+    <string name="eq_system_presets_hint">System presets load once playback starts</string>
+    <string name="eq_my_presets">My Presets</string>
+    <string name="eq_save_preset_action">Save Preset</string>
+    <string name="eq_reset_flat_action">Reset Flat</string>
+    <string name="eq_delete_preset_action">Delete Preset</string>
+    <string name="eq_gain_label">Gain</string>
+    <string name="eq_global_gain_desc">Saved independently of presets; raises or lowers overall EQ output, with limiter protection on positive gain.</string>
+    <string name="eq_system_preset_fallback">System Preset %1$d</string>
+    <string name="eq_custom_preset_label">Custom · %1$s</string>
+    <string name="eq_save_dialog_title">Save Custom Preset</string>
+    <string name="eq_save_dialog_placeholder">e.g. Vocal Boost</string>
+
+    <!-- Letter lyrics & Now Playing -->
+    <string name="letter_lyrics_overview_cd">Letter lyrics overview</string>
+    <string name="letter_lyrics_pinch_cd">Letter lyrics, pinch to view written sheets</string>
+    <string name="letter_lyrics_back_to_current">Return to current sheet</string>
+    <string name="letter_lyrics_view_overview">View letter overview</string>
+    <string name="letter_lyrics_pinch_hint">Pinch to view written sheets</string>
+    <string name="letter_lyrics_sheet_number">Sheet %1$d</string>
+    <string name="lyrics_empty">No lyrics</string>
+    <string name="cd_enter_cover_flow_immersive">Enter Cover Flow immersive mode</string>
+    <string name="sleep_timer_set_extend_toast">Will finish current track and stop playback after %1$s</string>
+    <string name="sleep_timer_set_toast">Will stop playback after %1$s</string>
+    <string name="sleep_timer_off_toast">Sleep timer turned off</string>
+    <string name="sleep_timer_ended_toast">Sleep timer ended; playback paused</string>
+
+    <!-- Library analysis screen -->
+    <string name="analysis_scan_hint">Please scan local music in Settings first</string>
+    <string name="analysis_container_format">Container Format</string>
+    <string name="analysis_quality_tier">Quality Tier</string>
+    <string name="analysis_unit_tracks">tracks</string>
+    <string name="analysis_caption_tracks">Tracks</string>
+    <string name="analysis_caption_library_size">Library Size</string>
+    <string name="analysis_unit_plays">plays</string>
+    <string name="analysis_caption_play_count">Total Plays</string>
+    <string name="analysis_played_summary">%1$s tracks played · %2$s</string>
+    <string name="analysis_no_play_history">No playback history</string>
+    <string name="analysis_listen_minutes">%1$d min</string>
+
+    <!-- Metadata debug screen -->
+    <string name="metadata_debug_title">Metadata Debug</string>
+    <string name="metadata_debug_empty">No tracks yet. Please scan your library first.</string>
+    <string name="metadata_debug_load_failed">Failed to load: %1$s</string>
+    <string name="cd_refresh">Refresh</string>
+
+    <!-- Track detail screen -->
+    <string name="song_detail_screen_title">Track Details</string>
+    <string name="song_detail_loudness_done">Loudness analysis complete · %1$.1f LUFS</string>
+    <string name="song_detail_loudness_failed">Loudness analysis failed: %1$s</string>
+    <string name="song_detail_unknown_error">Unknown error</string>
+    <string name="song_detail_analyzing_loudness_cd">Analyzing loudness</string>
+    <string name="song_detail_analyze_loudness_cd">Analyze loudness</string>
+    <string name="song_detail_scanning_loudness_title">Scanning loudness data</string>
+    <string name="song_detail_scanning_loudness_desc">Reading the full track to calculate integrated loudness and sample peak. Results are saved automatically.</string>
+
+    <!-- Sound FX screen -->
+    <string name="sound_fx_title">Sound FX Lab</string>
+    <string name="sound_fx_status_active">Processing current playback in software · Hardware offload disabled</string>
+    <string name="sound_fx_status_neutral">Enabled with neutral settings; output remains bypassed</string>
+    <string name="sound_fx_status_off">Disabled. When enabled, only non-default parameters enter software processing</string>
+    <string name="sound_fx_section_stereo">Stereo</string>
+    <string name="sound_fx_stereo_width_title">Stereo Width</string>
+    <string name="sound_fx_stereo_width_desc" formatted="false">100% is original. Below 100% narrows the image; 0% is mono.</string>
+    <string name="sound_fx_section_tone">Tone</string>
+    <string name="sound_fx_bass_title">Bass</string>
+    <string name="sound_fx_bass_desc">100 Hz low shelf</string>
+    <string name="sound_fx_treble_title">Treble</string>
+    <string name="sound_fx_treble_desc">10 kHz high shelf</string>
+    <string name="sound_fx_section_reverb">Reverb</string>
+    <string name="sound_fx_room_size_title">Room Size</string>
+    <string name="sound_fx_room_size_desc">Larger values produce longer decay</string>
+    <string name="sound_fx_damping_title">High-Freq Damping</string>
+    <string name="sound_fx_damping_desc">Higher values make the tail warmer</string>
+    <string name="sound_fx_wet_mix_title">Wet Mix</string>
+    <string name="sound_fx_wet_mix_desc">0 disables reverb</string>
+    <string name="sound_fx_section_surround">360° Surround</string>
+    <string name="sound_fx_surround_intensity_title">Intensity</string>
+    <string name="sound_fx_surround_intensity_desc">0 disables surround. More noticeable on headphones; overrides stereo width when active.</string>
+    <string name="sound_fx_surround_speed_title">Rotation Speed</string>
+    <string name="sound_fx_surround_speed_desc">Orbits around head; 0 keeps fixed position</string>
+    <string name="sound_fx_reset_defaults">Reset Defaults</string>
+    <string name="sound_fx_footer_note">Applies only to Shared PCM. Exclusive USB output stays bypassed. Disabled by default so HiFi passthrough is unaffected.</string>
+
+    <!-- Spatial audio screen -->
+    <string name="spatial_audio_title">Spatial Audio</string>
+    <string name="spatial_audio_section_status">System Status</string>
+    <string name="spatial_audio_platform_api">Platform API</string>
+    <string name="spatial_audio_api_supported">Supported (Android 12L / API 32+)</string>
+    <string name="spatial_audio_api_unsupported">Unsupported (requires Android 12L / API 32+)</string>
+    <string name="spatial_audio_device_support">Device Support</string>
+    <string name="spatial_audio_output_available">Available on Current Output</string>
+    <string name="spatial_audio_system_enabled">Enabled in System</string>
+    <string name="spatial_audio_51_spatializable">5.1 PCM 48 kHz Spatializable</string>
+    <string name="spatial_audio_head_tracking">Head Tracking</string>
+    <string name="spatial_audio_section_notes">Notes</string>
+    <string name="spatial_audio_notes_body">This screen only reads Android Spatializer status and does not force spatial audio on. A positive 5.1 PCM probe does not guarantee stereo tracks will be spatialized.</string>
+    <string name="spatial_audio_yes">Yes</string>
+    <string name="spatial_audio_no">No</string>
+    <string name="spatial_audio_unknown">Unknown</string>
+    <string name="spatial_audio_available">Available</string>
+    <string name="spatial_audio_unavailable">Unavailable</string>
+
+    <!-- Version & updates screen -->
+    <string name="version_update_title">Version &amp; Updates</string>
+    <string name="version_update_section_current">Current Version</string>
+    <string name="version_update_checking_title">Checking for updates…</string>
+    <string name="version_update_checking_subtitle">Please wait</string>
+    <string name="version_update_failed_title">Update check failed</string>
+    <string name="version_update_section_changelog">Changelog</string>
+    <string name="version_update_no_changelog">No changelog available</string>
+    <string name="version_update_section_download">Download Update</string>
+    <string name="version_update_lanzou">Lanzou Cloud (Password: gn0e)</string>
+    <string name="version_update_github">GitHub Download</string>
+    <string name="version_update_up_to_date_title">You’re up to date</string>
+    <string name="version_update_up_to_date_subtitle">No updates available</string>
+    <string name="version_update_recheck">Check Again</string>
+
+    <!-- Usage tutorial -->
+    <string name="tutorial_header_brand">MICA / TIPS</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_prev">Previous</string>
+    <string name="tutorial_next">Next</string>
+    <string name="tutorial_get_started">Get Started</string>
+    <string name="tutorial_drawer_title">Swipe right for the drawer</string>
+    <string name="tutorial_drawer_instruction">Swipe right with one finger on the home screen to open the drawer.</string>
+    <string name="tutorial_drawer_detail">Swipe left to close. Return to the home screen first if you are inside a detail page.</string>
+    <string name="tutorial_drawer_result">Switch between tracks, albums, and folders effortlessly</string>
+    <string name="tutorial_zoom_title">Pinch to change view</string>
+    <string name="tutorial_zoom_instruction">Spread or pinch two fingers on the track list.</string>
+    <string name="tutorial_zoom_detail">Adjust track density to make covers stand out or keep the list compact.</string>
+    <string name="tutorial_zoom_result">Same library, different ways to browse</string>
+    <string name="tutorial_locate_title">Long-press to locate current track</string>
+    <string name="tutorial_locate_instruction">Long-press the mini player at the bottom.</string>
+    <string name="tutorial_locate_detail">If the current track is in your library, Mica jumps back to the list and scrolls to it. The active track stays highlighted.</string>
+    <string name="tutorial_locate_result">Current track located</string>
+    <string name="tutorial_menu_title">More actions inside the cover</string>
+    <string name="tutorial_menu_instruction">Long-press the album art on the Now Playing screen to open the menu.</string>
+    <string name="tutorial_menu_detail">Sleep timer, speed / pitch, and more live here. Shown below with the standard cover.</string>
+    <string name="tutorial_menu_result">More playback tools right in the cover menu</string>
+    <string name="tutorial_folders_title">Swipe sideways to change folder depth</string>
+    <string name="tutorial_folders_instruction">Swipe left or right on the aggregated folder page in Hierarchy mode.</string>
+    <string name="tutorial_folders_detail">Available in Hierarchy mode only; switches across depth levels when more than one level exists.</string>
+    <string name="tutorial_folders_result">Hierarchy view: step deeper across folder levels</string>
+    <string name="tutorial_sort_title">Reorder tracks, then lock</string>
+    <string name="tutorial_sort_instruction">Choose “Custom”, then drag handles to reorder tracks.</string>
+    <string name="tutorial_sort_detail">Tap “Custom” again to switch to “Custom · Locked” and hide drag handles; tap again to unlock.</string>
+    <string name="tutorial_sort_result">Custom order locked; drag handles hidden</string>
+    <string name="tutorial_demo_cd">%1$s %2$s Live UI component preview, no interaction needed.</string>
+    <string name="tutorial_scan_invite_prompt">Scanning… Open usage tips?</string>
+    <string name="tutorial_folder_hierarchy_caption">Hierarchy View · Aggregated Folders</string>
+    <string name="tutorial_folder_albums">Albums</string>
+    <string name="tutorial_folder_favorites">Favorites</string>
+    <string name="tutorial_folder_live">Live</string>
+    <string name="tutorial_menu_sleep_timer">Sleep Timer</string>
+    <string name="tutorial_cd_long_press_cover">Long-press album art</string>
+    <string name="tutorial_sort_custom">Custom</string>
+    <string name="tutorial_sort_title_asc">Title ↑</string>
+    <string name="tutorial_sort_method">Sort By</string>
+    <string name="tutorial_sample_album">Everyday Sounds</string>
+    <string name="tutorial_sample_song_1">Night Flight</string>
+    <string name="tutorial_sample_song_2">Sunny Letter</string>
+    <string name="tutorial_sample_song_3">Mountain Echo</string>
+    <string name="tutorial_sample_song_4">Slowly Waking</string>
+    <string name="tutorial_locate_song_1">Morning Light</string>
+    <string name="tutorial_locate_song_2">After Rain</string>
+    <string name="tutorial_locate_song_3">Distant Hills</string>
+    <string name="tutorial_locate_song_4">Sea Breeze</string>
+    <string name="tutorial_locate_song_5">Way Home</string>
+    <string name="tutorial_locate_song_6">Afternoon</string>
+    <string name="tutorial_locate_song_7">Star River</string>
+    <string name="tutorial_locate_song_8">Sunset Glow</string>
+</resources>

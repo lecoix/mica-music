@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.audio.fx.SoundFxSettings
 import com.mica.music.audiofx.eq.MicaEqualizerManager
 import com.mica.music.ui.components.SettingsSectionTitle
@@ -71,13 +73,13 @@ fun SoundFxScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = if (settings.isDspActive()) {
-                    "正在软件处理当前播放 · 硬件 offload 已关闭"
-                } else if (settings.enabled) {
-                    "已打开，参数仍是中性，出声仍旁路"
-                } else {
-                    "已关闭。打开后只有非默认参数才会进入软件处理"
-                },
+                text = stringResource(
+                    when {
+                        settings.isDspActive() -> R.string.sound_fx_status_active
+                        settings.enabled -> R.string.sound_fx_status_neutral
+                        else -> R.string.sound_fx_status_off
+                    },
+                ),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(horizontal = HifiSpacing.lg),
@@ -85,10 +87,10 @@ fun SoundFxScreen(
 
             Spacer(Modifier.height(HifiSpacing.lg))
 
-            SettingsSectionTitle("立体声")
+            SettingsSectionTitle(stringResource(R.string.sound_fx_section_stereo))
             SettingsSliderRow(
-                title = "立体声宽度",
-                subtitle = "100% 为原声。低于 100% 收窄，0% 为单声道。",
+                title = stringResource(R.string.sound_fx_stereo_width_title),
+                subtitle = stringResource(R.string.sound_fx_stereo_width_desc),
                 value = settings.stereoWidthPercent,
                 valueRange = SoundFxSettings.MIN_WIDTH_PERCENT..SoundFxSettings.MAX_WIDTH_PERCENT,
                 suffix = "%",
@@ -102,10 +104,10 @@ fun SoundFxScreen(
                 },
             )
 
-            SettingsSectionTitle("音色")
+            SettingsSectionTitle(stringResource(R.string.sound_fx_section_tone))
             SettingsSliderRow(
-                title = "低音",
-                subtitle = "100 Hz 低架",
+                title = stringResource(R.string.sound_fx_bass_title),
+                subtitle = stringResource(R.string.sound_fx_bass_desc),
                 value = settings.bassDb,
                 valueRange = SoundFxSettings.MIN_TONE_DB..SoundFxSettings.MAX_TONE_DB,
                 suffix = " dB",
@@ -116,8 +118,8 @@ fun SoundFxScreen(
                 },
             )
             SettingsSliderRow(
-                title = "高音",
-                subtitle = "10 kHz 高架",
+                title = stringResource(R.string.sound_fx_treble_title),
+                subtitle = stringResource(R.string.sound_fx_treble_desc),
                 value = settings.trebleDb,
                 valueRange = SoundFxSettings.MIN_TONE_DB..SoundFxSettings.MAX_TONE_DB,
                 suffix = " dB",
@@ -128,10 +130,10 @@ fun SoundFxScreen(
                 },
             )
 
-            SettingsSectionTitle("混响")
+            SettingsSectionTitle(stringResource(R.string.sound_fx_section_reverb))
             SettingsSliderRow(
-                title = "房间大小",
-                subtitle = "越大尾音越长",
+                title = stringResource(R.string.sound_fx_room_size_title),
+                subtitle = stringResource(R.string.sound_fx_room_size_desc),
                 value = settings.reverbRoomPercent,
                 valueRange = SoundFxSettings.MIN_REVERB_PERCENT..SoundFxSettings.MAX_REVERB_PERCENT,
                 suffix = "%",
@@ -145,8 +147,8 @@ fun SoundFxScreen(
                 },
             )
             SettingsSliderRow(
-                title = "高频阻尼",
-                subtitle = "越大尾音越闷",
+                title = stringResource(R.string.sound_fx_damping_title),
+                subtitle = stringResource(R.string.sound_fx_damping_desc),
                 value = settings.reverbDampingPercent,
                 valueRange = SoundFxSettings.MIN_REVERB_PERCENT..SoundFxSettings.MAX_REVERB_PERCENT,
                 suffix = "%",
@@ -160,8 +162,8 @@ fun SoundFxScreen(
                 },
             )
             SettingsSliderRow(
-                title = "湿比",
-                subtitle = "0 为关闭",
+                title = stringResource(R.string.sound_fx_wet_mix_title),
+                subtitle = stringResource(R.string.sound_fx_wet_mix_desc),
                 value = settings.reverbWetPercent,
                 valueRange = SoundFxSettings.MIN_REVERB_PERCENT..SoundFxSettings.MAX_REVERB_PERCENT,
                 suffix = "%",
@@ -175,10 +177,10 @@ fun SoundFxScreen(
                 },
             )
 
-            SettingsSectionTitle("360° 环绕")
+            SettingsSectionTitle(stringResource(R.string.sound_fx_section_surround))
             SettingsSliderRow(
-                title = "强度",
-                subtitle = "0 为关闭。耳机上更明显；开环绕时不再叠加立体声宽度。",
+                title = stringResource(R.string.sound_fx_surround_intensity_title),
+                subtitle = stringResource(R.string.sound_fx_surround_intensity_desc),
                 value = settings.surroundIntensityPercent,
                 valueRange = SoundFxSettings.MIN_SURROUND_PERCENT..SoundFxSettings.MAX_SURROUND_PERCENT,
                 suffix = "%",
@@ -192,8 +194,8 @@ fun SoundFxScreen(
                 },
             )
             SettingsSliderRow(
-                title = "转速",
-                subtitle = "绕头旋转，0 为定点",
+                title = stringResource(R.string.sound_fx_surround_speed_title),
+                subtitle = stringResource(R.string.sound_fx_surround_speed_desc),
                 value = settings.surroundRotationDegPerSec,
                 valueRange = SoundFxSettings.MIN_SURROUND_ROTATION..SoundFxSettings.MAX_SURROUND_ROTATION,
                 suffix = " °/s",
@@ -209,7 +211,7 @@ fun SoundFxScreen(
 
             Spacer(Modifier.height(HifiSpacing.md))
             Text(
-                text = "重置默认",
+                text = stringResource(R.string.sound_fx_reset_defaults),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.accent,
                 modifier = Modifier
@@ -224,7 +226,7 @@ fun SoundFxScreen(
             )
 
             Text(
-                text = "只作用于 Shared PCM。USB 独占输出保持旁路。默认关闭，不会改变 HiFi 直通。",
+                text = stringResource(R.string.sound_fx_footer_note),
                 style = MicaTheme.typography.caption,
                 color = MicaTheme.colors.textTertiary,
                 modifier = Modifier.padding(horizontal = HifiSpacing.lg),
@@ -251,12 +253,12 @@ private fun SoundFxTopBar(
         IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.action_back),
                 tint = MicaTheme.colors.textPrimary,
             )
         }
         Text(
-            text = "音效实验室",
+            text = stringResource(R.string.sound_fx_title),
             style = MicaTheme.typography.display,
             color = MicaTheme.colors.textPrimary,
             modifier = Modifier.weight(1f),

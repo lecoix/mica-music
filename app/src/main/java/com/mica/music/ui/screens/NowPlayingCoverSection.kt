@@ -44,10 +44,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mica.music.R
 import com.mica.music.data.ArtistNames
 import com.mica.music.data.CoverDisplayMode
 import com.mica.music.data.PlayerCoverFlowMode
@@ -56,7 +58,6 @@ import com.mica.music.data.Song
 import com.mica.music.data.SongTitleDisplay
 import com.mica.music.data.TrackSkipDirection
 import com.mica.music.imaging.MicaImageLoaders
-import com.mica.music.R
 import com.mica.music.imaging.CoverDecodeTarget
 import com.mica.music.imaging.StandardCoverRequestSpec
 import com.mica.music.ui.components.CoverEdgeProgressBar
@@ -706,7 +707,7 @@ private fun LyricsFocusHeaderOverlay(
         ) {
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = "关闭",
+                contentDescription = stringResource(R.string.action_close),
                 tint = colors.primary,
             )
         }

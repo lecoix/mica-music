@@ -1,5 +1,6 @@
 package com.mica.music.ui.screens.tutorial
 
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -27,16 +29,52 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mica.music.R
 import com.mica.music.data.preferences.UsageTutorialPreferences
 import com.mica.music.ui.theme.MicaTheme
 
-internal enum class UsageTip(val title: String, val instruction: String, val detail: String, val result: String) {
-    DRAWER("向右滑，打开侧栏", "在主页单指向右滑动，展开侧栏。", "向左滑可收起。进入详情页后，先返回主页再使用。", "歌曲、专辑、文件夹，随手切换"),
-    ZOOM("双指缩放，换个视角", "在歌曲列表上用双指张开或捏合。", "调整歌曲显示样式，让封面更醒目，或让列表更紧凑。", "同一份音乐，不同的浏览方式"),
-    LOCATE("长按，定位当前歌曲", "长按底部的迷你播放栏。", "当前歌曲在曲库中时，会返回歌曲列表并滚动到它的位置。当前曲始终高亮。", "当前歌曲已定位"),
-    MENU("封面里，还有更多操作", "在播放页长按专辑封面，打开菜单。", "睡眠定时、变速 / 变调等操作都在这里。下图以标准封面为例。", "更多播放操作，就在封面菜单里"),
-    FOLDERS("左右滑，切换文件夹层级", "在「层级浏览」模式的文件夹统合页左右滑动。", "仅层级浏览模式支持；可切换不同深度的统合页，只有一层时无法继续切换。", "层级浏览：从同层文件夹，浏览到更深一层"),
-    SORT("排好顺序，再锁定", "先选「自定义」，拖动把手调整歌曲顺序。", "再次点击「自定义」变为「自定义·锁定」，把手消失；再点可解锁。", "自定义顺序已锁定，拖动把手已隐藏"),
+internal enum class UsageTip(
+    @StringRes val titleRes: Int,
+    @StringRes val instructionRes: Int,
+    @StringRes val detailRes: Int,
+    @StringRes val resultRes: Int,
+) {
+    DRAWER(
+        R.string.tutorial_drawer_title,
+        R.string.tutorial_drawer_instruction,
+        R.string.tutorial_drawer_detail,
+        R.string.tutorial_drawer_result,
+    ),
+    ZOOM(
+        R.string.tutorial_zoom_title,
+        R.string.tutorial_zoom_instruction,
+        R.string.tutorial_zoom_detail,
+        R.string.tutorial_zoom_result,
+    ),
+    LOCATE(
+        R.string.tutorial_locate_title,
+        R.string.tutorial_locate_instruction,
+        R.string.tutorial_locate_detail,
+        R.string.tutorial_locate_result,
+    ),
+    MENU(
+        R.string.tutorial_menu_title,
+        R.string.tutorial_menu_instruction,
+        R.string.tutorial_menu_detail,
+        R.string.tutorial_menu_result,
+    ),
+    FOLDERS(
+        R.string.tutorial_folders_title,
+        R.string.tutorial_folders_instruction,
+        R.string.tutorial_folders_detail,
+        R.string.tutorial_folders_result,
+    ),
+    SORT(
+        R.string.tutorial_sort_title,
+        R.string.tutorial_sort_instruction,
+        R.string.tutorial_sort_detail,
+        R.string.tutorial_sort_result,
+    ),
 }
 
 /** Native dialog window stays above the separate player ComposeView, without changing playback. */
@@ -82,11 +120,16 @@ internal fun UsageTutorialScreen(page: Int, onPageChange: (Int) -> Unit, onFinis
     ) {
         Row(Modifier.widthIn(max = 568.dp).fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                Text("MICA / 使用技巧", color = colors.textSecondary, fontSize = 12.sp, letterSpacing = 1.sp)
+                Text(stringResource(R.string.tutorial_header_brand), color = colors.textSecondary, fontSize = 12.sp, letterSpacing = 1.sp)
             }
             Text("${(page + 1).toString().padStart(2, '0')} / ${UsageTip.entries.size.toString().padStart(2, '0')}", color = colors.accent, fontSize = 13.sp)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                TextButton(onClick = onFinish) { Text(if (firstRun) "跳过" else "关闭", color = colors.like) }
+                TextButton(onClick = onFinish) {
+                    Text(
+                        stringResource(if (firstRun) R.string.tutorial_skip else R.string.action_close),
+                        color = colors.like,
+                    )
+                }
             }
         }
         BoxWithConstraints(Modifier.weight(1f).widthIn(max = 568.dp).fillMaxWidth()) {
@@ -96,13 +139,13 @@ internal fun UsageTutorialScreen(page: Int, onPageChange: (Int) -> Unit, onFinis
                 Column(
                     Modifier.fillMaxSize().then(if (scrollContent) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 ) {
-                    Text(tip.title, color = colors.textPrimary, fontSize = 27.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
+                    Text(stringResource(tip.titleRes), color = colors.textPrimary, fontSize = 27.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
                     Spacer(Modifier.height(12.dp))
-                    Text(tip.instruction, color = colors.textPrimary, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text(stringResource(tip.instructionRes), color = colors.textPrimary, fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(Modifier.height(16.dp))
                     UsageTutorialIllustration(tip, modifier = (if (scrollContent) Modifier.height(440.dp) else Modifier.weight(1f)).padding(horizontal = 24.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text(tip.detail, color = colors.textSecondary, fontSize = 14.sp, lineHeight = 23.sp, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text(stringResource(tip.detailRes), color = colors.textSecondary, fontSize = 14.sp, lineHeight = 23.sp, modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -110,13 +153,18 @@ internal fun UsageTutorialScreen(page: Int, onPageChange: (Int) -> Unit, onFinis
         Column(Modifier.widthIn(max = 568.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = { onPageChange(page - 1) }, enabled = page > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RectangleShape) {
-                    Text("上一步", color = if (page > 0) colors.textPrimary else colors.textTertiary)
+                    Text(stringResource(R.string.tutorial_prev), color = if (page > 0) colors.textPrimary else colors.textTertiary)
                 }
                 Button(
                     onClick = { if (page == UsageTip.entries.lastIndex) onFinish() else onPageChange(page + 1) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RectangleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = if (colors.accent.luminance() > 0.179f) Color.Black else Color.White),
-                ) { Text(if (page == UsageTip.entries.lastIndex) "开始使用" else "下一步", fontWeight = FontWeight.SemiBold) }
+                ) {
+                    Text(
+                        stringResource(if (page == UsageTip.entries.lastIndex) R.string.tutorial_get_started else R.string.tutorial_next),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -304,6 +304,67 @@
 | `smb_action_remove_from_library` | 移出曲库 | Remove from Library | 从曲库移除 SMB 目录 |
 | `smb_include_subfolders` | 包含子目录 | Include subfolders | 加入曲库弹窗勾选项 |
 
+## 批 6：`ui/screens/` 播放/歌词/EQ/音效/关于/教程/详情（`strings_screens.xml`）
+
+### 播放页、歌词与自定义底部面板
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `lyrics_empty` | 暂无歌词 | No lyrics | 紧凑/横屏/展开歌词空态 |
+| `letter_lyrics_view_overview` / `back_to_current` | 查看信纸总览 / 回到当前信纸 | View letter overview / Return to current sheet | 信纸歌词视图切换 |
+| `letter_lyrics_sheet_number` | `第 %1$d 页` | `Sheet %1$d` | 信纸页码标签 |
+| `cd_enter_cover_flow_immersive` | 进入 Cover Flow 沉浸模式 | Enter Cover Flow immersive mode | 横屏封面流入口无障碍标签 |
+| `sleep_timer_set_toast` | `%1$s后将停止播放` | `Will stop playback after %1$s` | 睡眠定时生效提示（含 `stop playback after` 供 Snackbar 关键词匹配） |
+| `sleep_timer_set_extend_toast` | `%1$s后播完当前曲停止播放` | `Will finish current track and stop playback after %1$s` | 延长到当前曲结束提示 |
+| `sleep_timer_off_toast` / `ended_toast` | 睡眠定时已关闭 / 睡眠定时结束，已暂停播放 | Sleep timer turned off / Sleep timer ended; playback paused | 睡眠定时状态反馈 |
+| `custom_player_restore` | 恢复 | Restore | 自定义播放页布局恢复默认 |
+| `custom_player_cover_tap` / `swipe_skip` / `cover_shadow` | 点击封面 / 滑动切歌 / 封面阴影 | Tap Cover / Swipe to Skip / Cover Shadow | 自定义面板封面选项 |
+| `custom_player_auto_distribute` / `keep_slots` | 自动分布 / 保留空位 | Auto Space / Keep Slots | 隐藏按钮后的排布策略 |
+| `custom_player_progress_thickness` / `spectrum_height` | 进度条粗细 / 频谱高度 | Progress Bar Thickness / Spectrum Height | 进度与频谱外观调节 |
+
+### 均衡器、音效实验室与空间音频
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `eq_section_presets` / `global_gain` | 预设 / 全局增益 | Presets / Global Gain | 均衡器分组标题 |
+| `eq_status_active` / `bypassed` | 已生效 / 已旁路 | Active / Bypassed | 均衡器运行状态 |
+| `eq_my_presets` / `save_preset_action` / `reset_flat_action` | 我的预设 / 保存预设 / 归零 | My Presets / Save Preset / Reset Flat | 均衡器预设操作 |
+| `sound_fx_title` | 音效实验室 | Sound FX Lab | 音效页标题 |
+| `sound_fx_section_stereo` / `tone` / `reverb` / `surround` | 立体声 / 音色 / 混响 / 360° 环绕 | Stereo / Tone / Reverb / 360° Surround | 音效模块分组 |
+| `sound_fx_stereo_width_title` / `bass_title` / `treble_title` | 立体声宽度 / 低音 / 高音 | Stereo Width / Bass / Treble | 立体声与音色参数 |
+| `sound_fx_room_size_title` / `damping_title` / `wet_mix_title` | 房间大小 / 高频阻尼 / 湿声比例 | Room Size / High-Freq Damping / Wet Mix | 混响参数 |
+| `sound_fx_surround_intensity_title` / `speed_title` | 环绕强度 / 旋转速度 | Intensity / Rotation Speed | 360° 环绕参数 |
+| `sound_fx_reset_defaults` | 恢复默认 | Reset Defaults | 重置音效参数 |
+| `spatial_audio_title` | 空间音频 | Spatial Audio | 空间音频页标题 |
+| `spatial_audio_device_support` / `output_available` / `head_tracking` | 设备支持 / 当前输出可用 / 头部追踪 | Device Support / Available on Current Output / Head Tracking | Android Spatializer 状态项 |
+
+### 歌曲详情、音乐库分析、元数据调试、关于与版本更新
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `song_detail_screen_title` | 歌曲详情 | Track Details | 曲目详情页标题（与 `strings_data.xml` 中的字段名 `song_detail_title` 区分） |
+| `song_detail_loudness_done` / `failed` | `响度分析完成 · %1$.1f LUFS` / `响度分析失败：%1$s` | `Loudness analysis complete · %1$.1f LUFS` / `Loudness analysis failed: %1$s` | 单曲响度分析反馈 |
+| `analysis_container_format` / `quality_tier` | 容器格式 / 音质分级 | Container Format / Quality Tier | 音乐库分析维度 |
+| `analysis_caption_tracks` / `library_size` / `play_count` | 曲目数 / 曲库体积 / 累计播放 | Tracks / Library Size / Total Plays | 音乐库统计指标卡片 |
+| `metadata_debug_title` | 元数据调试 | Metadata Debug | 元数据调试页标题 |
+| `about_section_version` / `licenses` / `playback_capabilities` / `diagnostics` / `project` | 版本 / 开源许可 / 播放能力 / 诊断 / 项目 | Version / Open Source Licenses / Playback Capabilities / Diagnostics / Project | 关于页分组 |
+| `about_artwork_recovery_title` / `export_diagnostics_title` | 验证封面按需恢复 / 导出诊断日志 | Verify On-Demand Artwork Recovery / Export Diagnostic Log | 诊断工具入口 |
+| `about_tagline` | 极简 · 锐利 · 可定制 | Minimal · Sharp · Customizable | 关于页标语 |
+| `version_update_title` | 版本与更新 | Version & Updates | 版本更新页标题 |
+| `version_update_section_changelog` / `download` | 更新日志 / 下载更新 | Changelog / Download Update | 版本更新分组 |
+| `version_update_up_to_date_title` / `recheck` | 已是最新版本 / 重新检查 | You’re up to date / Check Again | 最新状态与重试按钮 |
+
+### 使用教程（`ui/screens/tutorial/`）
+| Resource Key | 中文（`values-zh`） | English（`values`） | 说明 |
+| --- | --- | --- | --- |
+| `tutorial_header_brand` | MICA / 使用提示 | MICA / TIPS | 教程顶栏品牌标 |
+| `tutorial_skip` / `prev` / `next` / `get_started` | 跳过 / 上一步 / 下一步 / 开始使用 | Skip / Previous / Next / Get Started | 教程引导按钮 |
+| `tutorial_drawer_title` | 右滑打开侧边栏 | Swipe right for the drawer | 教程步骤 1 |
+| `tutorial_zoom_title` | 双指缩放切换视图 | Pinch to change view | 教程步骤 2 |
+| `tutorial_locate_title` | 长按定位当前歌曲 | Long-press to locate current track | 教程步骤 3 |
+| `tutorial_menu_title` | 封面内藏更多菜单 | More actions inside the cover | 教程步骤 4 |
+| `tutorial_folders_title` | 左右滑动切换目录层级 | Swipe sideways to change folder depth | 教程步骤 5 |
+| `tutorial_sort_title` | 拖拽排序后再锁定 | Reorder tracks, then lock | 教程步骤 6 |
+| `tutorial_scan_invite_prompt` | 正在扫描，先看看使用提示？ | Scanning… Open usage tips? | 扫描时浮条邀请提示 |
+
+
 
 
 

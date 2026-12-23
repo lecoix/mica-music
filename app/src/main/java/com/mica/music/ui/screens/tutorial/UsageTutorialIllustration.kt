@@ -1,5 +1,6 @@
 package com.mica.music.ui.screens.tutorial
 
+import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -21,8 +22,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
@@ -31,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.mica.music.R
 import com.mica.music.data.*
 import com.mica.music.ui.components.*
 import com.mica.music.ui.motion.MicaMotion
@@ -42,17 +47,38 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /** Only four sample songs. No media URI, library owner, real lyrics, settings facade or live callbacks. */
-internal val TutorialSongs = listOf("夜航", "晴天来信", "山间回声", "慢慢醒来").mapIndexed { index, title ->
-    Song(
-        id = "tutorial-$index", title = title, artist = "Mica Sessions", album = "日常的声音",
-        durationSec = 218 + index * 13, metadata = TrackMetadata("FLAC", 44100, 16, 850, 2, "audio/flac"),
-        albumArtUri = null, coverColorArgb = 0xFF8B7AFF.toInt(), mediaUri = "",
+internal fun tutorialSongs(context: Context): List<Song> {
+    val album = context.getString(R.string.tutorial_sample_album)
+    val titleResIds = listOf(
+        R.string.tutorial_sample_song_1,
+        R.string.tutorial_sample_song_2,
+        R.string.tutorial_sample_song_3,
+        R.string.tutorial_sample_song_4,
     )
+    return titleResIds.mapIndexed { index, titleRes ->
+        Song(
+            id = "tutorial-$index", title = context.getString(titleRes), artist = "Mica Sessions", album = album,
+            durationSec = 218 + index * 13, metadata = TrackMetadata("FLAC", 44100, 16, 850, 2, "audio/flac"),
+            albumArtUri = null, coverColorArgb = 0xFF8B7AFF.toInt(), mediaUri = "",
+        )
+    }
 }
 
-private val LocateSongs = listOf("晨光", "雨后", "远山", "海风", "归途", "午后", "星河", "晚霞").mapIndexed { index, title ->
-    TutorialSongs[0].copy(id = "tutorial-locate-$index", title = title)
-} + TutorialSongs
+private fun locateSongs(context: Context, baseSongs: List<Song>): List<Song> {
+    val locateTitleResIds = listOf(
+        R.string.tutorial_locate_song_1,
+        R.string.tutorial_locate_song_2,
+        R.string.tutorial_locate_song_3,
+        R.string.tutorial_locate_song_4,
+        R.string.tutorial_locate_song_5,
+        R.string.tutorial_locate_song_6,
+        R.string.tutorial_locate_song_7,
+        R.string.tutorial_locate_song_8,
+    )
+    return locateTitleResIds.mapIndexed { index, titleRes ->
+        baseSongs[0].copy(id = "tutorial-locate-$index", title = context.getString(titleRes))
+    } + baseSongs
+}
 
 /** A linear lesson clock; each local movement still uses the common Mica easing. */
 internal fun tutorialStep(time: Float, start: Float, end: Float): Float =
@@ -88,6 +114,11 @@ internal fun UsageTutorialIllustration(tip: UsageTip, previewTime: Float? = null
     val density = LocalDensity.current
     val time = previewTime ?: progress.value
     val sourceHeightDp = 620
+    val demoContentDescription = stringResource(
+        R.string.tutorial_demo_cd,
+        stringResource(tip.instructionRes),
+        stringResource(tip.resultRes),
+    )
     Box(modifier.fillMaxWidth()) {
         CompositionLocalProvider(
             LocalConfiguration provides virtualPhone,
@@ -98,7 +129,7 @@ internal fun UsageTutorialIllustration(tip: UsageTip, previewTime: Float? = null
         ) {
             Layout(
                 modifier = Modifier.fillMaxSize().clipToBounds()
-                    .clearAndSetSemantics { contentDescription = "${tip.instruction} ${tip.result}。真实界面组件演示，不需要操作。" }
+                    .clearAndSetSemantics { contentDescription = demoContentDescription }
                     .pointerInput(Unit) {
                         // Intercept at Initial so children cannot scroll, click, long-press or edit anything.
                         awaitPointerEventScope {
@@ -134,6 +165,9 @@ internal fun UsageTutorialIllustration(tip: UsageTip, previewTime: Float? = null
 internal fun TutorialScene(tip: UsageTip, time: Float) {
     val action = tutorialStep(time, .15f, .8f)
     val colors = MicaTheme.colors
+    val context = LocalContext.current
+    val sampleSongs = remember(context) { tutorialSongs(context) }
+    val sampleLocateSongs = remember(context, sampleSongs) { locateSongs(context, sampleSongs) }
     when (tip) {
         UsageTip.DRAWER -> {
             HomeDrawerPanel(
@@ -142,40 +176,54 @@ internal fun TutorialScene(tip: UsageTip, time: Float) {
                 onOpenAbout = {}, onPlaylistSelected = {}, onCreatePlaylist = {},
             )
             Column(Modifier.fillMaxSize().graphicsLayer { translationX = 180.dp.toPx() * action }.micaAppBackground()) {
-                TutorialTopBar("歌曲")
-                TutorialSongs.forEach { SongRow(it, isCurrent = false, isPlaying = false, onClick = {}) }
+                TutorialTopBar(stringResource(R.string.drawer_item_songs))
+                sampleSongs.forEach { SongRow(it, isCurrent = false, isPlaying = false, onClick = {}) }
             }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { TutorialMiniPlayer() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { TutorialMiniPlayer(sampleSongs[0]) }
         }
         UsageTip.LOCATE -> {
             Column(Modifier.fillMaxSize()) {
-                TutorialTopBar("歌曲")
+                TutorialTopBar(stringResource(R.string.drawer_item_songs))
                 Box(Modifier.weight(1f).clipToBounds()) {
                     Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer {
                         translationY = -7 * HifiSize.listRowHeight.toPx() * tutorialStep(time, .3f, .8f)
                     }) {
-                        LocateSongs.forEach { song ->
-                            SongRow(song, isCurrent = song.id == TutorialSongs[0].id, isPlaying = false, onClick = {}, modifier = Modifier.testTag("locate-${song.id}"))
+                        sampleLocateSongs.forEach { song ->
+                            SongRow(song, isCurrent = song.id == sampleSongs[0].id, isPlaying = false, onClick = {}, modifier = Modifier.testTag("locate-${song.id}"))
                         }
                     }
                 }
-                TutorialMiniPlayer()
+                TutorialMiniPlayer(sampleSongs[0])
             }
         }
         UsageTip.ZOOM -> Column(Modifier.fillMaxSize()) {
-            TutorialTopBar("歌曲")
-            TutorialZoomScene(action, Modifier.weight(1f))
+            TutorialTopBar(stringResource(R.string.drawer_item_songs))
+            TutorialZoomScene(sampleSongs, action, Modifier.weight(1f))
         }
         UsageTip.MENU -> TutorialPlayerMenu(time)
         UsageTip.FOLDERS -> Column(Modifier.fillMaxSize()) {
-            TutorialTopBar("文件夹")
-            Text("层级浏览 · 文件夹统合", style = MicaTheme.typography.caption, color = colors.textSecondary, modifier = Modifier.padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.sm))
+            TutorialTopBar(stringResource(R.string.drawer_item_folders))
+            Text(stringResource(R.string.tutorial_folder_hierarchy_caption), style = MicaTheme.typography.caption, color = colors.textSecondary, modifier = Modifier.padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.sm))
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 repeat(2) { page ->
                     Column(Modifier.fillMaxSize().graphicsLayer { translationX = (page - action) * size.width }) {
-                        val folders = if (page == 0) listOf("Music", "Download", "Recordings") else listOf("专辑", "收藏", "现场")
+                        val folders = if (page == 0) {
+                            listOf("Music", "Download", "Recordings")
+                        } else {
+                            listOf(
+                                stringResource(R.string.tutorial_folder_albums),
+                                stringResource(R.string.tutorial_folder_favorites),
+                                stringResource(R.string.tutorial_folder_live),
+                            )
+                        }
                         folders.forEachIndexed { index, name ->
-                            BrowseGroupRow(title = name, subtitle = if (page == 0) "${12 + index * 6} 首" else "Music / $name · ${6 + index * 3} 首", onClick = {})
+                            val count = if (page == 0) 12 + index * 6 else 6 + index * 3
+                            val countLabel = pluralStringResource(R.plurals.track_count_short, count, count)
+                            BrowseGroupRow(
+                                title = name,
+                                subtitle = if (page == 0) countLabel else "Music / $name · $countLabel",
+                                onClick = {},
+                            )
                         }
                     }
                 }
@@ -192,22 +240,22 @@ internal fun TutorialTopBar(title: String) = HomeTopBar(
 )
 
 @Composable
-private fun TutorialMiniPlayer() = MiniPlayer(
-    style = MiniPlayerStyle.FLOATING_ISLAND, song = TutorialSongs[0], isPlaying = false, positionMs = 42000,
-    miniPlayerLyricsEnabled = false, resolvedText = MiniPlayerText("夜航", "Mica Sessions"),
+private fun TutorialMiniPlayer(song: Song) = MiniPlayer(
+    style = MiniPlayerStyle.FLOATING_ISLAND, song = song, isPlaying = false, positionMs = 42000,
+    miniPlayerLyricsEnabled = false, resolvedText = MiniPlayerText(song.title, song.artist),
     onPlayPause = {}, onNext = {}, onExpand = {}, onLongPress = {},
 )
 
 /** Reuses the exact live list/grid child scene (cover, labels, selection stripe and metadata). */
 @Composable
-private fun TutorialZoomScene(p: Float, modifier: Modifier) {
+private fun TutorialZoomScene(songs: List<Song>, p: Float, modifier: Modifier) {
     val density = LocalDensity.current
     val widthPx = with(density) { 360.dp.toPx() }
     val insetPx = with(density) { HifiSpacing.md.toPx() }
     val cellWidth = (widthPx - insetPx * 5) / 4
     val rowHeight = with(density) { HifiSize.listRowHeight.toPx() }
     Layout(modifier = modifier.fillMaxWidth(), content = {
-        TutorialSongs.forEach { song ->
+        songs.forEach { song ->
             SongZoomSceneItem(
                 song, SongZoomPreset.NORMAL_LIST, SongZoomPreset.FOUR_COLUMN_GRID, widthPx, cellWidth, p,
                 isCurrent = false, isPlaying = false, selectionMode = false, selected = false, infoVisibility = SongListInfoVisibility(),

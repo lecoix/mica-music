@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mica.music.R
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsRenderState
 import com.mica.music.data.PlaybackContentColorMode
@@ -546,15 +547,15 @@ private fun CustomPlayerEditChrome(
         ) {
             TextButton(onClick = onCancel) {
                 Icon(Icons.Outlined.Close, contentDescription = null)
-                Text("取消")
+                Text(stringResource(R.string.action_cancel))
             }
             TextButton(onClick = onReset) {
                 Icon(Icons.Outlined.RestartAlt, contentDescription = null)
-                Text("恢复")
+                Text(stringResource(R.string.custom_player_restore))
             }
             TextButton(onClick = onSave) {
                 Icon(Icons.Outlined.Check, contentDescription = null)
-                Text("保存")
+                Text(stringResource(R.string.action_save))
             }
         }
 
@@ -597,7 +598,7 @@ private fun CustomPlayerEditChrome(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "拖动定位 · 双指缩放 · 靠近原位中心会吸附",
+                stringResource(R.string.custom_player_gesture_hint),
                 style = MicaTheme.typography.caption,
                 color = colors.textSecondary,
             )
@@ -634,7 +635,9 @@ private fun CustomPlayerEditChrome(
                     val visible = config.isVisible(selectedComponent)
                     Icon(
                         imageVector = if (visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                        contentDescription = if (visible) "隐藏所选元素" else "显示所选元素",
+                        contentDescription = stringResource(
+                            if (visible) R.string.custom_player_hide_selected else R.string.custom_player_show_selected,
+                        ),
                         tint = colors.accent,
                     )
                 }
@@ -642,35 +645,35 @@ private fun CustomPlayerEditChrome(
             when (selectedComponent) {
                 PlayerLowerComponent.COVER -> {
                     CoverBooleanEditRow(
-                        label = "点击封面",
+                        label = stringResource(R.string.custom_player_cover_tap),
                         enabled = config.coverTapPlayPause,
-                        enabledLabel = "暂停/播放",
-                        disabledLabel = "关闭",
+                        enabledLabel = stringResource(R.string.custom_player_play_pause),
+                        disabledLabel = stringResource(R.string.toggle_off),
                         onEnabledChange = { enabled ->
                             onConfigChange { it.withCoverTapPlayPause(enabled) }
                         },
                     )
                     CoverBooleanEditRow(
-                        label = "滑动切歌",
+                        label = stringResource(R.string.custom_player_swipe_skip),
                         enabled = config.coverSwipeEnabled,
-                        enabledLabel = "开启",
-                        disabledLabel = "关闭",
+                        enabledLabel = stringResource(R.string.toggle_on),
+                        disabledLabel = stringResource(R.string.toggle_off),
                         onEnabledChange = { enabled ->
                             onConfigChange { it.withCoverSwipeEnabled(enabled) }
                         },
                     )
                     CoverBooleanEditRow(
-                        label = "专辑图阴影",
+                        label = stringResource(R.string.custom_player_cover_shadow),
                         enabled = config.coverShadow,
-                        enabledLabel = "开启",
-                        disabledLabel = "关闭",
+                        enabledLabel = stringResource(R.string.toggle_on),
+                        disabledLabel = stringResource(R.string.toggle_off),
                         onEnabledChange = { enabled ->
                             onConfigChange { it.withCoverShadow(enabled) }
                         },
                     )
                     if (config.coverShadow) {
                         IntegerStepEditRow(
-                            label = "阴影强度",
+                            label = stringResource(R.string.custom_player_shadow_intensity),
                             value = config.coverShadowStrengthPercent,
                             min = PlayerLowerLayoutConfig.MIN_COVER_SHADOW_STRENGTH_PERCENT,
                             max = PlayerLowerLayoutConfig.MAX_COVER_SHADOW_STRENGTH_PERCENT,
@@ -699,10 +702,10 @@ private fun CustomPlayerEditChrome(
                 PlayerLowerComponent.CONTROLS -> {
                     ControlButtonEditRow(config, onConfigChange)
                     CoverBooleanEditRow(
-                        label = "隐藏按钮",
+                        label = stringResource(R.string.custom_player_hidden_buttons),
                         enabled = config.redistributeHiddenControls,
-                        enabledLabel = "自动均分",
-                        disabledLabel = "保留槽位",
+                        enabledLabel = stringResource(R.string.custom_player_auto_distribute),
+                        disabledLabel = stringResource(R.string.custom_player_keep_slots),
                         onEnabledChange = { enabled ->
                             onConfigChange { it.withRedistributeHiddenControls(enabled) }
                         },
@@ -803,7 +806,7 @@ private fun TitleSubtitleModeEditRow(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("副标题", style = MicaTheme.typography.caption, color = colors.textSecondary)
+        Text(stringResource(R.string.custom_player_subtitle_label), style = MicaTheme.typography.caption, color = colors.textSecondary)
         PlayerTitleSubtitleMode.entries.forEach { mode ->
             TextButton(onClick = { onConfigChange { it.withTitleSubtitleMode(mode) } }) {
                 Text(
@@ -822,10 +825,10 @@ private fun LyricsLineCountEditRow(
 ) {
     val colors = MicaTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("显示行数", style = MicaTheme.typography.caption, color = colors.textSecondary)
+        Text(stringResource(R.string.custom_player_lyrics_lines_label), style = MicaTheme.typography.caption, color = colors.textSecondary)
         listOf(
-            PlayerLowerLayoutConfig.SINGLE_LYRICS_LINE_COUNT to "1 行",
-            PlayerLowerLayoutConfig.THREE_LYRICS_LINE_COUNT to "3 行",
+            PlayerLowerLayoutConfig.SINGLE_LYRICS_LINE_COUNT to stringResource(R.string.custom_player_one_line),
+            PlayerLowerLayoutConfig.THREE_LYRICS_LINE_COUNT to stringResource(R.string.custom_player_three_lines),
         ).forEach { (count, label) ->
             TextButton(
                 onClick = {
@@ -853,7 +856,7 @@ private fun ProgressEditRows(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("时间", style = MicaTheme.typography.caption, color = colors.textSecondary)
+        Text(stringResource(R.string.custom_player_time_label), style = MicaTheme.typography.caption, color = colors.textSecondary)
         PlayerProgressTimeMode.entries.forEach { mode ->
             TextButton(onClick = { onConfigChange { it.withProgressTimeMode(mode) } }) {
                 Text(
@@ -864,7 +867,7 @@ private fun ProgressEditRows(
         }
     }
     IntegerStepEditRow(
-        label = "进度条粗细",
+        label = stringResource(R.string.custom_player_progress_thickness),
         value = config.progressTrackHeightDp,
         min = PlayerLowerLayoutConfig.MIN_PROGRESS_TRACK_HEIGHT_DP,
         max = PlayerLowerLayoutConfig.MAX_PROGRESS_TRACK_HEIGHT_DP,
@@ -875,7 +878,7 @@ private fun ProgressEditRows(
         },
     )
     IntegerStepEditRow(
-        label = "频谱高度",
+        label = stringResource(R.string.custom_player_spectrum_height),
         value = config.progressSpectrumHeightDp,
         min = PlayerLowerLayoutConfig.MIN_PROGRESS_SPECTRUM_HEIGHT_DP,
         max = PlayerLowerLayoutConfig.MAX_PROGRESS_SPECTRUM_HEIGHT_DP,

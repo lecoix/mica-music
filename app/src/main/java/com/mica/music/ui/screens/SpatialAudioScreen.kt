@@ -20,9 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mica.music.R
 import com.mica.music.ui.components.SettingsSectionTitle
 import com.mica.music.ui.theme.HifiSize
 import com.mica.music.ui.theme.HifiSpacing
@@ -53,12 +55,12 @@ fun SpatialAudioScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
             Text(
-                text = "空间音频",
+                text = stringResource(R.string.spatial_audio_title),
                 style = MicaTheme.typography.display,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -69,20 +71,35 @@ fun SpatialAudioScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
         ) {
-            SettingsSectionTitle("系统状态")
-            SpatialAudioInfoRow("平台 API", if (state.apiSupported) "已支持（Android 12L / API 32+）" else "不支持（需要 Android 12L / API 32+）")
-            SpatialAudioInfoRow("设备支持", yesNo(state.supported))
-            SpatialAudioInfoRow("当前输出可用", yesNo(state.available))
-            SpatialAudioInfoRow("系统已启用", yesNo(state.enabled))
+            SettingsSectionTitle(stringResource(R.string.spatial_audio_section_status))
             SpatialAudioInfoRow(
-                "5.1 PCM 48 kHz 可空间化",
-                state.canBeSpatialized?.let { if (it) "是" else "否" } ?: "未知",
+                stringResource(R.string.spatial_audio_platform_api),
+                stringResource(
+                    if (state.apiSupported) {
+                        R.string.spatial_audio_api_supported
+                    } else {
+                        R.string.spatial_audio_api_unsupported
+                    },
+                ),
             )
-            SpatialAudioInfoRow("头部跟踪", yesNo(state.headTrackerAvailable))
+            SpatialAudioInfoRow(stringResource(R.string.spatial_audio_device_support), yesNo(state.supported))
+            SpatialAudioInfoRow(stringResource(R.string.spatial_audio_output_available), yesNo(state.available))
+            SpatialAudioInfoRow(stringResource(R.string.spatial_audio_system_enabled), yesNo(state.enabled))
+            SpatialAudioInfoRow(
+                stringResource(R.string.spatial_audio_51_spatializable),
+                stringResource(
+                    when (state.canBeSpatialized) {
+                        true -> R.string.spatial_audio_yes
+                        false -> R.string.spatial_audio_no
+                        null -> R.string.spatial_audio_unknown
+                    },
+                ),
+            )
+            SpatialAudioInfoRow(stringResource(R.string.spatial_audio_head_tracking), yesNo(state.headTrackerAvailable))
 
-            SettingsSectionTitle("说明")
+            SettingsSectionTitle(stringResource(R.string.spatial_audio_section_notes))
             Text(
-                text = "这里只读取 Android 系统 Spatializer 状态，不会强制开启空间音频。5.1 PCM 探测结果不代表普通立体声曲目一定会被空间化。",
+                text = stringResource(R.string.spatial_audio_notes_body),
                 style = MicaTheme.typography.bodyMd,
                 color = MicaTheme.colors.textSecondary,
                 modifier = Modifier
@@ -119,4 +136,7 @@ private fun SpatialAudioInfoRow(
     }
 }
 
-private fun yesNo(value: Boolean): String = if (value) "可用" else "不可用"
+@Composable
+private fun yesNo(value: Boolean): String = stringResource(
+    if (value) R.string.spatial_audio_available else R.string.spatial_audio_unavailable,
+)

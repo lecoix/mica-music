@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- About screen -->
+    <string name="about_section_version">版本</string>
+    <string name="about_label_platform">平台</string>
+    <string name="about_label_playback_pipeline">播放链路</string>
+    <string name="about_section_licenses">开源许可证</string>
+    <string name="about_licenses_intro">本应用本体采用 Apache License 2.0，并使用以下主要开源组件</string>
+    <string name="about_license_media3_name">AndroidX Media3（含 OkHttp DataSource）</string>
+    <string name="about_license_media3_ffmpeg_name">Media3 FFmpeg 扩展（Java / JNI 层）</string>
+    <string name="about_license_ffmpeg_name">FFmpeg（libffmpegJNI.so 内静态链接）</string>
+    <string name="about_license_ffmpeg_license">LGPL 2.1+；当前仓库构建脚本未启用 GPL 或 nonfree 组件</string>
+    <string name="about_license_smbj_name">smbj（SMB2 / SMB3；未启用 SMB1）</string>
+    <string name="about_license_bc_name">Bouncy Castle（smbj 运行时依赖）</string>
+    <string name="about_license_bc_license">Bouncy Castle Licence（MIT 风格）</string>
+    <string name="about_license_mica_taglib_name">Mica TagLib 封装（基于 Kyant0/taglib）</string>
+    <string name="about_license_taglib_license">LGPL 2.1 或 MPL 1.1</string>
+    <string name="about_license_sylvakru_name">SylvaKru USB 独占传输</string>
+    <string name="about_license_libusb_name">libusb（USB 独占 native transport）</string>
+    <string name="about_license_libusb_license">LGPL 2.1 或更高版本</string>
+    <string name="about_license_ebur128_name">libebur128（R128 算法参考）</string>
+    <string name="about_license_freeverb_name">Schroeder/Freeverb 混响结构（算法参考）</string>
+    <string name="about_license_woodworth_name">Woodworth 球形头 ITD/ILD（算法参考）</string>
+    <string name="about_license_woodworth_license">声学公开模型</string>
+    <string name="about_licenses_footer">完整开源声明维护在仓库 docs/OPEN_SOURCE_NOTICES.md</string>
+    <string name="about_section_playback_capabilities">播放能力</string>
+    <string name="about_probing_title">探测中</string>
+    <string name="about_probing_subtitle">正在读取 Exo / FFmpeg 扩展能力…</string>
+    <string name="about_section_diagnostics">诊断</string>
+    <string name="about_artwork_recovery_checking">正在验证封面按需恢复…</string>
+    <string name="about_artwork_recovery_title">验证封面按需恢复</string>
+    <string name="about_artwork_recovery_desc">淘汰一张缓存封面并立即从原音频恢复，只影响可重建缓存</string>
+    <string name="about_export_diagnostics_title">导出诊断日志</string>
+    <string name="about_export_diagnostics_desc">包含闪退、切歌阶段、掉帧和封面绘制耗时</string>
+    <string name="about_section_project">项目</string>
+    <string name="about_github_repo">GitHub 仓库</string>
+    <string name="about_ai_disclaimer">本播放器99.9%由AI制作、构建，不保证完全能用，也不保证出bug了能全修好</string>
+    <string name="about_tagline">极简·直角·自定义</string>
+    <string name="about_subtitle">一款不专业的本地音乐播放器</string>
+
+    <!-- Custom player lower panel -->
+    <string name="custom_player_restore">恢复</string>
+    <string name="custom_player_gesture_hint">拖动定位 · 双指缩放 · 靠近原位中心会吸附</string>
+    <string name="custom_player_hide_selected">隐藏所选元素</string>
+    <string name="custom_player_show_selected">显示所选元素</string>
+    <string name="custom_player_cover_tap">点击封面</string>
+    <string name="custom_player_play_pause">暂停/播放</string>
+    <string name="custom_player_swipe_skip">滑动切歌</string>
+    <string name="custom_player_cover_shadow">专辑图阴影</string>
+    <string name="custom_player_shadow_intensity">阴影强度</string>
+    <string name="custom_player_hidden_buttons">隐藏按钮</string>
+    <string name="custom_player_auto_distribute">自动均分</string>
+    <string name="custom_player_keep_slots">保留槽位</string>
+    <string name="custom_player_subtitle_label">副标题</string>
+    <string name="custom_player_lyrics_lines_label">显示行数</string>
+    <string name="custom_player_one_line">1 行</string>
+    <string name="custom_player_three_lines">3 行</string>
+    <string name="custom_player_time_label">时间</string>
+    <string name="custom_player_progress_thickness">进度条粗细</string>
+    <string name="custom_player_spectrum_height">频谱高度</string>
+
+    <!-- Equalizer screen -->
+    <string name="eq_section_presets">预设</string>
+    <string name="eq_section_global_gain">全局增益</string>
+    <string name="eq_band_count">%1$d 段</string>
+    <string name="eq_status_active">实时生效</string>
+    <string name="eq_status_bypassed">已旁路</string>
+    <string name="eq_drag_hint">上下拖动调节频段</string>
+    <string name="eq_editing_draft">当前编辑</string>
+    <string name="eq_system_presets_hint">播放开始后可读取系统预设</string>
+    <string name="eq_my_presets">我的配置</string>
+    <string name="eq_save_preset_action">保存为配置</string>
+    <string name="eq_reset_flat_action">重置平直</string>
+    <string name="eq_delete_preset_action">删除配置</string>
+    <string name="eq_gain_label">增益</string>
+    <string name="eq_global_gain_desc">独立于预设保存；用于整体抬高或降低 EQ 输出，正增益会经过限幅保护。</string>
+    <string name="eq_system_preset_fallback">系统预设 %1$d</string>
+    <string name="eq_custom_preset_label">自定义 · %1$s</string>
+    <string name="eq_save_dialog_title">保存自定义配置</string>
+    <string name="eq_save_dialog_placeholder">例如：人声增强</string>
+
+    <!-- Letter lyrics & Now Playing -->
+    <string name="letter_lyrics_overview_cd">信笺歌词总览</string>
+    <string name="letter_lyrics_pinch_cd">信笺歌词，双指合拢查看已经写下的信纸</string>
+    <string name="letter_lyrics_back_to_current">返回当前信纸</string>
+    <string name="letter_lyrics_view_overview">查看信笺总览</string>
+    <string name="letter_lyrics_pinch_hint">双指合拢，查看已经写下的信</string>
+    <string name="letter_lyrics_sheet_number">第 %1$d 笺</string>
+    <string name="lyrics_empty">暂无歌词</string>
+    <string name="cd_enter_cover_flow_immersive">进入封面流沉浸模式</string>
+    <string name="sleep_timer_set_extend_toast">将在 %1$s 后等待当前曲结束并停止播放</string>
+    <string name="sleep_timer_set_toast">将在 %1$s 后停止播放</string>
+    <string name="sleep_timer_off_toast">已关闭睡眠定时</string>
+    <string name="sleep_timer_ended_toast">睡眠定时已结束，播放已暂停</string>
+
+    <!-- Library analysis screen -->
+    <string name="analysis_scan_hint">请先在设置中扫描本地音乐</string>
+    <string name="analysis_container_format">容器格式</string>
+    <string name="analysis_quality_tier">音质分级</string>
+    <string name="analysis_unit_tracks">首</string>
+    <string name="analysis_caption_tracks">曲目</string>
+    <string name="analysis_caption_library_size">曲库体积</string>
+    <string name="analysis_unit_plays">次</string>
+    <string name="analysis_caption_play_count">播放次数</string>
+    <string name="analysis_played_summary">%1$s 首有记录 · %2$s</string>
+    <string name="analysis_no_play_history">暂无播放记录</string>
+    <string name="analysis_listen_minutes">%1$d 分钟</string>
+
+    <!-- Metadata debug screen -->
+    <string name="metadata_debug_title">元数据调试</string>
+    <string name="metadata_debug_empty">暂无歌曲，请先扫描曲库</string>
+    <string name="metadata_debug_load_failed">加载失败：%1$s</string>
+    <string name="cd_refresh">刷新</string>
+
+    <!-- Track detail screen -->
+    <string name="song_detail_screen_title">歌曲详情</string>
+    <string name="song_detail_loudness_done">响度分析完成 · %1$.1f LUFS</string>
+    <string name="song_detail_loudness_failed">响度分析失败：%1$s</string>
+    <string name="song_detail_unknown_error">未知错误</string>
+    <string name="song_detail_analyzing_loudness_cd">正在分析响度</string>
+    <string name="song_detail_analyze_loudness_cd">分析响度</string>
+    <string name="song_detail_scanning_loudness_title">正在扫描响度数据</string>
+    <string name="song_detail_scanning_loudness_desc">正在读取整首音频并计算综合响度与采样峰值。完成后会自动保存分析结果。</string>
+
+    <!-- Sound FX screen -->
+    <string name="sound_fx_title">音效实验室</string>
+    <string name="sound_fx_status_active">正在软件处理当前播放 · 硬件 offload 已关闭</string>
+    <string name="sound_fx_status_neutral">已打开，参数仍是中性，出声仍旁路</string>
+    <string name="sound_fx_status_off">已关闭。打开后只有非默认参数才会进入软件处理</string>
+    <string name="sound_fx_section_stereo">立体声</string>
+    <string name="sound_fx_stereo_width_title">立体声宽度</string>
+    <string name="sound_fx_stereo_width_desc" formatted="false">100% 为原声。低于 100% 收窄，0% 为单声道。</string>
+    <string name="sound_fx_section_tone">音色</string>
+    <string name="sound_fx_bass_title">低音</string>
+    <string name="sound_fx_bass_desc">100 Hz 低架</string>
+    <string name="sound_fx_treble_title">高音</string>
+    <string name="sound_fx_treble_desc">10 kHz 高架</string>
+    <string name="sound_fx_section_reverb">混响</string>
+    <string name="sound_fx_room_size_title">房间大小</string>
+    <string name="sound_fx_room_size_desc">越大尾音越长</string>
+    <string name="sound_fx_damping_title">高频阻尼</string>
+    <string name="sound_fx_damping_desc">越大尾音越闷</string>
+    <string name="sound_fx_wet_mix_title">湿比</string>
+    <string name="sound_fx_wet_mix_desc">0 为关闭</string>
+    <string name="sound_fx_section_surround">360° 环绕</string>
+    <string name="sound_fx_surround_intensity_title">强度</string>
+    <string name="sound_fx_surround_intensity_desc">0 为关闭。耳机上更明显；开环绕时不再叠加立体声宽度。</string>
+    <string name="sound_fx_surround_speed_title">转速</string>
+    <string name="sound_fx_surround_speed_desc">绕头旋转，0 为定点</string>
+    <string name="sound_fx_reset_defaults">重置默认</string>
+    <string name="sound_fx_footer_note">只作用于 Shared PCM。USB 独占输出保持旁路。默认关闭，不会改变 HiFi 直通。</string>
+
+    <!-- Spatial audio screen -->
+    <string name="spatial_audio_title">空间音频</string>
+    <string name="spatial_audio_section_status">系统状态</string>
+    <string name="spatial_audio_platform_api">平台 API</string>
+    <string name="spatial_audio_api_supported">已支持（Android 12L / API 32+）</string>
+    <string name="spatial_audio_api_unsupported">不支持（需要 Android 12L / API 32+）</string>
+    <string name="spatial_audio_device_support">设备支持</string>
+    <string name="spatial_audio_output_available">当前输出可用</string>
+    <string name="spatial_audio_system_enabled">系统已启用</string>
+    <string name="spatial_audio_51_spatializable">5.1 PCM 48 kHz 可空间化</string>
+    <string name="spatial_audio_head_tracking">头部跟踪</string>
+    <string name="spatial_audio_section_notes">说明</string>
+    <string name="spatial_audio_notes_body">这里只读取 Android 系统 Spatializer 状态，不会强制开启空间音频。5.1 PCM 探测结果不代表普通立体声曲目一定会被空间化。</string>
+    <string name="spatial_audio_yes">是</string>
+    <string name="spatial_audio_no">否</string>
+    <string name="spatial_audio_unknown">未知</string>
+    <string name="spatial_audio_available">可用</string>
+    <string name="spatial_audio_unavailable">不可用</string>
+
+    <!-- Version & updates screen -->
+    <string name="version_update_title">版本与更新</string>
+    <string name="version_update_section_current">当前版本</string>
+    <string name="version_update_checking_title">正在检查更新…</string>
+    <string name="version_update_checking_subtitle">请稍候</string>
+    <string name="version_update_failed_title">检查更新失败</string>
+    <string name="version_update_section_changelog">更新日志</string>
+    <string name="version_update_no_changelog">暂无更新日志</string>
+    <string name="version_update_section_download">下载新版本</string>
+    <string name="version_update_lanzou">蓝奏云下载（密码：gn0e）</string>
+    <string name="version_update_github">GitHub 下载</string>
+    <string name="version_update_up_to_date_title">已是最新版本</string>
+    <string name="version_update_up_to_date_subtitle">当前没有可用更新</string>
+    <string name="version_update_recheck">重新检查</string>
+
+    <!-- Usage tutorial -->
+    <string name="tutorial_header_brand">MICA / 使用技巧</string>
+    <string name="tutorial_skip">跳过</string>
+    <string name="tutorial_prev">上一步</string>
+    <string name="tutorial_next">下一步</string>
+    <string name="tutorial_get_started">开始使用</string>
+    <string name="tutorial_drawer_title">向右滑，打开侧栏</string>
+    <string name="tutorial_drawer_instruction">在主页单指向右滑动，展开侧栏。</string>
+    <string name="tutorial_drawer_detail">向左滑可收起。进入详情页后，先返回主页再使用。</string>
+    <string name="tutorial_drawer_result">歌曲、专辑、文件夹，随手切换</string>
+    <string name="tutorial_zoom_title">双指缩放，换个视角</string>
+    <string name="tutorial_zoom_instruction">在歌曲列表上用双指张开或捏合。</string>
+    <string name="tutorial_zoom_detail">调整歌曲显示样式，让封面更醒目，或让列表更紧凑。</string>
+    <string name="tutorial_zoom_result">同一份音乐，不同的浏览方式</string>
+    <string name="tutorial_locate_title">长按，定位当前歌曲</string>
+    <string name="tutorial_locate_instruction">长按底部的迷你播放栏。</string>
+    <string name="tutorial_locate_detail">当前歌曲在曲库中时，会返回歌曲列表并滚动到它的位置。当前曲始终高亮。</string>
+    <string name="tutorial_locate_result">当前歌曲已定位</string>
+    <string name="tutorial_menu_title">封面里，还有更多操作</string>
+    <string name="tutorial_menu_instruction">在播放页长按专辑封面，打开菜单。</string>
+    <string name="tutorial_menu_detail">睡眠定时、变速 / 变调等操作都在这里。下图以标准封面为例。</string>
+    <string name="tutorial_menu_result">更多播放操作，就在封面菜单里</string>
+    <string name="tutorial_folders_title">左右滑，切换文件夹层级</string>
+    <string name="tutorial_folders_instruction">在「层级浏览」模式的文件夹统合页左右滑动。</string>
+    <string name="tutorial_folders_detail">仅层级浏览模式支持；可切换不同深度的统合页，只有一层时无法继续切换。</string>
+    <string name="tutorial_folders_result">层级浏览：从同层文件夹，浏览到更深一层</string>
+    <string name="tutorial_sort_title">排好顺序，再锁定</string>
+    <string name="tutorial_sort_instruction">先选「自定义」，拖动把手调整歌曲顺序。</string>
+    <string name="tutorial_sort_detail">再次点击「自定义」变为「自定义·锁定」，把手消失；再点可解锁。</string>
+    <string name="tutorial_sort_result">自定义顺序已锁定，拖动把手已隐藏</string>
+    <string name="tutorial_demo_cd">%1$s %2$s。真实界面组件演示，不需要操作。</string>
+    <string name="tutorial_scan_invite_prompt">扫描中，是否打开使用技巧？</string>
+    <string name="tutorial_folder_hierarchy_caption">层级浏览 · 文件夹统合</string>
+    <string name="tutorial_folder_albums">专辑</string>
+    <string name="tutorial_folder_favorites">收藏</string>
+    <string name="tutorial_folder_live">现场</string>
+    <string name="tutorial_menu_sleep_timer">睡眠定时</string>
+    <string name="tutorial_cd_long_press_cover">长按专辑封面</string>
+    <string name="tutorial_sort_custom">自定义</string>
+    <string name="tutorial_sort_title_asc">标题 ↑</string>
+    <string name="tutorial_sort_method">排序方式</string>
+    <string name="tutorial_sample_album">日常的声音</string>
+    <string name="tutorial_sample_song_1">夜航</string>
+    <string name="tutorial_sample_song_2">晴天来信</string>
+    <string name="tutorial_sample_song_3">山间回声</string>
+    <string name="tutorial_sample_song_4">慢慢醒来</string>
+    <string name="tutorial_locate_song_1">晨光</string>
+    <string name="tutorial_locate_song_2">雨后</string>
+    <string name="tutorial_locate_song_3">远山</string>
+    <string name="tutorial_locate_song_4">海风</string>
+    <string name="tutorial_locate_song_5">归途</string>
+    <string name="tutorial_locate_song_6">午后</string>
+    <string name="tutorial_locate_song_7">星河</string>
+    <string name="tutorial_locate_song_8">晚霞</string>
+</resources>

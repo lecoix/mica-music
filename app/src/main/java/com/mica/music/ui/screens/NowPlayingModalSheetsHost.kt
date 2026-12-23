@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.mica.music.R
 import com.mica.music.data.AlbumBrowseKey
 import com.mica.music.data.DsdSupport
 import com.mica.music.data.LyricsUiSettings
@@ -203,9 +205,9 @@ internal fun NowPlayingModalSheetsHost(
                 scope.launch {
                     val label = SleepTimerController.presetLabel(context, minutes)
                     val message = if (extendToTrackEnd) {
-                        "将在 $label 后等待当前曲结束并停止播放"
+                        context.getString(R.string.sleep_timer_set_extend_toast, label)
                     } else {
-                        "将在 $label 后停止播放"
+                        context.getString(R.string.sleep_timer_set_toast, label)
                     }
                     snackbarHostState.showSnackbar(message)
                 }
@@ -213,7 +215,7 @@ internal fun NowPlayingModalSheetsHost(
             onCancel = {
                 sleepTimer.cancel()
                 scope.launch {
-                    snackbarHostState.showSnackbar("已关闭睡眠定时")
+                    snackbarHostState.showSnackbar(context.getString(R.string.sleep_timer_off_toast))
                 }
             },
             landscape = isLandscapeWindow,
@@ -255,9 +257,9 @@ internal fun NowPlayingModalSheetsHost(
     modalState.pendingDeleteSong?.let { deleteSong ->
         MicaConfirmDialog(
             visible = true,
-            title = "删除音乐",
-            message = "确定从设备删除「${deleteSong.title}」？此操作不可撤销。",
-            confirmLabel = "删除",
+            title = stringResource(R.string.song_menu_delete_track),
+            message = stringResource(R.string.confirm_delete_song_message, deleteSong.title),
+            confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = {
                 performNowPlayingSongDelete(
@@ -302,13 +304,13 @@ private fun handleNowPlayingSongMenuAction(
         }
         SongMenuAction.Share -> {
             if (!shareSong(context, target)) {
-                scope.launch { snackbarHostState.showSnackbar("无法分享此歌曲") }
+                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_share_song_failed)) }
             }
             modalState.actionMenuSong = null
         }
         SongMenuAction.EditTags -> {
             if (!openSongInTagEditor(context, target)) {
-                scope.launch { snackbarHostState.showSnackbar("未找到可用的标签编辑应用") }
+                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.home_tag_editor_not_found)) }
             }
             modalState.actionMenuSong = null
         }

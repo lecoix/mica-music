@@ -59,11 +59,13 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import com.mica.music.R
 import com.mica.music.data.LyricDisplayRows
 import com.mica.music.data.DEFAULT_LYRICS_PAGE_FONT_SIZE_SP
 import com.mica.music.data.DEFAULT_LYRICS_PAGE_LINE_SPACING_DP
@@ -131,7 +133,7 @@ internal fun ExpandedLyricsPanel(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = EmptyLyricsText,
+                text = stringResource(R.string.lyrics_empty),
                 style = textStyle,
                 color = colors.secondary,
                 textAlign = textAlign,

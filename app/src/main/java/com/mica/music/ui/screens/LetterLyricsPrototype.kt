@@ -54,6 +54,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -127,18 +128,23 @@ internal fun LetterLyricsPrototype(
         hintVisible = false
     }
 
+    val overviewCd = stringResource(R.string.letter_lyrics_overview_cd)
+    val pinchCd = stringResource(R.string.letter_lyrics_pinch_cd)
+    val backToCurrentLabel = stringResource(R.string.letter_lyrics_back_to_current)
+    val viewOverviewLabel = stringResource(R.string.letter_lyrics_view_overview)
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .semantics {
                 contentDescription = if (overviewVisible) {
-                    "信笺歌词总览"
+                    overviewCd
                 } else {
-                    "信笺歌词，双指合拢查看已经写下的信纸"
+                    pinchCd
                 }
                 customActions = listOf(
                     CustomAccessibilityAction(
-                        label = if (overviewVisible) "返回当前信纸" else "查看信笺总览",
+                        label = if (overviewVisible) backToCurrentLabel else viewOverviewLabel,
                     ) {
                         overviewVisible = !overviewVisible
                         true
@@ -360,7 +366,7 @@ internal fun LetterLyricsPrototype(
                 .padding(bottom = 34.dp),
         ) {
             Text(
-                text = "双指合拢，查看已经写下的信",
+                text = stringResource(R.string.letter_lyrics_pinch_hint),
                 color = LETTER_INK.copy(alpha = 0.42f),
                 style = lyricStyle.copy(
                     fontSize = 12.sp,
@@ -541,7 +547,7 @@ private fun LetterPagesOverview(
                         modifier = Modifier.fillMaxSize(),
                     )
                     Text(
-                        text = "第 ${index + 1} 笺",
+                        text = stringResource(R.string.letter_lyrics_sheet_number, index + 1),
                         color = LETTER_INK.copy(alpha = if (isCurrentPage) 0.5f else 0.34f),
                         style = lyricStyle.copy(
                             fontSize = 10.sp,
@@ -589,7 +595,7 @@ private fun LetterPagesOverview(
                         modifier = Modifier.fillMaxSize(),
                     )
                     Text(
-                        text = "第 ${pageIndex + 1} 笺",
+                        text = stringResource(R.string.letter_lyrics_sheet_number, pageIndex + 1),
                         color = LETTER_INK.copy(alpha = 0.5f),
                         style = lyricStyle.copy(
                             fontSize = 11.sp,

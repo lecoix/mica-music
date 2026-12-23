@@ -13,9 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.mica.music.R
 import com.mica.music.data.LyricLine
 import com.mica.music.data.LyricTextPart
 import com.mica.music.data.LyricToken
@@ -30,8 +32,6 @@ import com.mica.music.ui.components.rememberPlayerLyricLineStepPx
 import com.mica.music.ui.components.rememberPlayerPanelLyricStyle
 import com.mica.music.ui.theme.HifiSpacing
 import com.mica.music.ui.theme.PlayerContentColors
-
-internal const val EmptyLyricsText = "暂无歌词"
 
 internal fun List<LyricLine>.hasDisplayableLyrics(): Boolean =
     any { it.text.isNotBlank() }
@@ -116,7 +116,7 @@ private fun EmptyCompactLyrics(
     textAlign: TextAlign,
 ) {
     Text(
-        text = EmptyLyricsText,
+        text = stringResource(R.string.lyrics_empty),
         style = textStyle,
         color = colors.tertiary,
         textAlign = textAlign,
@@ -169,7 +169,7 @@ private fun CompactLyricsRows(
                 textAlign = textAlign,
             )
             displayIndex < 0 -> Text(
-                text = lyrics.firstOrNull()?.text ?: EmptyLyricsText,
+                text = lyrics.firstOrNull()?.text ?: stringResource(R.string.lyrics_empty),
                 style = textStyle,
                 color = colors.tertiary,
                 textAlign = textAlign,
@@ -214,7 +214,7 @@ private fun CompactSingleLyricLine(
 ) {
     val lineText = when {
         displayIndex in lyrics.indices -> lyrics[displayIndex].text
-        else -> lyrics.firstOrNull()?.text ?: EmptyLyricsText
+        else -> lyrics.firstOrNull()?.text ?: stringResource(R.string.lyrics_empty)
     }
     LyricLineBlock(
         text = lineText,

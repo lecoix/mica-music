@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.mica.music.R
 import com.mica.music.data.preferences.UsageTutorialPreferences
 import com.mica.music.data.SongSortField
 import com.mica.music.data.SortDirection
@@ -57,7 +58,8 @@ class UsageTutorialTest {
                 SongSortChoices(SongSortField.CUSTOM, SortDirection.DESC, true, true) { field, direction -> applied = field to direction }
             }
         }
-        compose.onNodeWithText("${context.getString(SongSortField.CUSTOM.labelRes)}·锁定").performClick()
+        val lockedLabel = context.getString(R.string.sort_field_locked, context.getString(SongSortField.CUSTOM.labelRes))
+        compose.onNodeWithText(lockedLabel).performClick()
         assertEquals(SongSortField.CUSTOM to SortDirection.ASC, applied)
         compose.onNodeWithText(context.getString(SongSortField.TITLE.labelRes)).performClick()
         assertEquals(SongSortField.TITLE to SortDirection.DESC, applied)
@@ -77,19 +79,24 @@ class UsageTutorialTest {
                 }
             }
         }
-        compose.onNodeWithText(UsageTip.DRAWER.title).assertDoesNotExist()
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        val invitePrompt = context.getString(R.string.tutorial_scan_invite_prompt)
+        val yesLabel = context.getString(R.string.spatial_audio_yes)
+        val nextLabel = context.getString(R.string.tutorial_next)
+        val startLabel = context.getString(R.string.tutorial_get_started)
+        val closeLabel = context.getString(R.string.action_close)
+        compose.onNodeWithText(context.getString(UsageTip.DRAWER.titleRes)).assertDoesNotExist()
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
         compose.runOnIdle { scanning = true }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertIsDisplayed()
-        compose.onNodeWithText("是").performClick()
+        compose.onNodeWithText(invitePrompt).assertIsDisplayed()
+        compose.onNodeWithText(yesLabel).performClick()
         UsageTip.entries.forEachIndexed { index, tip ->
-            compose.onNodeWithText(tip.title).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(tip.titleRes)).assertIsDisplayed()
             if (index < UsageTip.entries.lastIndex) {
-                compose.onNodeWithText("下一步").performClick()
+                compose.onNodeWithText(nextLabel).performClick()
                 compose.runOnIdle { assertEquals(index + 1, UsageTutorialPreferences.page(context)) }
             }
         }
-        compose.onNodeWithText("开始使用").performClick()
+        compose.onNodeWithText(startLabel).performClick()
         compose.runOnIdle {
             assertTrue(UsageTutorialPreferences.isCompleted(context))
             UsageTutorialPreferences.savePage(context, 3)
@@ -98,9 +105,9 @@ class UsageTutorialTest {
             assertTrue(UsageTutorialPreferences.isCompleted(context))
         }
         compose.onNodeWithText("重新查看教程").performClick()
-        compose.onNodeWithText(UsageTip.DRAWER.title).assertIsDisplayed()
-        compose.onNodeWithText("下一步").performClick()
-        compose.onNodeWithText("关闭").performClick()
+        compose.onNodeWithText(context.getString(UsageTip.DRAWER.titleRes)).assertIsDisplayed()
+        compose.onNodeWithText(nextLabel).performClick()
+        compose.onNodeWithText(closeLabel).performClick()
         compose.onNodeWithText("重新查看教程").assertExists()
         assertEquals(0, UsageTutorialPreferences.page(context))
     }
@@ -114,20 +121,23 @@ class UsageTutorialTest {
                 if (mount) UsageTutorialScanInvitation(scanInProgress = { scanning })
             }
         }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        val invitePrompt = context.getString(R.string.tutorial_scan_invite_prompt)
+        val yesLabel = context.getString(R.string.spatial_audio_yes)
+        val noLabel = context.getString(R.string.spatial_audio_no)
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
         compose.runOnIdle { scanning = true }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertIsDisplayed()
-        assertTrue(compose.onNodeWithText("是").getUnclippedBoundsInRoot().left < compose.onNodeWithText("否").getUnclippedBoundsInRoot().left)
+        compose.onNodeWithText(invitePrompt).assertIsDisplayed()
+        assertTrue(compose.onNodeWithText(yesLabel).getUnclippedBoundsInRoot().left < compose.onNodeWithText(noLabel).getUnclippedBoundsInRoot().left)
         compose.onNode(isDialog()).captureRoboImage(
             "../../../build/reports/usage-tutorial/scan-question.png",
             reviewCaptureOptions,
         )
-        compose.onNodeWithText("否").performClick()
+        compose.onNodeWithText(noLabel).performClick()
         assertTrue(scanning)
         assertTrue(UsageTutorialPreferences.isCompleted(context))
         compose.runOnIdle { scanning = false; mount = false }
         compose.runOnIdle { mount = true; scanning = true }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
     }
 
     @Test fun oldInstallAndExternalOpenDoNotShowScanInvitation() {
@@ -135,12 +145,13 @@ class UsageTutorialTest {
         var enabled by mutableStateOf(false)
         var scanning by mutableStateOf(true)
         compose.setContent { MicaTheme { UsageTutorialScanInvitation({ scanning }, enabled) } }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        val invitePrompt = context.getString(R.string.tutorial_scan_invite_prompt)
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
         // Disabled collection must not claim the first opportunity; it remains available on normal entry.
         compose.runOnIdle { enabled = true }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertIsDisplayed()
+        compose.onNodeWithText(invitePrompt).assertIsDisplayed()
         compose.runOnIdle { enabled = false }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
         compose.runOnIdle {
             scanning = false
             context.deleteSharedPreferences("mica_usage_tutorial")
@@ -148,7 +159,7 @@ class UsageTutorialTest {
             UsageTutorialPreferences.initialize(context)
         }
         compose.runOnIdle { enabled = true; scanning = true }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertDoesNotExist()
+        compose.onNodeWithText(invitePrompt).assertDoesNotExist()
     }
 
     @Test fun scanInvitationAndAcceptedPageSurviveActivityStateRestoration() {
@@ -159,14 +170,15 @@ class UsageTutorialTest {
                 MicaTheme(darkTheme = false) { UsageTutorialScanInvitation({ true }) }
             }
         }
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertIsDisplayed()
+        val invitePrompt = context.getString(R.string.tutorial_scan_invite_prompt)
+        compose.onNodeWithText(invitePrompt).assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("扫描中，是否打开使用技巧？").assertIsDisplayed()
-        compose.onNodeWithText("是").performClick()
-        compose.onNodeWithText("下一步").performClick()
+        compose.onNodeWithText(invitePrompt).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.spatial_audio_yes)).performClick()
+        compose.onNodeWithText(context.getString(R.string.tutorial_next)).performClick()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText(UsageTip.ZOOM.title).assertIsDisplayed()
-        compose.onNodeWithText("跳过").performClick()
+        compose.onNodeWithText(context.getString(UsageTip.ZOOM.titleRes)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tutorial_skip)).performClick()
         assertFalse(UsageTutorialPreferences.claimScanInvitation(context))
     }
 
@@ -187,10 +199,10 @@ class UsageTutorialTest {
                 }
             }
         }
-        compose.onNodeWithText(UsageTip.LOCATE.title).assertIsDisplayed()
-        compose.onNodeWithText("上一步").performClick()
-        compose.onNodeWithText(UsageTip.ZOOM.title).assertIsDisplayed()
-        compose.onNodeWithText("跳过").performClick()
+        compose.onNodeWithText(context.getString(UsageTip.LOCATE.titleRes)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tutorial_prev)).performClick()
+        compose.onNodeWithText(context.getString(UsageTip.ZOOM.titleRes)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tutorial_skip)).performClick()
         assertTrue(UsageTutorialPreferences.isCompleted(context))
     }
 
@@ -207,13 +219,17 @@ class UsageTutorialTest {
                 }
             }
         }
-        val current = compose.onNodeWithContentDescription("播放 夜航，Mica Sessions")
+        val current = compose.onNodeWithContentDescription(
+            context.getString(R.string.cd_song_play, context.getString(R.string.tutorial_sample_song_1), "Mica Sessions"),
+        )
         current.assertIsSelected().assertIsNotDisplayed()
         compose.runOnIdle { time = .65f }
         current.assertIsSelected()
         compose.runOnIdle { time = 1f }
         current.assertIsSelected().assertIsDisplayed()
-        compose.onNodeWithContentDescription("播放 晨光，Mica Sessions").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.cd_song_play, context.getString(R.string.tutorial_locate_song_1), "Mica Sessions"),
+        ).assertIsNotDisplayed()
     }
 
     @Test fun sortMovesTwoSongsThenLocksWithoutResettingOrder() {
@@ -226,20 +242,22 @@ class UsageTutorialTest {
             }
         }
         fun order(): List<Int> = (0..3).sortedBy { compose.onNodeWithTag("sort-tutorial-$it").getUnclippedBoundsInRoot().top.value }
-        compose.onAllNodesWithContentDescription("拖动排序").assertCountEquals(0)
+        val dragCd = context.getString(R.string.cd_drag_reorder)
+        val lockedLabel = context.getString(R.string.sort_field_locked, context.getString(SongSortField.CUSTOM.labelRes))
+        compose.onAllNodesWithContentDescription(dragCd).assertCountEquals(0)
         compose.runOnIdle { time = .28f }
-        compose.onAllNodesWithContentDescription("拖动排序").assertCountEquals(4)
+        compose.onAllNodesWithContentDescription(dragCd).assertCountEquals(4)
         assertEquals(listOf(0, 1, 2, 3), order())
         compose.runOnIdle { time = .47f }
         assertEquals(listOf(1, 2, 0, 3), order())
         compose.runOnIdle { time = .65f }
         assertEquals(listOf(1, 3, 2, 0), order())
         compose.runOnIdle { time = .84f }
-        compose.onAllNodesWithText("自定义·锁定", useUnmergedTree = true).assertCountEquals(2)
-        compose.onAllNodesWithContentDescription("拖动排序").assertCountEquals(0)
+        compose.onAllNodesWithText(lockedLabel, useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithContentDescription(dragCd).assertCountEquals(0)
         compose.runOnIdle { time = 1f }
         assertEquals(listOf(1, 3, 2, 0), order())
-        compose.onAllNodesWithContentDescription("拖动排序").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(dragCd).assertCountEquals(0)
     }
 
     @Test fun captureLessonStages() {
@@ -258,7 +276,13 @@ class UsageTutorialTest {
         stages.forEach { (lesson, times) ->
             times.forEachIndexed { index, frame ->
                 compose.runOnIdle { tip = lesson; time = frame }
-                compose.onNodeWithContentDescription("${lesson.instruction} ${lesson.result}。真实界面组件演示，不需要操作。").assertExists()
+                compose.onNodeWithContentDescription(
+                    context.getString(
+                        R.string.tutorial_demo_cd,
+                        context.getString(lesson.instructionRes),
+                        context.getString(lesson.resultRes),
+                    ),
+                ).assertExists()
                 compose.onRoot().captureRoboImage(
                     "../../../build/reports/usage-tutorial/stage-${lesson.name.lowercase()}-$index.png",
                     reviewCaptureOptions,
@@ -274,8 +298,8 @@ class UsageTutorialTest {
                 MicaTheme(darkTheme = false) { UsageTutorialScreen(0, {}, {}) }
             }
         }
-        compose.onNodeWithText("下一步").assertIsDisplayed()
-        compose.onNodeWithText("跳过").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tutorial_next)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.tutorial_skip)).assertIsDisplayed()
     }
 
     private fun capturePages(dark: Boolean) {
@@ -288,8 +312,10 @@ class UsageTutorialTest {
         }
         UsageTip.entries.forEachIndexed { index, tip ->
             compose.runOnIdle { page = index }
-            compose.onNodeWithText(tip.title).assertIsDisplayed()
-            compose.onNodeWithText(if (index == UsageTip.entries.lastIndex) "开始使用" else "下一步").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(tip.titleRes)).assertIsDisplayed()
+            compose.onNodeWithText(
+                context.getString(if (index == UsageTip.entries.lastIndex) R.string.tutorial_get_started else R.string.tutorial_next),
+            ).assertIsDisplayed()
             // Review artifacts, not golden images of an unapproved design.
             val directory = File("build/reports/usage-tutorial").apply { mkdirs() }
             // Project Roborazzi strategy resolves paths from app/src/test/snapshots, even absolute Windows paths.
@@ -299,6 +325,6 @@ class UsageTutorialTest {
             )
         }
         assertEquals(preferencesBefore, context.getSharedPreferences("mica_settings", Context.MODE_PRIVATE).all)
-        assertTrue(TutorialSongs.all { it.mediaUri.isEmpty() && it.albumArtUri == null })
+        assertTrue(tutorialSongs(context).all { it.mediaUri.isEmpty() && it.albumArtUri == null })
     }
 }

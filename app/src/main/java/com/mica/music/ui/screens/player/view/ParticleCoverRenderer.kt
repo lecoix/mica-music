@@ -1242,7 +1242,7 @@ void main() {
     float globalBreathWave = sin(uTime * 0.1300);
     float localBreathWave = sin(uTime * mix(0.030, 0.060, aDetach) + aSeed * 6.2831853);
     float breath = 0.5 + 0.5 * mix(globalBreathWave, localBreathWave, 0.38);
-    // 呼吸用整体缩放：基座已超屏（uLyricsSpread），收缩相位仍盖住屏幕，避免向心位移留边。
+    // Scale uniformly for breathing: the base already overscans the screen (uLyricsSpread), so the contraction phase still covers the viewport without leaving gaps.
     float breathFieldScale = 1.0 + uBreathAmount * globalBreathWave * 0.04;
     xy *= mix(1.0, breathFieldScale, uLyrics);
     vec2 breathDrift = normalize(randomOffset + vec2(0.001, -0.001)) *

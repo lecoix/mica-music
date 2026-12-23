@@ -8,10 +8,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mica.music.R
 import com.mica.music.data.LyricsBilingualDisplayMode
 import com.mica.music.data.LyricsRenderState
 import com.mica.music.ui.components.LyricLineBlock
@@ -58,7 +60,7 @@ internal fun LandscapeSingleLineLyrics(
     ) {
         if (!lyrics.hasDisplayableLyrics()) {
             Text(
-                text = EmptyLyricsText,
+                text = stringResource(R.string.lyrics_empty),
                 style = textStyle,
                 color = colors.tertiary,
                 textAlign = TextAlign.Center,

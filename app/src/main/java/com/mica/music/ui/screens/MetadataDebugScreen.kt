@@ -32,9 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mica.music.R
 import com.mica.music.data.MusicLibrary
 import com.mica.music.playback.PlayerController
 import com.mica.music.data.Song
@@ -86,7 +88,7 @@ fun MetadataDebugContent(
         if (songs.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "暂无歌曲，请先扫描曲库",
+                    text = stringResource(R.string.metadata_debug_empty),
                     style = MicaTheme.typography.bodyMd,
                     color = MicaTheme.colors.textTertiary,
                 )
@@ -114,7 +116,7 @@ fun MetadataDebugContent(
 
         error?.let { msg ->
             Text(
-                text = "加载失败：$msg",
+                text = stringResource(R.string.metadata_debug_load_failed, msg),
                 style = MicaTheme.typography.bodySm,
                 color = MicaTheme.colors.accent,
                 modifier = Modifier.padding(horizontal = HifiSpacing.lg, vertical = HifiSpacing.sm),
@@ -181,12 +183,12 @@ fun MetadataDebugScreen(
             IconButton(onClick = onBack, modifier = Modifier.size(HifiSize.touchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = MicaTheme.colors.textPrimary,
                 )
             }
             Text(
-                text = "元数据调试",
+                text = stringResource(R.string.metadata_debug_title),
                 style = MicaTheme.typography.titleMd,
                 color = MicaTheme.colors.textPrimary,
             )
@@ -217,7 +219,7 @@ private fun SongPickerBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onPrev, enabled = total > 1) {
-            Icon(Icons.Outlined.ChevronLeft, "上一首", tint = MicaTheme.colors.textPrimary)
+            Icon(Icons.Outlined.ChevronLeft, stringResource(R.string.cd_previous_track), tint = MicaTheme.colors.textPrimary)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -236,10 +238,10 @@ private fun SongPickerBar(
             )
         }
         IconButton(onClick = onRefresh, enabled = !loading) {
-            Icon(Icons.Outlined.Refresh, "刷新", tint = MicaTheme.colors.textPrimary)
+            Icon(Icons.Outlined.Refresh, stringResource(R.string.cd_refresh), tint = MicaTheme.colors.textPrimary)
         }
         IconButton(onClick = onNext, enabled = total > 1) {
-            Icon(Icons.Outlined.ChevronRight, "下一首", tint = MicaTheme.colors.textPrimary)
+            Icon(Icons.Outlined.ChevronRight, stringResource(R.string.cd_next_track), tint = MicaTheme.colors.textPrimary)
         }
     }
 }

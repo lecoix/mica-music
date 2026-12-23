@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.mica.music.R
 import com.mica.music.data.AlbumBrowseKey
 import com.mica.music.data.AppUiSettings
 import com.mica.music.data.MusicLibrary
@@ -334,7 +335,7 @@ fun NowPlayingContent(
 
     LaunchedEffect(sleepTimer) {
         sleepTimer.expiredEvents.collect {
-            snackbarHostState.showSnackbar("睡眠定时已结束，播放已暂停")
+            snackbarHostState.showSnackbar(context.getString(R.string.sleep_timer_ended_toast))
         }
     }
 
