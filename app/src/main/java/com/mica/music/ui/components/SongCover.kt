@@ -165,8 +165,14 @@ fun SongCover(
             val underlayMemoryCacheKey = standardRequestSpec?.memoryCacheKey(underlayUri)
                 ?: decodeTarget?.memoryCacheKey(underlayUri)
                 ?: underlayUri
-            AsyncImage(
-                model = standardRequestSpec?.let { spec ->
+            val underlayRequest = remember(
+                context,
+                underlayUri,
+                standardRequestSpec,
+                decodeTarget,
+                underlayMemoryCacheKey,
+            ) {
+                standardRequestSpec?.let { spec ->
                     MicaImageLoaders.standardCoverRequest(context, underlayUri, spec)
                 } ?: ImageRequest.Builder(context)
                     .data(underlayUri)
@@ -180,7 +186,10 @@ fun SongCover(
                         memoryCacheKey(underlayMemoryCacheKey)
                         placeholderMemoryCacheKey(underlayMemoryCacheKey)
                     }
-                    .build(),
+                    .build()
+            }
+            AsyncImage(
+                model = underlayRequest,
                 imageLoader = coverImageLoader,
                 contentDescription = null,
                 contentScale = resolvedScale,
@@ -188,8 +197,16 @@ fun SongCover(
             )
         }
         if (!albumArtUri.isNullOrBlank()) {
-            AsyncImage(
-                model = standardRequestSpec?.let { spec ->
+            val mainRequest = remember(
+                context,
+                albumArtUri,
+                standardRequestSpec,
+                decodeTarget,
+                crossfadeMillis,
+                retryCacheSuffix,
+                requestMemoryCacheKey,
+            ) {
+                standardRequestSpec?.let { spec ->
                     MicaImageLoaders.standardCoverRequest(
                         context = context,
                         albumArtUri = albumArtUri,
@@ -211,7 +228,10 @@ fun SongCover(
                             placeholderMemoryCacheKey(requestMemoryCacheKey)
                         }
                     }
-                    .build(),
+                    .build()
+            }
+            AsyncImage(
+                model = mainRequest,
                 imageLoader = coverImageLoader,
                 contentDescription = contentDescription,
                 contentScale = resolvedScale,

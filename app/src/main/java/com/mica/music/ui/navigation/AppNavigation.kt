@@ -473,16 +473,21 @@ private fun rememberNowPlayingActions(
         )
     }
 
-private fun homePlaybackState(playerController: PlayerController): HomePlaybackState =
-    HomePlaybackState(
+@Composable
+private fun homePlaybackState(playerController: PlayerController): HomePlaybackState {
+    val progressState = playerController.playbackProgressState
+    val positionMsProvider = remember(progressState) { { progressState.positionMs } }
+    val positionRevisionProvider = remember(progressState) { { progressState.positionRevision } }
+    return HomePlaybackState(
         currentSong = playerController.playbackSurfaceState.currentSong,
         isPlaying = playerController.playbackSurfaceState.isPlaying,
-        positionMs = playerController.playbackProgressState.positionMs,
-        positionRevision = playerController.playbackProgressState.positionRevision,
+        positionMsProvider = positionMsProvider,
+        positionRevisionProvider = positionRevisionProvider,
         queue = playerController.playbackQueueState.queue,
         isBuffering = playerController.playbackSurfaceState.isBuffering,
         playbackSpeed = playerController.playbackSurfaceState.playbackTuning.speed,
     )
+}
 
 @Composable
 private fun rememberHomePlaybackActions(

@@ -25,12 +25,15 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -137,14 +140,18 @@ fun SongListPanel(
         )
     }
     val initialIndex = SongZoomOrder.indexOfFirst { it.id == initialPresetId }.coerceAtLeast(0)
-    val initialItemIndex = externalListState.firstVisibleItemIndex
-    val initialItemOffset = externalListState.firstVisibleItemScrollOffset
-    val states = List(SongZoomOrder.size) { index ->
+    val (initialItemIndex, initialItemOffset) = remember(zoomPage, externalListState) {
+        Snapshot.withoutReadObservation {
+            externalListState.firstVisibleItemIndex to externalListState.firstVisibleItemScrollOffset
+        }
+    }
+    val rawStates = List(SongZoomOrder.size) { index ->
         rememberLazyGridState(
             initialFirstVisibleItemIndex = if (index == initialIndex) initialItemIndex else 0,
             initialFirstVisibleItemScrollOffset = if (index == initialIndex) initialItemOffset else 0,
         )
     }
+    val states = remember(*rawStates.toTypedArray()) { rawStates }
     val zoomState = rememberPinchZoomState(
         presetCount = SongZoomOrder.size,
         initialIndex = initialIndex,
@@ -172,18 +179,32 @@ fun SongListPanel(
         zoomState.markGestureGeometryReady()
     }
 
-    // Keep callers that already own a LazyListState (Home navigation restoration) synchronized with
-    // whichever preset became authoritative after settle.
+    // Keep callers that already own a LazyListState (Home navigation restoration) synchronized
+    // when scrolling settles or the panel leaves composition, without per-frame scrollToItem churn.
     LaunchedEffect(zoomState.settledIndex, zoomPage) {
         val settled = zoomState.settledIndex
         // The target grid was already aligned when the gesture pair was introduced. Never restore
         // it again when the pair collapses at settle; that second scroll caused the visible jump.
         anchorCoordinator.resetTo(settled)
         val state = states[settled]
-        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
-            .collectLatest { (index, offset) ->
-                externalListState.scrollToItem(index, offset)
+        snapshotFlow { state.isScrollInProgress }
+            .collectLatest { scrolling ->
+                if (!scrolling) {
+                    externalListState.scrollToItem(
+                        state.firstVisibleItemIndex,
+                        state.firstVisibleItemScrollOffset,
+                    )
+                }
             }
+    }
+    DisposableEffect(zoomState.settledIndex, zoomPage, externalListState) {
+        val state = states[zoomState.settledIndex]
+        onDispose {
+            externalListState.requestScrollToItem(
+                state.firstVisibleItemIndex,
+                state.firstVisibleItemScrollOffset,
+            )
+        }
     }
 
     LaunchedEffect(locateRequestKey, locateSongId) {
@@ -210,56 +231,105 @@ fun SongListPanel(
                 ),
         ) {
             val progress = segment.progress
-            val transitionActive = segment.lowerIndex != segment.upperIndex
+            val settledIndex = zoomState.settledIndex
+            val transitionActive =
+                zoomState.gestureActive || zoomState.settling || segment.lowerIndex != segment.upperIndex
             val dominant = zoomState.dominantIndex
+            val showMorphOverlay = transitionActive && zoomState.gestureGeometryReady
 
             val lowerPreset = SongZoomOrder[segment.lowerIndex]
             val upperPreset = SongZoomOrder[segment.upperIndex]
 
-            // Keep all preset layout worlds measured from the first frame. Previously only the
-            // current world existed while settled, so the first pinch into each preset saw an empty
-            // target visibleItemsInfo for one frame and the visible overlay disappeared. These are
-            // lightweight geometry/interaction oracles: no cover decoding and no visible content.
-            SongZoomOrder.forEachIndexed { index, preset ->
-                SongZoomGeometryLayer(
+            // Settled scrolling renders directly in a single native LazyVerticalGrid so Compose
+            // reuses item measurements without per-pixel overlay recomposition. During a pinch,
+            // keep the settled grid mounted (hidden once geometry aligns) and mount only the
+            // adjacent target geometry oracle for the morph overlay.
+            val mountedIndices = if (transitionActive) {
+                if (segment.lowerIndex == segment.upperIndex) {
+                    listOf(settledIndex)
+                } else if (settledIndex == segment.lowerIndex) {
+                    listOf(settledIndex, segment.upperIndex)
+                } else if (settledIndex == segment.upperIndex) {
+                    listOf(settledIndex, segment.lowerIndex)
+                } else {
+                    listOf(segment.lowerIndex, segment.upperIndex)
+                }
+            } else {
+                listOf(settledIndex)
+            }
+
+            mountedIndices.forEach { index ->
+                val preset = SongZoomOrder[index]
+                key(index) {
+                    if (index == settledIndex) {
+                        SongZoomNativeLayer(
+                            songs = songs,
+                            preset = preset,
+                            landscape = landscape,
+                            state = states[index],
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            onSongClick = onSongClick,
+                            onSongOpenMenu = onSongOpenMenu,
+                            listBottomPadding = listBottomPadding,
+                            selectionMode = selectionMode,
+                            selectedSongIds = selectedSongIds,
+                            onSelectionToggle = onSelectionToggle,
+                            infoVisibility = infoVisibility,
+                            interactive = !transitionActive && index == dominant,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (showMorphOverlay) {
+                                        Modifier.graphicsLayer { alpha = 0f }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .zIndex(if (index == dominant) 1f else 0f),
+                        )
+                    } else {
+                        SongZoomGeometryLayer(
+                            songs = songs,
+                            preset = preset,
+                            landscape = landscape,
+                            state = states[index],
+                            onSongClick = onSongClick,
+                            onSongOpenMenu = onSongOpenMenu,
+                            listBottomPadding = listBottomPadding,
+                            selectionMode = selectionMode,
+                            selectedSongIds = selectedSongIds,
+                            onSelectionToggle = onSelectionToggle,
+                            interactive = false,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = 0f }
+                                .zIndex(0f),
+                        )
+                    }
+                }
+            }
+
+            if (showMorphOverlay) {
+                SongZoomMorphOverlay(
                     songs = songs,
-                    preset = preset,
+                    lowerPreset = lowerPreset,
+                    upperPreset = upperPreset,
                     landscape = landscape,
-                    state = states[index],
-                    onSongClick = onSongClick,
-                    onSongOpenMenu = onSongOpenMenu,
-                    listBottomPadding = listBottomPadding,
+                    lowerState = states[segment.lowerIndex],
+                    upperState = states[segment.upperIndex],
+                    progress = progress,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
                     selectionMode = selectionMode,
                     selectedSongIds = selectedSongIds,
-                    onSelectionToggle = onSelectionToggle,
-                    interactive = index == dominant,
+                    infoVisibility = infoVisibility,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = 0f }
-                        .zIndex(if (index == dominant) 1f else 0f),
+                        .clipToBounds()
+                        .zIndex(2f),
                 )
             }
-            // Keep one visible stable-key scene renderer even when settled. The LazyGrids above are
-            // permanently transparent geometry/interaction oracles, so landing on a preset never
-            // swaps the visible SongCover/Text tree back to SongRow/SongZoomGridTile.
-            SongZoomMorphOverlay(
-                songs = songs,
-                lowerPreset = lowerPreset,
-                upperPreset = upperPreset,
-                landscape = landscape,
-                lowerState = states[segment.lowerIndex],
-                upperState = states[segment.upperIndex],
-                progress = progress,
-                currentSongId = currentSongId,
-                isPlaying = isPlaying,
-                selectionMode = selectionMode,
-                selectedSongIds = selectedSongIds,
-                infoVisibility = infoVisibility,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clipToBounds()
-                    .zIndex(2f),
-            )
         }
     }
 
@@ -321,6 +391,160 @@ internal val SongZoomOrder = listOf(
     SongZoomPreset.LARGE_GRID,
 )
 
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongZoomNativeLayer(
+    songs: List<Song>,
+    preset: SongZoomPreset,
+    landscape: Boolean,
+    state: LazyGridState,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onSongClick: (String) -> Unit,
+    onSongOpenMenu: ((Song) -> Unit)?,
+    listBottomPadding: Dp,
+    selectionMode: Boolean,
+    selectedSongIds: Set<String>,
+    onSelectionToggle: (String) -> Unit,
+    infoVisibility: SongListInfoVisibility,
+    interactive: Boolean,
+    modifier: Modifier,
+) {
+    val columns = preset.columns(landscape)
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = state,
+        userScrollEnabled = interactive,
+        modifier = modifier,
+        contentPadding = if (preset.gridTile) {
+            PaddingValues(
+                start = HifiSpacing.md,
+                end = HifiSpacing.md,
+                bottom = listBottomPadding,
+            )
+        } else {
+            PaddingValues(bottom = listBottomPadding)
+        },
+        horizontalArrangement = if (preset.gridTile) {
+            Arrangement.spacedBy(HifiSpacing.md)
+        } else {
+            Arrangement.Start
+        },
+        verticalArrangement = if (preset.gridTile) {
+            Arrangement.spacedBy(HifiSpacing.lg)
+        } else {
+            Arrangement.Top
+        },
+    ) {
+        gridItemsIndexed(
+            items = songs,
+            key = { _, song -> song.id },
+            contentType = { _, _ -> preset },
+        ) { _, song ->
+            val isCurrent = currentSongId == song.id
+            val isSelected = selectionMode && song.id in selectedSongIds
+            if (preset.gridTile) {
+                SongZoomGridTile(
+                    song = song,
+                    isCurrent = isCurrent,
+                    isPlaying = isCurrent && isPlaying,
+                    selectionMode = selectionMode,
+                    isSelected = isSelected,
+                    infoVisibility = infoVisibility,
+                    onClick = {
+                        if (selectionMode) onSelectionToggle(song.id) else onSongClick(song.id)
+                    },
+                    onLongClick = if (!selectionMode) {
+                        onSongOpenMenu?.let { open -> { open(song) } }
+                    } else {
+                        null
+                    },
+                )
+            } else {
+                SongRow(
+                    song = song,
+                    isCurrent = isCurrent,
+                    isPlaying = isCurrent && isPlaying,
+                    onClick = {
+                        if (selectionMode) onSelectionToggle(song.id) else onSongClick(song.id)
+                    },
+                    onLongClick = if (!selectionMode) {
+                        onSongOpenMenu?.let { open -> { open(song) } }
+                    } else {
+                        null
+                    },
+                    selectionMode = selectionMode,
+                    isSelected = isSelected,
+                    showCover = preset.showCover,
+                    compact = preset.compact,
+                    infoVisibility = infoVisibility,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongZoomGridTile(
+    song: Song,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    infoVisibility: SongListInfoVisibility,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    val subtitleOverride = if (selectionMode && isSelected) {
+        stringResource(R.string.song_selected_label)
+    } else {
+        null
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(HifiSpacing.xs),
+    ) {
+        SongCover(
+            albumArtUri = song.albumArtUri,
+            fallbackColor = song.coverColor,
+            contentDescription = song.title,
+            noCoverPlaceholderResId = R.drawable.no_cover_placeholder_small,
+            decodeTarget = CoverDecodeTarget.forCompactCover(),
+            crossfadeMillis = 0,
+            allowPreviousImageUnderlay = false,
+            publishHoldoverOnSuccess = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = song.title,
+                style = MicaTheme.typography.bodyMd,
+                color = if (isSelected || isCurrent) MicaTheme.colors.accent else MicaTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (isPlaying) {
+                Spacer(Modifier.width(HifiSpacing.sm))
+                PlayingIndicator(modifier = Modifier.size(12.dp))
+            }
+        }
+        SongSubtitleLine(
+            song = song,
+            visibility = infoVisibility,
+            subtitleOverride = subtitleOverride,
+        )
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -599,13 +823,13 @@ internal fun SongZoomSceneItem(
 
     Layout(
         content = {
-            // Stable request + zero crossfade: normal-list <-> grid keeps the exact same bitmap node.
+            // Stable request + zero crossfade: normal-list <-> grid shares the compact cover cache key.
             SongCover(
                 albumArtUri = song.albumArtUri,
                 fallbackColor = song.coverColor,
                 contentDescription = song.title,
+                noCoverPlaceholderResId = R.drawable.no_cover_placeholder_small,
                 decodeTarget = CoverDecodeTarget.forCompactCover(),
-                stableMemoryCacheKey = song.albumArtUri,
                 crossfadeMillis = 0,
                 allowPreviousImageUnderlay = false,
                 publishHoldoverOnSuccess = false,

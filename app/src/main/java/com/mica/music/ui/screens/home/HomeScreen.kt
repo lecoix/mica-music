@@ -744,11 +744,6 @@ fun HomeScreen(
         uiSettings.globalLyricsOffsetMs,
         songLyricsOffsetMs,
     )
-    val stablePlaybackPositionMs = playbackState.positionMs
-    val lyricsPositionMs = LyricsTiming.effectivePositionMs(
-        stablePlaybackPositionMs,
-        effectiveLyricsOffsetMs,
-    )
     val infoRowLyricsSession = remember(
         currentSong?.id,
         currentSong?.title,
@@ -772,91 +767,19 @@ fun HomeScreen(
     val lyricsVisible = uiSettings.infoRowLyricsEnabled || uiSettings.miniPlayerLyricsEnabled
     val hasVisibleWordSyncedLyrics = lyricsVisible &&
         infoRowLyricsSession?.document?.lines?.any { it.tokens.isNotEmpty() } == true
-    LaunchedEffect(
-        currentSong?.id,
-        infoRowLyricsSession,
-        playbackState.positionMs,
-        playbackState.isPlaying,
-        playbackState.isBuffering,
-        playbackState.playbackSpeed,
-        lyricsVisible,
-        hasVisibleWordSyncedLyrics,
-        effectiveLyricsOffsetMs,
-    ) {
-        awaitNextHomeLyricBoundary(
-            lineStartTimesMs = if (lyricsVisible) lineStartTimesMs else IntArray(0),
-            positionMs = playbackState.positionMs,
-            playbackSpeed = playbackState.playbackSpeed,
-            isAdvancing = playbackState.isPlaying && !playbackState.isBuffering,
-            syncPosition = playbackActions.syncPosition,
-            effectiveOffsetMs = effectiveLyricsOffsetMs,
-            maxPollIntervalMs = if (hasVisibleWordSyncedLyrics) 50L else 500L,
-        )
-    }
-    val activeLyricIndex = remember(infoRowLyricsSession, lyricsPositionMs) {
-        infoRowLyricsSession?.let {
-            LyricsDisplayProjection.lyricIndexForPosition(it, lyricsPositionMs)
-        } ?: -1
-    }
-    val activeLyricLine = infoRowLyricsSession
-        ?.takeIf { activeLyricIndex >= 0 }
-        ?.lyrics
-        ?.getOrNull(activeLyricIndex)
-    val nextLyricLineTimeMs = infoRowLyricsSession
-        ?.lyrics
-        ?.getOrNull(activeLyricIndex + 1)
-        ?.timeMs
-    val sharedLyricText = remember(
-        infoRowLyricsSession,
-        activeLyricIndex,
-        uiSettings.lyricSplitEnabled,
-        uiSettings.lyricsBilingualDisplayMode,
-    ) {
-        infoRowLyricsSession?.takeIf { activeLyricIndex >= 0 }?.let { session ->
-            LyricsDisplayProjection.lyricLineText(
-                session = session,
-                index = activeLyricIndex,
-                display = LyricsDisplayOptions(
-                    splitEnabled = uiSettings.lyricSplitEnabled,
-                    bilingualMode = uiSettings.lyricsBilingualDisplayMode,
-                ),
-            )
-        }
-    }
-    val originalLyricText = remember(
-        infoRowLyricsSession,
-        activeLyricIndex,
-        uiSettings.lyricSplitEnabled,
-    ) {
-        infoRowLyricsSession?.takeIf { activeLyricIndex >= 0 }?.let { session ->
-            LyricsDisplayProjection.lyricLineText(
-                session = session,
-                index = activeLyricIndex,
-                display = LyricsDisplayOptions(
-                    splitEnabled = uiSettings.lyricSplitEnabled,
-                    bilingualMode = LyricsBilingualDisplayMode.ORIGINAL,
-                ),
-            )
-        }
-    }
-    val infoRowWordActive = uiSettings.infoRowLyricsEnabled &&
-        uiSettings.infoRowWordLyricsEnabled &&
-        playbackState.isPlaying
-    val infoRowLyricText = when {
-        !uiSettings.infoRowLyricsEnabled || !playbackState.isPlaying -> null
-        infoRowWordActive -> originalLyricText
-        else -> sharedLyricText
-    }
-    val infoRowKaraokeLine = activeLyricLine?.takeIf {
-        infoRowWordActive && it.cues.isNotEmpty()
-    }
-    val miniPlayerWordActive = uiSettings.miniPlayerLyricsEnabled &&
-        uiSettings.miniPlayerWordLyricsEnabled &&
-        playbackState.isPlaying
-    val miniPlayerLyricText = if (miniPlayerWordActive) originalLyricText else sharedLyricText
-    val miniPlayerKaraokeLine = activeLyricLine?.takeIf {
-        miniPlayerWordActive && it.cues.isNotEmpty()
-    }
+    HomeLyricBoundaryScheduler(
+        songId = currentSong?.id,
+        session = infoRowLyricsSession,
+        lineStartTimesMs = lineStartTimesMs,
+        positionMsProvider = playbackState.positionMsProvider,
+        isPlaying = playbackState.isPlaying,
+        isBuffering = playbackState.isBuffering,
+        playbackSpeed = playbackState.playbackSpeed,
+        lyricsVisible = lyricsVisible,
+        hasVisibleWordSyncedLyrics = hasVisibleWordSyncedLyrics,
+        effectiveLyricsOffsetMs = effectiveLyricsOffsetMs,
+        syncPosition = playbackActions.syncPosition,
+    )
     val listBottomPadding = if (currentSong != null) {
         miniPlayerListClearance(miniPlayerStyle)
     } else {
@@ -1013,14 +936,17 @@ fun HomeScreen(
                             } else {
                                 model
                             }
-                            LibraryStatsRow(
+                            HomeLibraryStatsRowWithLyrics(
                                 model = displayedModel,
-                                lyricText = infoRowLyricText,
-                                karaokeLine = infoRowKaraokeLine,
-                                nextLyricLineTimeMs = nextLyricLineTimeMs,
-                                positionMs = lyricsPositionMs,
-                                positionRevision = playbackState.positionRevision,
+                                session = infoRowLyricsSession,
+                                effectiveLyricsOffsetMs = effectiveLyricsOffsetMs,
+                                positionMsProvider = playbackState.positionMsProvider,
+                                positionRevisionProvider = playbackState.positionRevisionProvider,
                                 isPlaying = playbackState.isPlaying,
+                                infoRowLyricsEnabled = uiSettings.infoRowLyricsEnabled,
+                                infoRowWordLyricsEnabled = uiSettings.infoRowWordLyricsEnabled,
+                                lyricSplitEnabled = uiSettings.lyricSplitEnabled,
+                                lyricsBilingualDisplayMode = uiSettings.lyricsBilingualDisplayMode,
                                 onSortClick = { sortSheetOpen = true },
                                 onFolderModeClick = { sortSheetOpen = true },
                                 onRescan = libraryAccess.onRequestRescan,
@@ -1329,12 +1255,14 @@ fun HomeScreen(
                     .zIndex(1f),
             ) {
                 (currentSong ?: miniPlayerSongSnapshot)?.let { song ->
-                    MiniPlayer(
+                    HomeMiniPlayerWithLyrics(
                         style = miniPlayerStyle,
                         song = song,
+                        session = infoRowLyricsSession,
+                        effectiveLyricsOffsetMs = effectiveLyricsOffsetMs,
+                        positionMsProvider = playbackState.positionMsProvider,
+                        positionRevisionProvider = playbackState.positionRevisionProvider,
                         isPlaying = playbackState.isPlaying,
-                        positionMs = lyricsPositionMs,
-                        positionRevision = playbackState.positionRevision,
                         playbackSpeed = playbackState.playbackSpeed,
                         onPlayPause = playbackActions.togglePlay,
                         onPrevious = playbackActions.previous,
@@ -1348,14 +1276,6 @@ fun HomeScreen(
                         swipeEnabled = uiSettings.miniPlayerSwipeEnabled,
                         leftSwipeAction = uiSettings.miniPlayerLeftSwipeAction,
                         rightSwipeAction = uiSettings.miniPlayerRightSwipeAction,
-                        resolvedText = miniPlayerText(
-                            song = song,
-                            isPlaying = playbackState.isPlaying,
-                            enabled = uiSettings.miniPlayerLyricsEnabled,
-                            lyricText = miniPlayerLyricText,
-                        ),
-                        karaokeLine = miniPlayerKaraokeLine,
-                        nextLyricLineTimeMs = nextLyricLineTimeMs,
                         modifier = if (isLandscapeWindow) {
                             Modifier
                         } else {
@@ -1487,4 +1407,243 @@ internal fun homeDrawerTargetOpen(
     velocityPxPerSecond >= velocityThresholdPxPerSecond -> true
     velocityPxPerSecond <= -velocityThresholdPxPerSecond -> false
     else -> progress >= HomeDrawerSwipePositionThreshold
+}
+
+@Composable
+private fun HomeLyricBoundaryScheduler(
+    songId: String?,
+    session: LyricsSession?,
+    lineStartTimesMs: IntArray,
+    positionMsProvider: () -> Int,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    playbackSpeed: Float,
+    lyricsVisible: Boolean,
+    hasVisibleWordSyncedLyrics: Boolean,
+    effectiveLyricsOffsetMs: Int,
+    syncPosition: () -> Unit,
+) {
+    val positionMs = if (lyricsVisible && isPlaying) positionMsProvider() else 0
+    LaunchedEffect(
+        songId,
+        session,
+        positionMs,
+        isPlaying,
+        isBuffering,
+        playbackSpeed,
+        lyricsVisible,
+        hasVisibleWordSyncedLyrics,
+        effectiveLyricsOffsetMs,
+    ) {
+        awaitNextHomeLyricBoundary(
+            lineStartTimesMs = if (lyricsVisible) lineStartTimesMs else IntArray(0),
+            positionMs = positionMs,
+            playbackSpeed = playbackSpeed,
+            isAdvancing = isPlaying && !isBuffering,
+            syncPosition = syncPosition,
+            effectiveOffsetMs = effectiveLyricsOffsetMs,
+            maxPollIntervalMs = if (hasVisibleWordSyncedLyrics) 50L else 500L,
+        )
+    }
+}
+
+@Composable
+private fun HomeLibraryStatsRowWithLyrics(
+    model: LibraryStatsBarModel,
+    session: LyricsSession?,
+    effectiveLyricsOffsetMs: Int,
+    positionMsProvider: () -> Int,
+    positionRevisionProvider: () -> Long,
+    isPlaying: Boolean,
+    infoRowLyricsEnabled: Boolean,
+    infoRowWordLyricsEnabled: Boolean,
+    lyricSplitEnabled: Boolean,
+    lyricsBilingualDisplayMode: LyricsBilingualDisplayMode,
+    onSortClick: () -> Unit,
+    onFolderModeClick: () -> Unit,
+    onRescan: () -> Unit,
+    onDeletePlaylist: () -> Unit,
+    onMultiSelectClick: () -> Unit,
+    primaryTextAction: String?,
+    onPrimaryTextActionClick: () -> Unit,
+    secondaryTextAction: String?,
+    secondaryTextActionEnabled: Boolean,
+    onSecondaryTextActionClick: () -> Unit,
+) {
+    val active = infoRowLyricsEnabled && isPlaying
+    val lyricsPositionMs = if (active) {
+        LyricsTiming.effectivePositionMs(positionMsProvider(), effectiveLyricsOffsetMs)
+    } else {
+        0
+    }
+    val positionRevision = if (active) positionRevisionProvider() else 0L
+    val activeLyricIndex = remember(session, lyricsPositionMs, active) {
+        if (!active) -1 else session?.let {
+            LyricsDisplayProjection.lyricIndexForPosition(it, lyricsPositionMs)
+        } ?: -1
+    }
+    val activeLyricLine = session
+        ?.takeIf { activeLyricIndex >= 0 }
+        ?.lyrics
+        ?.getOrNull(activeLyricIndex)
+    val nextLyricLineTimeMs = session
+        ?.lyrics
+        ?.getOrNull(activeLyricIndex + 1)
+        ?.timeMs
+    val infoRowWordActive = active && infoRowWordLyricsEnabled
+    val infoRowLyricText = remember(
+        session,
+        activeLyricIndex,
+        active,
+        infoRowWordActive,
+        lyricSplitEnabled,
+        lyricsBilingualDisplayMode,
+    ) {
+        if (!active || activeLyricIndex < 0) {
+            null
+        } else {
+            session?.let {
+                LyricsDisplayProjection.lyricLineText(
+                    session = it,
+                    index = activeLyricIndex,
+                    display = LyricsDisplayOptions(
+                        splitEnabled = lyricSplitEnabled,
+                        bilingualMode = if (infoRowWordActive) {
+                            LyricsBilingualDisplayMode.ORIGINAL
+                        } else {
+                            lyricsBilingualDisplayMode
+                        },
+                    ),
+                )
+            }
+        }
+    }
+    val infoRowKaraokeLine = activeLyricLine?.takeIf {
+        infoRowWordActive && it.cues.isNotEmpty()
+    }
+    LibraryStatsRow(
+        model = model,
+        lyricText = infoRowLyricText,
+        karaokeLine = infoRowKaraokeLine,
+        nextLyricLineTimeMs = nextLyricLineTimeMs,
+        positionMs = lyricsPositionMs,
+        positionRevision = positionRevision,
+        isPlaying = isPlaying,
+        onSortClick = onSortClick,
+        onFolderModeClick = onFolderModeClick,
+        onRescan = onRescan,
+        onDeletePlaylist = onDeletePlaylist,
+        onMultiSelectClick = onMultiSelectClick,
+        primaryTextAction = primaryTextAction,
+        onPrimaryTextActionClick = onPrimaryTextActionClick,
+        secondaryTextAction = secondaryTextAction,
+        secondaryTextActionEnabled = secondaryTextActionEnabled,
+        onSecondaryTextActionClick = onSecondaryTextActionClick,
+    )
+}
+
+@Composable
+private fun HomeMiniPlayerWithLyrics(
+    style: MiniPlayerStyle,
+    song: Song,
+    session: LyricsSession?,
+    effectiveLyricsOffsetMs: Int,
+    positionMsProvider: () -> Int,
+    positionRevisionProvider: () -> Long,
+    isPlaying: Boolean,
+    playbackSpeed: Float,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onExpand: () -> Unit,
+    onLongPress: () -> Unit,
+    miniPlayerLyricsEnabled: Boolean,
+    miniPlayerWordLyricsEnabled: Boolean,
+    lyricSplitEnabled: Boolean,
+    lyricsBilingualDisplayMode: LyricsBilingualDisplayMode,
+    swipeEnabled: Boolean,
+    leftSwipeAction: com.mica.music.data.MiniPlayerSwipeAction,
+    rightSwipeAction: com.mica.music.data.MiniPlayerSwipeAction,
+    modifier: Modifier = Modifier,
+) {
+    val active = miniPlayerLyricsEnabled && isPlaying
+    val lyricsPositionMs = if (active) {
+        LyricsTiming.effectivePositionMs(positionMsProvider(), effectiveLyricsOffsetMs)
+    } else {
+        0
+    }
+    val positionRevision = if (active) positionRevisionProvider() else 0L
+    val activeLyricIndex = remember(session, lyricsPositionMs, active) {
+        if (!active) -1 else session?.let {
+            LyricsDisplayProjection.lyricIndexForPosition(it, lyricsPositionMs)
+        } ?: -1
+    }
+    val activeLyricLine = session
+        ?.takeIf { activeLyricIndex >= 0 }
+        ?.lyrics
+        ?.getOrNull(activeLyricIndex)
+    val nextLyricLineTimeMs = session
+        ?.lyrics
+        ?.getOrNull(activeLyricIndex + 1)
+        ?.timeMs
+    val miniPlayerWordActive = active && miniPlayerWordLyricsEnabled
+    val miniPlayerLyricText = remember(
+        session,
+        activeLyricIndex,
+        active,
+        miniPlayerWordActive,
+        lyricSplitEnabled,
+        lyricsBilingualDisplayMode,
+    ) {
+        if (!active || activeLyricIndex < 0) {
+            null
+        } else {
+            session?.let {
+                LyricsDisplayProjection.lyricLineText(
+                    session = it,
+                    index = activeLyricIndex,
+                    display = LyricsDisplayOptions(
+                        splitEnabled = lyricSplitEnabled,
+                        bilingualMode = if (miniPlayerWordActive) {
+                            LyricsBilingualDisplayMode.ORIGINAL
+                        } else {
+                            lyricsBilingualDisplayMode
+                        },
+                    ),
+                )
+            }
+        }
+    }
+    val miniPlayerKaraokeLine = activeLyricLine?.takeIf {
+        miniPlayerWordActive && it.cues.isNotEmpty()
+    }
+    MiniPlayer(
+        style = style,
+        song = song,
+        isPlaying = isPlaying,
+        positionMs = lyricsPositionMs,
+        positionRevision = positionRevision,
+        playbackSpeed = playbackSpeed,
+        onPlayPause = onPlayPause,
+        onPrevious = onPrevious,
+        onNext = onNext,
+        onExpand = onExpand,
+        onLongPress = onLongPress,
+        miniPlayerLyricsEnabled = miniPlayerLyricsEnabled,
+        miniPlayerWordLyricsEnabled = miniPlayerWordLyricsEnabled,
+        lyricSplitEnabled = lyricSplitEnabled,
+        lyricsBilingualDisplayMode = lyricsBilingualDisplayMode,
+        swipeEnabled = swipeEnabled,
+        leftSwipeAction = leftSwipeAction,
+        rightSwipeAction = rightSwipeAction,
+        resolvedText = miniPlayerText(
+            song = song,
+            isPlaying = isPlaying,
+            enabled = miniPlayerLyricsEnabled,
+            lyricText = miniPlayerLyricText,
+        ),
+        karaokeLine = miniPlayerKaraokeLine,
+        nextLyricLineTimeMs = nextLyricLineTimeMs,
+        modifier = modifier,
+    )
 }

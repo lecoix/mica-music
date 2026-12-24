@@ -15,6 +15,9 @@ providers.gradleProperty("mica.alternateBuildDir").orNull?.let { alternateDir ->
 val qaSideBySide = providers.gradleProperty("mica.qaSideBySide")
     .map(String::toBoolean)
     .getOrElse(false)
+val perfReleaseLike = providers.gradleProperty("mica.perfReleaseLike")
+    .map(String::toBoolean)
+    .getOrElse(false)
 val qaApplicationIdOverride = providers.gradleProperty("mica.qaApplicationId")
     .orNull
     ?.trim()
@@ -141,8 +144,8 @@ android {
         }
         create("perf") {
             initWith(getByName("release"))
-            isDebuggable = qaSideBySide
-            isMinifyEnabled = false
+            isDebuggable = qaSideBySide && !perfReleaseLike
+            isMinifyEnabled = perfReleaseLike
             signingConfig = signingConfigs.getByName("debug")
         }
     }

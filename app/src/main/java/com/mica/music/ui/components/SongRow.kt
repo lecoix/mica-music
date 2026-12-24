@@ -19,22 +19,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import com.mica.music.R
 import com.mica.music.data.ArtistNames
 import com.mica.music.data.LibraryAnalyzer
@@ -94,7 +104,7 @@ fun SongRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(rowHeight)
-                .semantics(mergeDescendants = true) {
+                .clearAndSetSemantics {
                     contentDescription = rowContentDescription
                     selected = if (selectionMode) isSelected else isCurrent
                     role = Role.Button
@@ -138,9 +148,10 @@ fun SongRow(
                 SongCover(
                     albumArtUri = song.albumArtUri,
                     fallbackColor = song.coverColor,
-                    contentDescription = song.title,
+                    contentDescription = null,
                     noCoverPlaceholderResId = R.drawable.no_cover_placeholder_small,
                     decodeTarget = CoverDecodeTarget.forCompactCover(),
+                    crossfadeMillis = 0,
                     modifier = Modifier.size(HifiSize.coverSm),
                 )
                 Spacer(Modifier.width(HifiSpacing.md))
@@ -209,37 +220,79 @@ internal fun songSubtitle(
         song.durationLabel.takeIf { visibility.showSongDuration && song.durationSec > 0 },
     ).joinToString(" · ")
 
+private data class QualityBadgeBitmapKey(
+    val label: String,
+    val colorArgb: Int,
+    val widthPx: Int,
+    val heightPx: Int,
+)
+
+private val qualityBadgeBitmapCache = ConcurrentHashMap<QualityBadgeBitmapKey, ImageBitmap>()
+
+private fun renderQualityBadgeBitmap(
+    label: String,
+    color: Color,
+    density: Density,
+    layoutDirection: LayoutDirection,
+    widthPx: Int,
+    heightPx: Int,
+): ImageBitmap? {
+    val key = QualityBadgeBitmapKey(label, color.toArgb(), widthPx, heightPx)
+    qualityBadgeBitmapCache[key]?.let { return it }
+    val vector = tracedQualityBadgeVector(label) ?: return null
+    val bitmap = ImageBitmap(widthPx, heightPx)
+    val canvas = Canvas(bitmap)
+    val drawScope = CanvasDrawScope()
+    val size = Size(widthPx.toFloat(), heightPx.toFloat())
+    drawScope.draw(density, layoutDirection, canvas, size) {
+        drawRect(color = color, size = size)
+        val inset = 1.05.dp.toPx()
+        val scale = minOf(
+            (size.width - inset * 2f) / vector.width,
+            (size.height - inset * 2f) / vector.height,
+        )
+        val left = (size.width - vector.width * scale) / 2f
+        val top = (size.height - vector.height * scale) / 2f + 0.2.dp.toPx()
+        withTransform({
+            translate(left = left, top = top)
+            scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+        }) {
+            drawPath(
+                path = vector.path,
+                color = Color.White,
+                blendMode = BlendMode.DstOut,
+            )
+        }
+    }
+    if (qualityBadgeBitmapCache.size >= 32) {
+        qualityBadgeBitmapCache.clear()
+    }
+    qualityBadgeBitmapCache[key] = bitmap
+    return bitmap
+}
+
 @Composable
 internal fun SongQualityBadge(
     label: String,
     modifier: Modifier = Modifier,
 ) {
     val color = QualityTierColors.of(label, MicaTheme.colors.isDark) ?: MicaTheme.colors.textTertiary
-    val vector = remember(label) { tracedQualityBadgeVector(label) } ?: return
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val widthPx = with(density) { 14.dp.roundToPx().coerceAtLeast(1) }
+    val heightPx = with(density) { 9.dp.roundToPx().coerceAtLeast(1) }
+    val badgeBitmap = remember(label, color, widthPx, heightPx, density.density, layoutDirection) {
+        renderQualityBadgeBitmap(label, color, density, layoutDirection, widthPx, heightPx)
+    } ?: return
     Box(
         modifier = modifier
             .width(14.dp)
             .height(9.dp)
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawRect(color = color, size = size)
-                val inset = 1.05.dp.toPx()
-                val scale = minOf(
-                    (size.width - inset * 2f) / vector.width,
-                    (size.height - inset * 2f) / vector.height,
+            .drawBehind {
+                drawImage(
+                    image = badgeBitmap,
+                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 )
-                val left = (size.width - vector.width * scale) / 2f
-                val top = (size.height - vector.height * scale) / 2f + 0.2.dp.toPx()
-                withTransform({
-                    translate(left = left, top = top)
-                    scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
-                }) {
-                    drawPath(
-                        path = vector.path,
-                        color = Color.White,
-                        blendMode = BlendMode.DstOut,
-                    )
-                }
             },
     )
 }

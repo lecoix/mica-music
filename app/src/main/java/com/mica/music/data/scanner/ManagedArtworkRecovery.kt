@@ -84,9 +84,6 @@ internal object ManagedArtworkRecovery {
         val appContext = context.applicationContext
         val managed = AlbumArtCache.parseManagedArtworkUri(appContext, uriString) ?: return false
         if (AlbumArtCache.hasResidentThumbnailArtwork(appContext, uriString)) return true
-        if (AlbumArtCache.storeThumbnailFromResidentOriginal(appContext, uriString) != null) {
-            return true
-        }
 
         return runSingleFlight(inFlightThumb, managed.contentKey) {
             if (AlbumArtCache.hasResidentThumbnailArtwork(appContext, uriString)) {
