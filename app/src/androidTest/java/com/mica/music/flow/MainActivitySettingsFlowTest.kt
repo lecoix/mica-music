@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mica.music.MicaMainActivity
+import com.mica.music.R
 import com.mica.music.data.preferences.UsageTutorialPreferences
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -112,6 +114,30 @@ class MainActivitySettingsFlowTest {
             application.unregisterActivityLifecycleCallbacks(callbacks)
         }
         lifecycleCallbacks = null
+    }
+
+    @Test
+    fun deletingPlaylistClosesConfirmationWhileResultIsVisible() {
+        val name = "Error - Sleep Timer Disabled ${System.nanoTime()}"
+        val message = qaActivity.getString(R.string.playlist_deleted_toast, name)
+        compose.onNodeWithContentDescription(qaActivity.getString(R.string.cd_menu)).performClick()
+        compose.onNodeWithText(qaActivity.getString(R.string.drawer_item_new_playlist)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(name)
+        compose.onNodeWithText(qaActivity.getString(R.string.playlist_create_confirm)).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription(qaActivity.getString(R.string.cd_delete_playlist)).performClick()
+        compose.onNodeWithText(qaActivity.getString(R.string.confirm_delete_playlist_message, name)).assertExists()
+        compose.onNodeWithText(qaActivity.getString(R.string.action_delete)).performClick()
+
+        // The confirmation must disappear before the snackbar times out.
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithText(qaActivity.getString(R.string.snackbar_title_info)).assertExists()
+        compose.onNodeWithText(message).assertExists()
     }
 
     @Test

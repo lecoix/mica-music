@@ -318,6 +318,8 @@ fun HomeScreen(
     }
 
     fun confirmDeleteSong(song: Song) {
+        if (overlay.pendingDeleteSong != song) return
+        overlay = homeController.clearPendingDeleteSong(overlay)
         scope.launch {
             val result = homeController.deleteSong(
                 context = context,
@@ -325,21 +327,21 @@ fun HomeScreen(
                 removeFromQueue = playbackActions.removeSongById,
             )
             snackbarHostState.showMicaSnackbar(result.message(context), result.snackbarKind)
-            overlay = homeController.clearPendingDeleteSong(overlay)
         }
     }
 
     fun confirmDeletePlaylist(playlistId: String) {
+        if (overlay.pendingDeletePlaylistId != playlistId) return
+        overlay = homeController.clearPendingDeletePlaylist(overlay)
         scope.launch {
             val outcome = homeController.deletePlaylist(context, playlistId, uiState.section, uiState.activePlaylistId)
-            if (outcome.section != null) {
+            if (outcome.section != null && uiState.section == HomeSection.Playlist && uiState.activePlaylistId == playlistId) {
                 uiState = uiState.copy(
                     section = outcome.section,
                     activePlaylistId = outcome.activePlaylistId,
                 )
             }
             snackbarHostState.showSnackbar(outcome.snackbarMessage)
-            overlay = homeController.clearPendingDeletePlaylist(overlay)
         }
     }
 
